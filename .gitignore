@@ -604,3 +604,6 @@ build/
 
 # innosetup
 InnoSetup/output
+
+# jetbrains
+.idea
