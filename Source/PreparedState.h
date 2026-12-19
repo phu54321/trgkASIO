@@ -25,6 +25,7 @@
 #define TRGKASIO_PREPAREDSTATE_H
 
 #include <memory>
+#include <mutex>
 #include <vector>
 #include "asiosys.h"
 #include "asio.h"
@@ -90,6 +91,7 @@ private:
     std::vector<std::vector<int32_t>> _buffers[2];
     std::vector<bool> _activeChannels;
 
+    mutable std::mutex _positionLock;
     ASIOTimeStamp _theSystemTime = {0, 0};
     uint64_t _samplePosition = 0;
     std::shared_ptr<RunningState> _runningState;

@@ -30,6 +30,7 @@
 static const uint64_t twoRaisedTo32 = UINT64_C(4294967296);
 
 ASIOError PreparedState::getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp) const {
+    std::lock_guard lock(_positionLock);
     if (tStamp) {
         tStamp->lo = _theSystemTime.lo;
         tStamp->hi = _theSystemTime.hi;
@@ -83,7 +84,10 @@ bool PreparedState::start() {
     if (_runningState) return true; // we are already playing
 
     // make sure the previous play thread exited
-    _samplePosition = 0;
+    {
+        std::lock_guard lock(_positionLock);
+        _samplePosition = 0;
+    }
     _bufferIndex = 0;
     try {
         StreamConfig config{_sampleRate, _bufferSize, _pref, _pDeviceList};
@@ -117,7 +121,11 @@ static void getNanoSeconds(ASIOTimeStamp *ts) {
 }
 
 void PreparedState::bufferSwitch(long doubleBufferIndex, ASIOBool directProcess) {
-    getNanoSeconds(&_theSystemTime);
+    {
+        std::lock_guard lock(_positionLock);
+        getNanoSeconds(&_theSystemTime);
+    }
+    // Not under _positionLock: hosts may call getSamplePosition from this callback.
     _callbacks->bufferSwitch(doubleBufferIndex, directProcess);
 }
 
@@ -129,5 +137,7 @@ void PreparedState::pull(std::vector<std::vector<int32_t>> &out) {
     mainlog->trace("[PreparedState::pull] Switching to buffer {}", nextIndex);
     bufferSwitch(nextIndex, ASIOTrue);
     _bufferIndex = nextIndex;
+
+    std::lock_guard lock(_positionLock);
     _samplePosition += _bufferSize;
 }
