@@ -48,6 +48,11 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
         auto j = json::parse(fp);
 
         ret->channelCount = j.value("channelCount", 2);
+        if (!isValidChannelCount(ret->channelCount)) {
+            mainlog->warn("channelCount {} is out of range [{}, {}]. Falling back to 2",
+                          ret->channelCount, kMinChannelCount, kMaxChannelCount);
+            ret->channelCount = 2;
+        }
 
         // Note:: Declare default log level on logger.cpp
         auto logLevel = j.value("logLevel", "");

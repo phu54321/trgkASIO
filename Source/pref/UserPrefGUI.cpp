@@ -116,12 +116,17 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             switch (id) {
                 case IDOK: {
                     bool ok = false;
+                    std::wstring errorMessage = TEXT("Error parsing preference");
                     auto pref = *reinterpret_cast<UserPrefPtr *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
                     do {
                         BOOL success;
                         auto channelCount = GetDlgItemInt(hWnd, IDC_CHANNEL_COUNT, &success, FALSE);
-                        if (!success) break;
-                        pref->channelCount = channelCount;
+                        if (!success || !isValidChannelCount((int) channelCount)) {
+                            errorMessage = fmt::format(L"Channel count must be between {} and {}.",
+                                                       kMinChannelCount, kMaxChannelCount);
+                            break;
+                        }
+                        pref->channelCount = (int) channelCount;
 
                         auto hLogLevel = GetDlgItem(hWnd, IDC_LOGLEVEL);
                         auto errorLevelSel = ComboBox_GetCurSel(hLogLevel);
@@ -161,7 +166,7 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                         saveUserPref(pref);
                         DestroyWindow(hWnd);
                     } else {
-                        MessageBox(hWnd, TEXT("Error parsing preference"), TEXT("ERROR"), MB_OK);
+                        MessageBox(hWnd, errorMessage.c_str(), TEXT("ERROR"), MB_OK);
                     }
 
                     break;

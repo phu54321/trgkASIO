@@ -27,6 +27,15 @@
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 
+// Valid range for UserPref::channelCount. The upper bound keeps the WASAPI
+// channel mask `(1 << channelCount) - 1` well-defined and matches 7.1 layouts.
+constexpr int kMinChannelCount = 1;
+constexpr int kMaxChannelCount = 8;
+
+inline bool isValidChannelCount(int channelCount) {
+    return kMinChannelCount <= channelCount && channelCount <= kMaxChannelCount;
+}
+
 struct UserPref {
     int channelCount = 2;
     spdlog::level::level_enum logLevel = spdlog::level::info;
