@@ -42,6 +42,13 @@ bool iterateAudioEndPoints(const std::function<bool(IMMDevicePtr pMMDevice)> &cb
 IMMDevicePtr getDefaultOutputDevice();
 
 /**
+ * Look up an active device by its ID. Returns a new IMMDevice, so this also
+ * works after the device was disconnected and reconnected.
+ * @return nullptr if the device doesn't exist or isn't active.
+ */
+IMMDevicePtr getDeviceById(const std::wstring &deviceId);
+
+/**
  * Set default output device to
  * @param deviceId
  * @return Succeeded
