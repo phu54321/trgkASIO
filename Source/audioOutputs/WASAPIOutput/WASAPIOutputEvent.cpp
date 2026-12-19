@@ -115,7 +115,8 @@ void WASAPIOutputEvent::pushSamples(
 
   assert(buffer.size() == _channelNum);
 
-  if (_deviceInvalidated)
+  // Callers check started() too; this also covers the output stopping in between.
+  if (!_started)
     return;
 
   auto inputSize = buffer[0].size();
@@ -266,9 +267,17 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
 
   auto *pDriver = static_cast<WASAPIOutputEvent *>(pThis);
 
+  // The output stays not-started, so RunningState stops pushing to it.
+  auto fail = [pDriver](const wchar_t *step, HRESULT hr) -> DWORD {
+    mainlog->error(L"{} Play thread failed at {} (0x{:08X}). "
+                   L"Stopping this output.",
+                   pDriver->_pDeviceId, step, (uint32_t)hr);
+    return (DWORD)-1;
+  };
+
   ComInitializer comInitializer;
   if (!comInitializer.initialized())
-    return -1;
+    return fail(L"CoInitialize", E_FAIL);
 
   auto pAudioClient = pDriver->_pAudioClient;
 
@@ -279,13 +288,13 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
 
   hr = pAudioClient->SetEventHandle(hEvent.get());
   if (FAILED(hr))
-    return -1;
+    return fail(L"SetEventHandle", hr);
 
   IAudioRenderClient *pRenderClient_ = nullptr;
   hr = pAudioClient->GetService(__uuidof(IAudioRenderClient),
                                 (void **)&pRenderClient_);
   if (FAILED(hr))
-    return -1;
+    return fail(L"GetService", hr);
   auto pRenderClient = make_autorelease(pRenderClient_);
 
   // Ask MMCSS to temporarily boost the runThread priority
@@ -297,11 +306,11 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
   // from the audio source before starting the stream.
   hr = pDriver->LoadData(pRenderClient);
   if (FAILED(hr))
-    return -1;
+    return fail(L"LoadData", hr);
 
   hr = pAudioClient->Start(); // Start playing.
   if (FAILED(hr))
-    return -1;
+    return fail(L"Start", hr);
 
   pDriver->_started = true;
 
@@ -334,23 +343,17 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
       UINT32 paddingFrames;
       hr = pAudioClient->GetCurrentPadding(&paddingFrames);
     } else {
-      mainlog->error(L"{} WaitForMultipleObjects failed (0x{:08X})",
-                     pDriver->_pDeviceId, (uint32_t)GetLastError());
+      fail(L"WaitForMultipleObjects", HRESULT_FROM_WIN32(GetLastError()));
       break;
     }
 
     if (hr == AUDCLNT_E_DEVICE_INVALIDATED) {
-      // Keep _started set so that this output doesn't block the others.
-      mainlog->error(L"{} Output device was removed or reconfigured. "
-                     L"Stopping this output.",
-                     pDriver->_pDeviceId);
-      pDriver->_deviceInvalidated = true;
+      fail(L"device removed or reconfigured", hr);
       break;
     }
   }
 
-  if (!pDriver->_deviceInvalidated)
-    pDriver->_started = false;
+  pDriver->_started = false;
 
   hr = pAudioClient->Stop(); // Stop playing.
   if (FAILED(hr))
