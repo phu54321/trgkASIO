@@ -45,6 +45,8 @@ public:
 
     void setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset);
 
+    void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
+
 private:
     static bool RegisterWindowClass(HINSTANCE hInstDLL, HICON hIcon);
 
@@ -57,6 +59,7 @@ private:
     std::set<HWND> _hDlgSet;
     std::function<void()> _onReset;
     std::function<void()> _onHardReset;
+    std::function<void()> _onResetHotkey;
 
 private:
     static void threadProc(HINSTANCE hInstDLL, HICON hIcon, MessageWindowImpl *p);
@@ -89,6 +92,10 @@ void MessageWindow::setTrayTooltip(const tstring &msg) {
 
 void MessageWindow::setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset) {
     _pImpl->setResetHandlers(std::move(onReset), std::move(onHardReset));
+}
+
+void MessageWindow::setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed) {
+    _pImpl->setResetHotkey(hotkey, std::move(onPressed));
 }
 
 /////////////////
@@ -220,6 +227,19 @@ void MessageWindowImpl::setResetHandlers(std::function<void()> onReset, std::fun
     _onHardReset = std::move(onHardReset);
 }
 
+// RegisterHotKey only works for windows of the calling thread, so registration
+// is forwarded to the message window thread. wParam: modifiers, lParam: vk.
+const UINT WM_USER_SET_RESET_HOTKEY = WM_USER + 13;
+const int RESET_HOTKEY_ID = 1;
+
+void MessageWindowImpl::setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed) {
+    {
+        std::lock_guard lock(_mutex);
+        _onResetHotkey = std::move(onPressed);
+    }
+    PostMessage(_hWnd, WM_USER_SET_RESET_HOTKEY, hotkey.modifiers, hotkey.vk);
+}
+
 void MessageWindowImpl::callHandler(std::function<void()> MessageWindowImpl::*handler) {
     std::function<void()> fn;
     {
@@ -238,9 +258,34 @@ const int MENU_HARD_RESET = 0x105;
 LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_DESTROY:
+            UnregisterHotKey(hWnd, RESET_HOTKEY_ID);
             removeTrayIcon(hWnd);
             PostQuitMessage(0);
             return 0;
+
+        case WM_USER_SET_RESET_HOTKEY: {
+            UnregisterHotKey(hWnd, RESET_HOTKEY_ID);
+            Hotkey hotkey{(UINT) wParam, (UINT) lParam};
+            if (hotkey.empty()) return 0;
+
+            if (RegisterHotKey(hWnd, RESET_HOTKEY_ID, hotkey.modifiers | MOD_NOREPEAT, hotkey.vk)) {
+                mainlog->info(L"Registered reset hotkey {}", hotkeyToString(hotkey));
+            } else {
+                mainlog->error(L"Failed to register reset hotkey {} (error {}). "
+                               L"Another application may be using it.",
+                               hotkeyToString(hotkey), GetLastError());
+            }
+            return 0;
+        }
+
+        case WM_HOTKEY: {
+            if (wParam == RESET_HOTKEY_ID) {
+                auto p = reinterpret_cast<MessageWindowImpl *>(GetWindowLongPtr(hWnd, 0));
+                p->callHandler(&MessageWindowImpl::_onResetHotkey);
+                return 0;
+            }
+            break;
+        }
 
         case WM_TRAYICON_MSG: {
             if (wParam == trayIconID) {

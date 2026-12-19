@@ -94,6 +94,9 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     }
 
     _msgWindow.setResetHandlers([this] { requestReset(); }, [this] { requestHardReset(); });
+    if (!driverSettings->resetHotkey.empty()) {
+        _msgWindow.setResetHotkey(driverSettings->resetHotkey, [this] { onResetHotkey(); });
+    }
 
     _pollThread = std::thread(RunningState::threadProc, this);
 }
@@ -101,6 +104,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 RunningState::~RunningState() {
     ZoneScoped;
     _msgWindow.setResetHandlers(nullptr, nullptr);
+    _msgWindow.setResetHotkey(Hotkey{}, nullptr);
     signalStop();
     _pollThread.join();
 
@@ -139,6 +143,20 @@ std::shared_ptr<WASAPIOutputEvent> RunningState::openOutput(int index, const IMM
                 1000.0 * output->getOutputBufferSize() / _config.sampleRate));
     }
     return output;
+}
+
+void RunningState::onResetHotkey() {
+    using namespace std::chrono;
+    auto now = steady_clock::now();
+    if (_lastResetHotkeyTime && now - *_lastResetHotkeyTime <= 2s) {
+        mainlog->info("[RunningState::onResetHotkey] Pressed again within 2s. Hard reset.");
+        _lastResetHotkeyTime.reset();
+        requestHardReset();
+    } else {
+        mainlog->info("[RunningState::onResetHotkey] Reset.");
+        _lastResetHotkeyTime = now;
+        requestReset();
+    }
 }
 
 void RunningState::requestReset() {

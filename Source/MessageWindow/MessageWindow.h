@@ -24,6 +24,7 @@
 #include <map>
 #include <memory>
 #include "../utils/homeDirFilePath.h"
+#include "../utils/Hotkey.h"
 
 class MessageWindowImpl;
 
@@ -41,6 +42,14 @@ public:
      * Handlers for the tray menu reset items. Called on the message window thread.
      */
     void setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset);
+
+    /**
+     * Registers `hotkey` as a global hotkey, replacing any previous one.
+     * An empty hotkey unregisters it. `onPressed` is called on the message
+     * window thread. Registration fails if another application holds the
+     * same hotkey, which is logged.
+     */
+    void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 
 private:
     std::unique_ptr<MessageWindowImpl> _pImpl;

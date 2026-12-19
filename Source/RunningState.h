@@ -34,6 +34,8 @@
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
 #include "utils/SynchronizedClock.h"
 #include <atomic>
+#include <chrono>
+#include <optional>
 #include <thread>
 #include <mutex>
 #include <condition_variable>
@@ -90,11 +92,18 @@ private:
 
     void hardReset();
 
+    /**
+     * Called on the message window thread. A press within 2 seconds of a
+     * light reset escalates to a hard reset.
+     */
+    void onResetHotkey();
+
     const StreamConfig _config;
     AsioHost &_host;
     std::vector<std::wstring> _deviceIds;
     std::atomic<bool> _resetRequested = false;
     std::atomic<bool> _hardResetRequested = false;
+    std::optional<std::chrono::steady_clock::time_point> _lastResetHotkeyTime;
 
     // Clock-related variables
     SynchronizedClock _clock;
