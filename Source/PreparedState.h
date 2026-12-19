@@ -63,6 +63,11 @@ public:
 
     ASIOError getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp) const;
 
+    /**
+     * Whether the host requested this channel in createBuffers.
+     */
+    bool isChannelActive(int channel) const;
+
 private:
     const int _bufferSize;
     const int _sampleRate;
@@ -72,6 +77,7 @@ private:
 
     int _bufferIndex = 0;
     std::vector<std::vector<int32_t>> _buffers[2];
+    std::vector<bool> _activeChannels;
 
     ASIOTimeStamp _theSystemTime = {0, 0};
     uint64_t _samplePosition = 0;

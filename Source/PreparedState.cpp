@@ -65,11 +65,17 @@ PreparedState::PreparedState(
 PreparedState::~PreparedState() = default;
 
 void PreparedState::InitASIOBufferInfo(ASIOBufferInfo *bufferInfos, int infoCount) {
-    for (int i = 0; i < _pref->channelCount; i++) {
+    _activeChannels.assign(_pref->channelCount, false);
+    for (int i = 0; i < infoCount; i++) {
         ASIOBufferInfo &info = bufferInfos[i];
         info.buffers[0] = _buffers[0].at(info.channelNum).data();
         info.buffers[1] = _buffers[1].at(info.channelNum).data();
+        _activeChannels.at(info.channelNum) = true;
     }
+}
+
+bool PreparedState::isChannelActive(int channel) const {
+    return 0 <= channel && channel < (int) _activeChannels.size() && _activeChannels[channel];
 }
 
 bool PreparedState::start() {

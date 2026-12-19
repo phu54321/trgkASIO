@@ -185,7 +185,7 @@ ASIOError TrgkASIOImpl::getChannelInfo(ASIOChannelInfo *info) {
 
     info->type = sampleType;
     info->channelGroup = 0;
-    info->isActive = _preparedState ? ASIOTrue : ASIOFalse;
+    info->isActive = (_preparedState && _preparedState->isChannelActive(info->channel)) ? ASIOTrue : ASIOFalse;
 
     strcpy_s(info->name,
              (info->channel < sizeof(knownChannelNames) / sizeof(knownChannelNames[0]))
