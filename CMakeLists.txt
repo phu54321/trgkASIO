@@ -110,6 +110,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
 
             Source/utils/w32StringGetter.cpp
             Source/pref/UserPref.cpp
+            Source/utils/Hotkey.cpp
             Source/utils/homeDirFilePath.cpp
             Source/utils/logger.cpp
             Source/utils/utf8convert.cpp

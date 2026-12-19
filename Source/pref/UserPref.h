@@ -26,6 +26,7 @@
 #include <memory>
 #include <Windows.h>
 #include <spdlog/spdlog.h>
+#include "../utils/Hotkey.h"
 
 // Valid range for UserPref::channelCount. The upper bound keeps the WASAPI
 // channel mask `(1 << channelCount) - 1` well-defined and matches 7.1 layouts.
@@ -48,6 +49,9 @@ struct UserPref {
     // audio outputs
     std::vector<std::wstring> deviceIdList;
     std::map<std::wstring, int> durationOverride;
+
+    // Press once to restart output streams, twice to reopen output devices.
+    Hotkey resetHotkey;
 };
 
 using UserPrefPtr = std::shared_ptr<UserPref>;

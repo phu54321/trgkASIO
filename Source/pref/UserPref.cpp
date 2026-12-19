@@ -67,6 +67,13 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
         ret->loopbackInputDevice = utf8_to_wstring(j.value("loopbackInputDevice", ""));
         ret->autoChangeOutputToLoopback = j.value("autoChangeOutputToLoopback", false);
 
+        auto resetHotkeyString = utf8_to_wstring(j.value("resetHotkey", ""));
+        if (auto resetHotkey = parseHotkey(resetHotkeyString)) {
+            ret->resetHotkey = *resetHotkey;
+        } else {
+            mainlog->warn(L"Invalid resetHotkey '{}'. Ignoring.", resetHotkeyString);
+        }
+
         // audio outputs
         if (!j.contains("deviceId")) {
             for (const wchar_t *device: defaultDevices) {
@@ -136,6 +143,8 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
         j["loopbackInputDevice"] = wstring_to_utf8(pref->loopbackInputDevice);
         j["autoChangeOutputToLoopback"] = pref->autoChangeOutputToLoopback;
     }
+
+    j["resetHotkey"] = wstring_to_utf8(hotkeyToString(pref->resetHotkey));
 
     {
         json jDeviceIdList = json::array();
