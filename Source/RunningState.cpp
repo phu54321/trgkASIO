@@ -155,7 +155,6 @@ void RunningState::signalStop() {
 void RunningState::threadProc(RunningState *state) {
     auto &preparedState = state->_preparedState;
     auto bufferSize = state->_config.bufferSize;
-    auto channelCount = state->_config.pref->channelCount;
 
     std::vector<std::vector<int32_t>> outputBuffer(state->_config.pref->channelCount);
     for (auto &buf: outputBuffer) {
@@ -223,22 +222,13 @@ void RunningState::threadProc(RunningState *state) {
             // Put asio main input.
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
-                // Copy data from asio side
-                int currentAsioBufferIndex = preparedState->_bufferIndex;
-                mainlog->trace("[RunningState::threadProc] Writing {} samples from buffer {}", bufferSize,
-                               currentAsioBufferIndex);
-                const auto &asioCurrentBuffer = preparedState->_buffers[currentAsioBufferIndex];
-                for (size_t ch = 0; ch < channelCount; ch++) {
-                    for (size_t i = 0; i < bufferSize; i++) {
-                        int32_t sample = asioCurrentBuffer[ch][i];
+                preparedState->pull(outputBuffer);
+                for (auto &channel: outputBuffer) {
+                    for (int32_t &sample: channel) {
                         sample >>= 8;  // Scale 32bit to 24bit (To prevent overflow in later steps)`
                         sample -= (sample >> 4);  // multiply 15/16 ( = 0.9375 ) for later compression
-                        outputBuffer[ch][i] = sample;
                     }
                 }
-                mainlog->trace("[RunningState::threadProc] Switching to buffer {}", 1 - currentAsioBufferIndex);
-                preparedState->bufferSwitch(1 - currentAsioBufferIndex, ASIOTrue);
-                preparedState->_bufferIndex = 1 - currentAsioBufferIndex;
             }
 
             // Check if output should be discarded.

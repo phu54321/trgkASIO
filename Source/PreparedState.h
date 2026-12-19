@@ -59,7 +59,11 @@ public:
 
     void requestReset();
 
-    void bufferSwitch(long doubleBufferIndex, ASIOBool directProcess);
+    /**
+     * Copies the host-filled ASIO buffer into `out`, then asks the host
+     * to fill the other half of the double buffer.
+     */
+    void pull(std::vector<std::vector<int32_t>> &out);
 
     ASIOError getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp) const;
 
@@ -69,6 +73,8 @@ public:
     bool isChannelActive(int channel) const;
 
 private:
+    void bufferSwitch(long doubleBufferIndex, ASIOBool directProcess);
+
     const int _bufferSize;
     const int _sampleRate;
     UserPrefPtr _pref;

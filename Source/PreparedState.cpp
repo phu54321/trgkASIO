@@ -120,3 +120,13 @@ void PreparedState::bufferSwitch(long doubleBufferIndex, ASIOBool directProcess)
     getNanoSeconds(&_theSystemTime);
     _callbacks->bufferSwitch(doubleBufferIndex, directProcess);
 }
+
+void PreparedState::pull(std::vector<std::vector<int32_t>> &out) {
+    mainlog->trace("[PreparedState::pull] Reading buffer {}", _bufferIndex);
+    out = _buffers[_bufferIndex];
+
+    int nextIndex = 1 - _bufferIndex;
+    mainlog->trace("[PreparedState::pull] Switching to buffer {}", nextIndex);
+    bufferSwitch(nextIndex, ASIOTrue);
+    _bufferIndex = nextIndex;
+}
