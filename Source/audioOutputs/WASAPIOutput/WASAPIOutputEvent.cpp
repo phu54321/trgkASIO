@@ -115,6 +115,9 @@ void WASAPIOutputEvent::pushSamples(
 
   assert(buffer.size() == _channelNum);
 
+  if (_deviceInvalidated)
+    return;
+
   auto inputSize = buffer[0].size();
 
   {
@@ -308,18 +311,46 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
           pDriver->_pDeviceId,
       10};
 
-  while ((WaitForMultipleObjects(2, events, FALSE, INFINITE)) ==
-         (WAIT_OBJECT_0 +
-          1)) { // the hEvent is signalled and m_hStopPlayThreadEvent is not
-    // Grab the next empty buffer from the audio _pDevice.
-    ZoneScopedN("WASAPIOutputEvent::playThread");
-    //        mainlog->trace("WaitForMultipleObjects");
-    audioOutputCounter.tick();
-    pDriver->LoadData(pRenderClient);
-    pDriver->_clock.tick();
+  // Buffer events stop arriving when the device is removed, so wake up
+  // periodically to detect it.
+  const DWORD stallTimeoutMs = 500;
+
+  while (true) {
+    DWORD waitResult =
+        WaitForMultipleObjects(2, events, FALSE, stallTimeoutMs);
+    if (waitResult == WAIT_OBJECT_0) {
+      break; // Stop requested
+    }
+
+    if (waitResult == WAIT_OBJECT_0 + 1) {
+      // Grab the next empty buffer from the audio _pDevice.
+      ZoneScopedN("WASAPIOutputEvent::playThread");
+      audioOutputCounter.tick();
+      hr = pDriver->LoadData(pRenderClient);
+      pDriver->_clock.tick();
+    } else if (waitResult == WAIT_TIMEOUT) {
+      mainlog->warn(L"{} No buffer event for {}ms", pDriver->_pDeviceId,
+                    stallTimeoutMs);
+      UINT32 paddingFrames;
+      hr = pAudioClient->GetCurrentPadding(&paddingFrames);
+    } else {
+      mainlog->error(L"{} WaitForMultipleObjects failed (0x{:08X})",
+                     pDriver->_pDeviceId, (uint32_t)GetLastError());
+      break;
+    }
+
+    if (hr == AUDCLNT_E_DEVICE_INVALIDATED) {
+      // Keep _started set so that this output doesn't block the others.
+      mainlog->error(L"{} Output device was removed or reconfigured. "
+                     L"Stopping this output.",
+                     pDriver->_pDeviceId);
+      pDriver->_deviceInvalidated = true;
+      break;
+    }
   }
 
-  pDriver->_started = false;
+  if (!pDriver->_deviceInvalidated)
+    pDriver->_started = false;
 
   hr = pAudioClient->Stop(); // Stop playing.
   if (FAILED(hr))

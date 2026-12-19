@@ -71,6 +71,7 @@ private:
     void stop();
 
     std::atomic<bool> _started = false;
+    std::atomic<bool> _deviceInvalidated = false;
 
     static DWORD WINAPI playThread(LPVOID pThis);
 
