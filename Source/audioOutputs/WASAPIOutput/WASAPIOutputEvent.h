@@ -24,6 +24,7 @@
 #include <mmdeviceapi.h>
 #include <Audioclient.h>
 
+#include <atomic>
 #include <mutex>
 #include <memory>
 #include <vector>
@@ -69,7 +70,7 @@ private:
 
     void stop();
 
-    bool _started = false;
+    std::atomic<bool> _started = false;
 
     static DWORD WINAPI playThread(LPVOID pThis);
 
@@ -79,7 +80,7 @@ private:
 private:
     UINT32 _inputBufferSize;
     UINT32 _outputBufferSize;
-    uint64_t _playedSampleCount;
+    std::atomic<int64_t> _playedSampleCount;
 
     WASAPIMode _mode;
 
