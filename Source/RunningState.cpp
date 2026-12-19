@@ -206,10 +206,10 @@ void RunningState::threadProc(RunningState *state) {
             // Wait for output
             if (!state->_isOutputReady) {
                 mainlog->trace("[RunningState::threadProc] unlock _mutex d/t notifier wait");
-                while (true) {
+                // Invariant: `lock` is held whenever this loop condition is evaluated.
+                while (!state->_isOutputReady && !state->_pollStop) {
                     lock.unlock();
                     state->_clock.wait_for(1);
-                    if (state->_isOutputReady || state->_pollStop) break;
                     lock.lock();
                 }
                 mainlog->trace("[RunningState::threadProc] re-lock _mutex after notifier wait");
