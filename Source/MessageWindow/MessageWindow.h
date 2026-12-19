@@ -37,6 +37,11 @@ public:
 
     void setTrayTooltip(const tstring &msg);
 
+    /**
+     * Handlers for the tray menu reset items. Called on the message window thread.
+     */
+    void setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset);
+
 private:
     std::unique_ptr<MessageWindowImpl> _pImpl;
 };

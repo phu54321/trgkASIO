@@ -93,11 +93,14 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
         }
     }
 
+    _msgWindow.setResetHandlers([this] { requestReset(); }, [this] { requestHardReset(); });
+
     _pollThread = std::thread(RunningState::threadProc, this);
 }
 
 RunningState::~RunningState() {
     ZoneScoped;
+    _msgWindow.setResetHandlers(nullptr, nullptr);
     signalStop();
     _pollThread.join();
 

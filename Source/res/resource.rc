@@ -155,6 +155,8 @@ STRINGTABLE
     IDS_MENU                      "Menu"
     IDS_ABOUT                     "About"
     IDS_PREFERENCE                "Preference"
+    IDS_RESET_OUTPUT              "Reset output"
+    IDS_HARD_RESET_OUTPUT         "Hard reset output (reopen devices)"
 }
 
 

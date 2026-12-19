@@ -23,6 +23,8 @@
 #define IDB_USE_DEFAULT_DURATION                40002
 #define IDC_LICENSE_TEXT                        40002
 #define IDS_PREFERENCE                          40002
+#define IDS_RESET_OUTPUT                        40003
+#define IDS_HARD_RESET_OUTPUT                   40004
 #define IDC_LOOPBACK_INPUT_TOGGLE               40003
 #define IDB_USE_MINIMUM_DURATION                40004
 #define IDC_LOOPBACK_INPUT_DEVICE               40004

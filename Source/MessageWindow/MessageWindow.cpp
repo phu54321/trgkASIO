@@ -43,14 +43,20 @@ public:
 
     void setTrayTooltip(const tstring &str);
 
+    void setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset);
+
 private:
     static bool RegisterWindowClass(HINSTANCE hInstDLL, HICON hIcon);
+
+    void callHandler(std::function<void()> MessageWindowImpl::*handler);
 
     std::exception_ptr _threadException = nullptr;
     TracyLockable(std::mutex, _mutex);
     std::thread _thread;
     HWND _hWnd = nullptr;
     std::set<HWND> _hDlgSet;
+    std::function<void()> _onReset;
+    std::function<void()> _onHardReset;
 
 private:
     static void threadProc(HINSTANCE hInstDLL, HICON hIcon, MessageWindowImpl *p);
@@ -79,6 +85,10 @@ MessageWindow::~MessageWindow() = default;
 
 void MessageWindow::setTrayTooltip(const tstring &msg) {
     _pImpl->setTrayTooltip(msg);
+}
+
+void MessageWindow::setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset) {
+    _pImpl->setResetHandlers(std::move(onReset), std::move(onHardReset));
 }
 
 /////////////////
@@ -204,8 +214,25 @@ void MessageWindowImpl::setTrayTooltip(const tstring &str) {
     setTooltip(_hWnd, str.c_str());
 }
 
+void MessageWindowImpl::setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset) {
+    std::lock_guard lock(_mutex);
+    _onReset = std::move(onReset);
+    _onHardReset = std::move(onHardReset);
+}
+
+void MessageWindowImpl::callHandler(std::function<void()> MessageWindowImpl::*handler) {
+    std::function<void()> fn;
+    {
+        std::lock_guard lock(_mutex);
+        fn = this->*handler;
+    }
+    if (fn) fn();
+}
+
 const int MENU_PREFERENCE = 0x101;
 const int MENU_ABOUT = 0x103;
+const int MENU_RESET = 0x104;
+const int MENU_HARD_RESET = 0x105;
 
 
 LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -224,6 +251,11 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                     AppendMenuW(hMenu, MF_STRING, MENU_ABOUT, getResourceString(hInstance, IDS_ABOUT).c_str());
                     AppendMenuW(hMenu, MF_STRING, MENU_PREFERENCE,
                                 getResourceString(hInstance, IDS_PREFERENCE).c_str());
+                    AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+                    AppendMenuW(hMenu, MF_STRING, MENU_RESET,
+                                getResourceString(hInstance, IDS_RESET_OUTPUT).c_str());
+                    AppendMenuW(hMenu, MF_STRING, MENU_HARD_RESET,
+                                getResourceString(hInstance, IDS_HARD_RESET_OUTPUT).c_str());
 
                     auto hMenubar = CreateMenu();
                     AppendMenu(hMenubar, MF_POPUP, (UINT_PTR) hMenu, getResourceString(hInstance, IDS_MENU).c_str());
@@ -261,6 +293,12 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                 auto hDlg = createUserPrefEditDialog(g_hInstDLL, hWnd);
                 ShowWindow(hDlg, SW_SHOW);
                 p->_hDlgSet.insert(hDlg);
+                return 0;
+            } else if (wmId == MENU_RESET) {
+                p->callHandler(&MessageWindowImpl::_onReset);
+                return 0;
+            } else if (wmId == MENU_HARD_RESET) {
+                p->callHandler(&MessageWindowImpl::_onHardReset);
                 return 0;
             }
             break;
