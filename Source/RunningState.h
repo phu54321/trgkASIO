@@ -87,7 +87,7 @@ private:
     std::vector<std::shared_ptr<AudioSource>> _sources;
 
     std::shared_ptr<WASAPIOutputEvent> _mainOutput;
-    std::vector<WASAPIOutputPtr> _outputList;
+    std::vector<AudioOutputPtr> _outputList;
     MessageWindow _msgWindow;
     KeyDownListener _keyListener;
 

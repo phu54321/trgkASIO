@@ -48,6 +48,6 @@ protected:
   const int _sampleRate;
 };
 
-using WASAPIOutputPtr = std::shared_ptr<AudioOutput>;
+using AudioOutputPtr = std::shared_ptr<AudioOutput>;
 
 #endif // TRGKASIO_AUDIOOUTPUT_H
