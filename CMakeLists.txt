@@ -55,6 +55,7 @@ add_library(trgkASIO SHARED
         Source/utils/SynchronizedClock.cpp
         Source/utils/clampSample.cpp
         Source/utils/volumeRAII.cpp
+        Source/utils/Hotkey.cpp
 
         Source/MessageWindow/MessageWindow.cpp
         Source/MessageWindow/TrayHandler.cpp
@@ -96,6 +97,8 @@ add_dependencies(BuildAll trgkASIO)
 # Unit testing
 add_executable(test_main
         Tests/test_ringbuffer.cpp
+        Tests/test_hotkey.cpp
+        Source/utils/Hotkey.cpp
         Tests/test_main.cpp
         )
 
