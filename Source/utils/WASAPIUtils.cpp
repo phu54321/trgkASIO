@@ -86,27 +86,6 @@ IMMDevicePtr getDefaultOutputDevice() {
     return make_autorelease(device);
 }
 
-IMMDevicePtr getDeviceById(const std::wstring &deviceId) {
-    IMMDeviceEnumerator *pEnumerator_ = nullptr;
-    HRESULT hr = CoCreateInstance(
-            CLSID_MMDeviceEnumerator, nullptr,
-            CLSCTX_ALL, IID_IMMDeviceEnumerator,
-            (void **) &pEnumerator_);
-    if (FAILED(hr)) return nullptr;
-    auto pEnumerator = make_autorelease(pEnumerator_);
-
-    IMMDevice *device = nullptr;
-    hr = pEnumerator->GetDevice(deviceId.c_str(), &device);
-    if (FAILED(hr)) return nullptr;
-    auto pDevice = make_autorelease(device);
-
-    DWORD state = 0;
-    hr = pDevice->GetState(&state);
-    if (FAILED(hr) || state != DEVICE_STATE_ACTIVE) return nullptr;
-
-    return pDevice;
-}
-
 bool setDefaultOutputDeviceId(const std::wstring &deviceId) {
     IPolicyConfigVista *pPolicyConfig;
     ERole reserved = eConsole;
