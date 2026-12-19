@@ -86,7 +86,7 @@ target_include_directories(trgkASIO PRIVATE
         Source/include
         Source/tracy/public
         )
-target_link_libraries(trgkASIO PUBLIC Avrt.lib winmm.lib)
+target_link_libraries(trgkASIO PUBLIC Avrt.lib winmm.lib comctl32.lib)
 if (TRACY_ENABLE)
     target_link_libraries(trgkASIO PUBLIC Tracy::TracyClient)
 endif ()
@@ -120,6 +120,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/pref/DlgDurationOverrideEditor.cpp
             Source/pref/DlgDurationOverrideEditor.h
     )
+    target_link_libraries(Configurator PRIVATE comctl32.lib)
     target_include_directories(Configurator PRIVATE
             Source/include
     )

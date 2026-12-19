@@ -43,3 +43,4 @@
 #define IDC_DEVICE                              40012
 #define IDC_OUTPUT_DEVICE_LIST                  40013
 #define IDB_OUTPUT_LATENCY_OVERRIDE             40018
+#define IDC_RESET_HOTKEY                        40019

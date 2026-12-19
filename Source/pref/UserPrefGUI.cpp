@@ -32,6 +32,7 @@
 #include "../utils/WASAPIUtils.h"
 
 #include <windowsx.h>
+#include <CommCtrl.h>
 
 static std::vector<std::pair<spdlog::level::level_enum, LPCTSTR >> g_errorLevels = {
         {spdlog::level::err,   TEXT("error")},
@@ -91,6 +92,9 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             for (const auto &s: pref->deviceIdList) {
                 SendMessageW(hOutputDeviceList, LB_ADDSTRING, 0, (LPARAM) s.c_str());
             }
+
+            /// Reset hotkey
+            SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_SETHOTKEY, hotkeyToControlValue(pref->resetHotkey), 0);
             return TRUE;
         }
 
@@ -159,6 +163,9 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                             pref->deviceIdList.push_back(ListBox_GetWString(hOutputDeviceList, i));
                         }
 
+                        auto hotkeyValue = (WORD) SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_GETHOTKEY, 0, 0);
+                        pref->resetHotkey = hotkeyFromControlValue(hotkeyValue);
+
                         ok = true;
                     } while (false);
 
@@ -175,6 +182,17 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 case IDCANCEL:
                     DestroyWindow(hWnd);
                     break;
+
+                case IDC_RESET_HOTKEY: {
+                    // Show Backspace and Delete as "None" right away.
+                    if (HIWORD(wParam) == EN_CHANGE) {
+                        auto value = (WORD) SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_GETHOTKEY, 0, 0);
+                        if (value != 0 && hotkeyFromControlValue(value).empty()) {
+                            SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_SETHOTKEY, 0, 0);
+                        }
+                    }
+                    break;
+                }
 
                 case IDC_LOOPBACK_INPUT_TOGGLE: {
                     if (HIWORD(wParam) == BN_CLICKED) {
@@ -270,6 +288,9 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
 
 HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent = nullptr) {
+    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_HOTKEY_CLASS};
+    InitCommonControlsEx(&icc);
+
     DpiRAII dpiRaii;
     return CreateDialog(hInstance, MAKEINTRESOURCE(IDD_USERPREF_EDIT), hwndParent, DlgUserPrefEditWndProc);
 }
