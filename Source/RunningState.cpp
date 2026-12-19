@@ -56,8 +56,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
     for (int i = 0; i < config.deviceList.size(); i++) {
         auto &device = config.deviceList[i];
-        _deviceIds.push_back(getDeviceId(device));
-        auto output = openOutput(i, device);
+        auto output = openOutput(i, device, config.pref);
         if (i == 0) _mainOutput = output;
         _outputList.push_back(std::move(output));
     }
@@ -120,13 +119,14 @@ RunningState::~RunningState() {
 }
 
 
-std::shared_ptr<WASAPIOutputEvent> RunningState::openOutput(int index, const IMMDevicePtr &device) {
+std::shared_ptr<WASAPIOutputEvent>
+RunningState::openOutput(int index, const IMMDevicePtr &device, const UserPrefPtr &pref) {
     auto mode = (index == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
     // (*) Since we're passing a reference to _clock to all outputs,
     // they must be cleared explicitly on the destructor before _clock is destructed.
     auto output = std::make_shared<WASAPIOutputEvent>(
             device,
-            _config.pref,
+            pref,
             _config.sampleRate,
             _config.bufferSize,
             mode,
@@ -171,36 +171,45 @@ void RunningState::requestHardReset() {
 
 void RunningState::hardReset() {
     ZoneScoped;
-    mainlog->info("[RunningState::hardReset] Reopening {} output(s)", _deviceIds.size());
+    mainlog->info("[RunningState::hardReset] Reopening outputs");
     for (size_t i = 0; i < _outputList.size(); i++) {
         mainlog->info("  - output #{} started: {}", i, _outputList[i]->started());
     }
 
     double startTime = accurateTime();
 
+    auto pref = _config.pref;
+    try {
+        auto loadedPref = loadUserPref();
+        if (loadedPref->channelCount != pref->channelCount) {
+            mainlog->warn("[RunningState::hardReset] Channel count changed to {}. "
+                          "Restart the ASIO application to apply it.", loadedPref->channelCount);
+            // The ASIO buffers handed to the host have the original channel count.
+            loadedPref->channelCount = pref->channelCount;
+        }
+        pref = loadedPref;
+    } catch (AppException &e) {
+        mainlog->error("[RunningState::hardReset] Cannot reload settings: {}. Using the current ones.", e.what());
+    }
+
     // Close every output first, so that exclusive mode devices are released before reopening.
     _mainOutput = nullptr;
     _outputList.clear();
 
-    for (int i = 0; i < _deviceIds.size(); i++) {
-        auto &deviceId = _deviceIds[i];
-        auto device = getDeviceById(deviceId);
-        if (!device) {
-            mainlog->error(L"[RunningState::hardReset] {} not found. Skipping.", deviceId);
-            continue;
-        }
+    auto devices = resolveOutputDevices(pref->deviceIdList);
+    for (int i = 0; i < devices.size(); i++) {
         try {
-            auto output = openOutput(i, device);
+            auto output = openOutput(i, devices[i], pref);
             if (i == 0) _mainOutput = output;
             _outputList.push_back(std::move(output));
         } catch (AppException &e) {
-            mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", deviceId,
+            mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", getDeviceId(devices[i]),
                            utf8_to_wstring(e.what()));
         }
     }
 
     mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
-                  (accurateTime() - startTime) * 1000, _outputList.size(), _deviceIds.size());
+                  (accurateTime() - startTime) * 1000, _outputList.size(), devices.size());
 }
 
 void RunningState::signalOutputReady() {

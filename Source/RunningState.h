@@ -76,9 +76,11 @@ public:
     void requestReset();
 
     /**
-     * Thread-safe. The poll thread closes every output, looks the devices up
-     * again by ID and reopens them. Devices that can't be reopened are
-     * skipped. The host stops receiving bufferSwitch while this runs.
+     * Thread-safe. The poll thread closes every output, reloads the settings
+     * file, resolves the output devices again and opens them, so changes to
+     * the default device or the output list take effect. The channel count
+     * stays as it was. Devices that can't be opened are skipped. The host
+     * stops receiving bufferSwitch while this runs.
      */
     void requestHardReset();
 
@@ -88,7 +90,7 @@ private:
     /**
      * @throws AppException if the device cannot be opened.
      */
-    std::shared_ptr<WASAPIOutputEvent> openOutput(int index, const IMMDevicePtr &device);
+    std::shared_ptr<WASAPIOutputEvent> openOutput(int index, const IMMDevicePtr &device, const UserPrefPtr &pref);
 
     void hardReset();
 
@@ -100,7 +102,6 @@ private:
 
     const StreamConfig _config;
     AsioHost &_host;
-    std::vector<std::wstring> _deviceIds;
     std::atomic<bool> _resetRequested = false;
     std::atomic<bool> _hardResetRequested = false;
     std::optional<std::chrono::steady_clock::time_point> _lastResetHotkeyTime;
