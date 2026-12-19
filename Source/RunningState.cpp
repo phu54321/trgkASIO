@@ -188,14 +188,8 @@ void RunningState::threadProc(RunningState *state) {
         }
         mainLoopCounter.tick();
 
-        // Don't pull from the host until every output can accept samples.
-        bool allOutputStarted = true;
-        for (auto &output: state->_outputList) {
-            if (!output->started()) allOutputStarted = false;
-        }
-
         std::unique_lock lock(state->_clockStateLock);
-        if ((!shouldPoll || !allOutputStarted) && !state->_pollStop) {
+        if (!shouldPoll && !state->_pollStop) {
             lock.unlock();
             state->_clock.wait_for(1);
             lock.lock();
@@ -203,7 +197,7 @@ void RunningState::threadProc(RunningState *state) {
 
         // Timer event
         if (state->_pollStop) break;
-        else if (shouldPoll && allOutputStarted) {
+        else if (shouldPoll) {
             ZoneScopedN("[RunningState::threadProc] _shouldPoll");
             pollInputCounter.tick();
 
@@ -254,8 +248,9 @@ void RunningState::threadProc(RunningState *state) {
             // Output
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Pushing outputs");
+                // Outputs that haven't started (or have stopped) can't consume samples.
                 for (auto &output: state->_outputList) {
-                    output->pushSamples(outputBuffer);
+                    if (output->started()) output->pushSamples(outputBuffer);
                 }
             }
             currentOutputFrame += bufferSize;
