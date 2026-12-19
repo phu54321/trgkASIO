@@ -138,6 +138,11 @@ std::shared_ptr<WASAPIOutputEvent> RunningState::openOutput(int index, const IMM
     return output;
 }
 
+void RunningState::requestReset() {
+    _resetRequested = true;
+    _clock.tick();
+}
+
 void RunningState::requestHardReset() {
     _hardResetRequested = true;
     _clock.tick();
@@ -231,6 +236,12 @@ void RunningState::threadProc(RunningState *state) {
     int64_t mainOutputBaseFrame = 0;
 
     while (true) {
+        if (state->_resetRequested.exchange(false)) {
+            mainlog->info("[RunningState::threadProc] Restarting {} output stream(s)", state->_outputList.size());
+            for (auto &output: state->_outputList) {
+                output->requestRestart();
+            }
+        }
         if (state->_hardResetRequested.exchange(false)) {
             state->hardReset();
             mainOutputBaseFrame = currentOutputFrame;

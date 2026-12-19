@@ -69,6 +69,11 @@ public:
     void signalOutputReady();
 
     /**
+     * Thread-safe. Restarts the stream of every output on its current device.
+     */
+    void requestReset();
+
+    /**
      * Thread-safe. The poll thread closes every output, looks the devices up
      * again by ID and reopens them. Devices that can't be reopened are
      * skipped. The host stops receiving bufferSwitch while this runs.
@@ -88,6 +93,7 @@ private:
     const StreamConfig _config;
     AsioHost &_host;
     std::vector<std::wstring> _deviceIds;
+    std::atomic<bool> _resetRequested = false;
     std::atomic<bool> _hardResetRequested = false;
 
     // Clock-related variables

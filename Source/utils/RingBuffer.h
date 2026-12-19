@@ -41,6 +41,11 @@ public:
 
     [[nodiscard]] size_t size() const { return _size; }
 
+    void clear() {
+        _readPos = 0;
+        _size = 0;
+    }
+
     bool push(const T *input, size_t inputSize) {
         if (_size + inputSize > _capacity) return false;  // Overflow
 

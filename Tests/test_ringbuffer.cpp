@@ -118,3 +118,21 @@ TEST_CASE("Ringbuffer push into full buffer fails", "[ring_buffer]") {
     REQUIRE(rb.get(out, 10));
     REQUIRE(memcmp(out, full, sizeof(int) * 10) == 0);
 }
+
+TEST_CASE("Ringbuffer clear", "[ring_buffer]") {
+    RingBuffer<int> rb(10);
+    int arr[7] = {1, 2, 3, 4, 5, 6, 7};
+    int tmp[5];
+    REQUIRE(rb.push(arr, 7));
+    REQUIRE(rb.get(tmp, 5));
+
+    rb.clear();
+    REQUIRE(rb.size() == 0);
+    REQUIRE(!rb.get(tmp, 1));
+
+    int full[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+    int out[10];
+    REQUIRE(rb.push(full, 10));
+    REQUIRE(rb.get(out, 10));
+    REQUIRE(memcmp(out, full, sizeof(int) * 10) == 0);
+}

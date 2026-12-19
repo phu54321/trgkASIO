@@ -87,12 +87,15 @@ void WASAPIOutputEvent::start() {
     return;
 
   _stopEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+  _restartEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
   try {
     _playThread = std::thread(playThread, this);
   } catch (const std::system_error &e) {
     mainlog->error("Failed to start play thread: {}", e.what());
     CloseHandle(_stopEvent);
     _stopEvent = nullptr;
+    CloseHandle(_restartEvent);
+    _restartEvent = nullptr;
   }
 }
 
@@ -102,11 +105,18 @@ void WASAPIOutputEvent::stop() {
   if (!_playThread.joinable())
     return;
 
-  // The play thread waits on _stopEvent, so close it only after the thread exits.
+  // The play thread waits on these events, so close them only after the thread exits.
   SetEvent(_stopEvent);
   _playThread.join();
   CloseHandle(_stopEvent);
   _stopEvent = nullptr;
+  CloseHandle(_restartEvent);
+  _restartEvent = nullptr;
+}
+
+void WASAPIOutputEvent::requestRestart() {
+  if (_restartEvent)
+    SetEvent(_restartEvent);
 }
 
 void WASAPIOutputEvent::pushSamples(
@@ -314,7 +324,8 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
 
   pDriver->_started = true;
 
-  HANDLE events[2] = {pDriver->_stopEvent, hEvent.get()};
+  HANDLE events[3] = {pDriver->_stopEvent, hEvent.get(),
+                      pDriver->_restartEvent};
   EventPerSecondCounter audioOutputCounter{
       L"[WASAPIOutputEvent::playThread] Audio output callback to " +
           pDriver->_pDeviceId,
@@ -326,7 +337,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
 
   while (true) {
     DWORD waitResult =
-        WaitForMultipleObjects(2, events, FALSE, stallTimeoutMs);
+        WaitForMultipleObjects(3, events, FALSE, stallTimeoutMs);
     if (waitResult == WAIT_OBJECT_0) {
       break; // Stop requested
     }
@@ -337,6 +348,36 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
       audioOutputCounter.tick();
       hr = pDriver->LoadData(pRenderClient);
       pDriver->_clock.tick();
+    } else if (waitResult == WAIT_OBJECT_0 + 2) {
+      size_t queuedFrames;
+      {
+        std::lock_guard guard(pDriver->_ringBufferMutex);
+        queuedFrames = pDriver->_ringBufferList[0].size();
+      }
+      mainlog->info(L"{} Restarting stream. Queued {} frames, played {} frames",
+                    pDriver->_pDeviceId, queuedFrames,
+                    pDriver->_playedSampleCount.load());
+
+      pDriver->_started = false;
+      pAudioClient->Stop();
+      {
+        std::lock_guard guard(pDriver->_ringBufferMutex);
+        for (auto &rb : pDriver->_ringBufferList)
+          rb.clear();
+      }
+      pAudioClient->Reset();
+
+      hr = pDriver->LoadData(pRenderClient);
+      if (FAILED(hr)) {
+        fail(L"LoadData after restart", hr);
+        break;
+      }
+      hr = pAudioClient->Start();
+      if (FAILED(hr)) {
+        fail(L"Start after restart", hr);
+        break;
+      }
+      pDriver->_started = true;
     } else if (waitResult == WAIT_TIMEOUT) {
       mainlog->warn(L"{} No buffer event for {}ms", pDriver->_pDeviceId,
                     stallTimeoutMs);
