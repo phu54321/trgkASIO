@@ -43,12 +43,6 @@ public:
    */
   virtual bool started() = 0;
 
-  /**
-   * Asynchronously restarts the stream on the same device, discarding queued
-   * samples. started() is false until the stream is running again.
-   */
-  virtual void requestRestart() = 0;
-
 protected:
   const int _channelNum;
   const int _sampleRate;

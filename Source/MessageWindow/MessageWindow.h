@@ -39,9 +39,9 @@ public:
     void setTrayTooltip(const tstring &msg);
 
     /**
-     * Handlers for the tray menu reset items. Called on the message window thread.
+     * Handler for the tray menu reset item. Called on the message window thread.
      */
-    void setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset);
+    void setResetHandler(std::function<void()> onReset);
 
     /**
      * Registers `hotkey` as a global hotkey, replacing any previous one.

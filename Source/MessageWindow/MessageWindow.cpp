@@ -43,7 +43,7 @@ public:
 
     void setTrayTooltip(const tstring &str);
 
-    void setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset);
+    void setResetHandler(std::function<void()> onReset);
 
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 
@@ -58,7 +58,6 @@ private:
     HWND _hWnd = nullptr;
     std::set<HWND> _hDlgSet;
     std::function<void()> _onReset;
-    std::function<void()> _onHardReset;
     std::function<void()> _onResetHotkey;
 
 private:
@@ -90,8 +89,8 @@ void MessageWindow::setTrayTooltip(const tstring &msg) {
     _pImpl->setTrayTooltip(msg);
 }
 
-void MessageWindow::setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset) {
-    _pImpl->setResetHandlers(std::move(onReset), std::move(onHardReset));
+void MessageWindow::setResetHandler(std::function<void()> onReset) {
+    _pImpl->setResetHandler(std::move(onReset));
 }
 
 void MessageWindow::setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed) {
@@ -221,10 +220,9 @@ void MessageWindowImpl::setTrayTooltip(const tstring &str) {
     setTooltip(_hWnd, str.c_str());
 }
 
-void MessageWindowImpl::setResetHandlers(std::function<void()> onReset, std::function<void()> onHardReset) {
+void MessageWindowImpl::setResetHandler(std::function<void()> onReset) {
     std::lock_guard lock(_mutex);
     _onReset = std::move(onReset);
-    _onHardReset = std::move(onHardReset);
 }
 
 // RegisterHotKey only works for windows of the calling thread, so registration
@@ -252,7 +250,6 @@ void MessageWindowImpl::callHandler(std::function<void()> MessageWindowImpl::*ha
 const int MENU_PREFERENCE = 0x101;
 const int MENU_ABOUT = 0x103;
 const int MENU_RESET = 0x104;
-const int MENU_HARD_RESET = 0x105;
 
 
 LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -299,8 +296,6 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
                     AppendMenuW(hMenu, MF_STRING, MENU_RESET,
                                 getResourceString(hInstance, IDS_RESET_OUTPUT).c_str());
-                    AppendMenuW(hMenu, MF_STRING, MENU_HARD_RESET,
-                                getResourceString(hInstance, IDS_HARD_RESET_OUTPUT).c_str());
 
                     auto hMenubar = CreateMenu();
                     AppendMenu(hMenubar, MF_POPUP, (UINT_PTR) hMenu, getResourceString(hInstance, IDS_MENU).c_str());
@@ -341,9 +336,6 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                 return 0;
             } else if (wmId == MENU_RESET) {
                 p->callHandler(&MessageWindowImpl::_onReset);
-                return 0;
-            } else if (wmId == MENU_HARD_RESET) {
-                p->callHandler(&MessageWindowImpl::_onHardReset);
                 return 0;
             }
             break;

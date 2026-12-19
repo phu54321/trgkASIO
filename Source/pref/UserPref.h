@@ -50,7 +50,7 @@ struct UserPref {
     std::vector<std::wstring> deviceIdList;
     std::map<std::wstring, int> durationOverride;
 
-    // Press once to restart output streams, twice to reopen output devices.
+    // Reopens the output devices.
     Hotkey resetHotkey;
 };
 

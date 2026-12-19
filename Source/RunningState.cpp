@@ -92,9 +92,9 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
         }
     }
 
-    _msgWindow.setResetHandlers([this] { requestReset(); }, [this] { requestHardReset(); });
+    _msgWindow.setResetHandler([this] { requestHardReset(); });
     if (!driverSettings->resetHotkey.empty()) {
-        _msgWindow.setResetHotkey(driverSettings->resetHotkey, [this] { onResetHotkey(); });
+        _msgWindow.setResetHotkey(driverSettings->resetHotkey, [this] { requestHardReset(); });
     }
 
     _pollThread = std::thread(RunningState::threadProc, this);
@@ -102,7 +102,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
 RunningState::~RunningState() {
     ZoneScoped;
-    _msgWindow.setResetHandlers(nullptr, nullptr);
+    _msgWindow.setResetHandler(nullptr);
     _msgWindow.setResetHotkey(Hotkey{}, nullptr);
     signalStop();
     _pollThread.join();
@@ -143,25 +143,6 @@ RunningState::openOutput(int index, const IMMDevicePtr &device, const UserPrefPt
                 1000.0 * output->getOutputBufferSize() / _config.sampleRate));
     }
     return output;
-}
-
-void RunningState::onResetHotkey() {
-    using namespace std::chrono;
-    auto now = steady_clock::now();
-    if (_lastResetHotkeyTime && now - *_lastResetHotkeyTime <= 2s) {
-        mainlog->info("[RunningState::onResetHotkey] Pressed again within 2s. Hard reset.");
-        _lastResetHotkeyTime.reset();
-        requestHardReset();
-    } else {
-        mainlog->info("[RunningState::onResetHotkey] Reset.");
-        _lastResetHotkeyTime = now;
-        requestReset();
-    }
-}
-
-void RunningState::requestReset() {
-    _resetRequested = true;
-    _clock.tick();
 }
 
 void RunningState::requestHardReset() {
@@ -266,12 +247,6 @@ void RunningState::threadProc(RunningState *state) {
     int64_t mainOutputBaseFrame = 0;
 
     while (true) {
-        if (state->_resetRequested.exchange(false)) {
-            mainlog->info("[RunningState::threadProc] Restarting {} output stream(s)", state->_outputList.size());
-            for (auto &output: state->_outputList) {
-                output->requestRestart();
-            }
-        }
         if (state->_hardResetRequested.exchange(false)) {
             state->hardReset();
             mainOutputBaseFrame = currentOutputFrame;

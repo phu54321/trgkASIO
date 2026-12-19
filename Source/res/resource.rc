@@ -124,7 +124,7 @@ FONT 8, "Ms Shell Dlg"
     PUSHBUTTON      "Override output audio device latency", IDB_OUTPUT_LATENCY_OVERRIDE, 67, 203, 125, 14, 0, WS_EX_LEFT
     LTEXT           "Reset hotkey", 0, 7, 232, 64, 9, SS_LEFT, WS_EX_LEFT
     CONTROL         "", IDC_RESET_HOTKEY, "msctls_hotkey32", WS_BORDER | WS_TABSTOP, 96, 230, 84, 12, WS_EX_LEFT
-    LTEXT           "Press once to restart the output streams. Press again within 2 seconds to reopen the output devices. Backspace or Delete clears the hotkey.", 0, 7, 246, 185, 27, SS_LEFT, WS_EX_LEFT
+    LTEXT           "Press to reopen the output devices, e.g. when the sound cuts out. Backspace or Delete clears the hotkey.", 0, 7, 246, 185, 27, SS_LEFT, WS_EX_LEFT
     LTEXT           "Log level", 0, 7, 277, 30, 9, SS_LEFT, WS_EX_LEFT
     COMBOBOX        IDC_LOGLEVEL, 96, 277, 84, 62, CBS_DROPDOWN | CBS_HASSTRINGS, WS_EX_LEFT
     LTEXT           "Note: log is written to '~/trgkASIO.log', if the file exists. Beware of LARGE file size when using debug/trace.", 0, 7, 297, 173, 17, SS_LEFT, WS_EX_LEFT
@@ -158,8 +158,7 @@ STRINGTABLE
     IDS_MENU                      "Menu"
     IDS_ABOUT                     "About"
     IDS_PREFERENCE                "Preference"
-    IDS_RESET_OUTPUT              "Reset output"
-    IDS_HARD_RESET_OUTPUT         "Hard reset output (reopen devices)"
+    IDS_RESET_OUTPUT              "Reset output (reopen devices)"
 }
 
 

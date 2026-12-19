@@ -58,8 +58,6 @@ public:
 
     bool started() override { return _started; }
 
-    void requestRestart() override;
-
     UINT32 getOutputBufferSize() const { return _outputBufferSize; }
 
     /**
@@ -96,7 +94,6 @@ private:
     std::vector<int32_t> _loadDataBuffer;
 
     HANDLE _stopEvent = nullptr;
-    HANDLE _restartEvent = nullptr;
     std::thread _playThread;
 
     SynchronizedClock &_clock;

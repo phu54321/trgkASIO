@@ -34,8 +34,6 @@
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
 #include "utils/SynchronizedClock.h"
 #include <atomic>
-#include <chrono>
-#include <optional>
 #include <thread>
 #include <mutex>
 #include <condition_variable>
@@ -71,11 +69,6 @@ public:
     void signalOutputReady();
 
     /**
-     * Thread-safe. Restarts the stream of every output on its current device.
-     */
-    void requestReset();
-
-    /**
      * Thread-safe. The poll thread closes every output, reloads the settings
      * file, resolves the output devices again and opens them, so changes to
      * the default device or the output list take effect. The channel count
@@ -94,17 +87,9 @@ private:
 
     void hardReset();
 
-    /**
-     * Called on the message window thread. A press within 2 seconds of a
-     * light reset escalates to a hard reset.
-     */
-    void onResetHotkey();
-
     const StreamConfig _config;
     AsioHost &_host;
-    std::atomic<bool> _resetRequested = false;
     std::atomic<bool> _hardResetRequested = false;
-    std::optional<std::chrono::steady_clock::time_point> _lastResetHotkeyTime;
 
     // Clock-related variables
     SynchronizedClock _clock;
