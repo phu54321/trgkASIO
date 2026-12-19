@@ -177,7 +177,12 @@ HRESULT WASAPIOutputEvent::LoadData(
   size_t writeBufferSize = _outputBufferSize;
   if (_mode == WASAPIMode::Shared) {
     UINT32 paddingFrames = 0;
-    _pAudioClient->GetCurrentPadding(&paddingFrames);
+    hr = _pAudioClient->GetCurrentPadding(&paddingFrames);
+    if (FAILED(hr)) {
+      mainlog->error(L"{} GetCurrentPadding failed (0x{:08X})", _pDeviceId,
+                     (uint32_t)hr);
+      return hr;
+    }
     writeBufferSize -= paddingFrames;
   }
 
@@ -187,7 +192,7 @@ HRESULT WASAPIOutputEvent::LoadData(
     if (FAILED(hr)) {
       mainlog->error(L"{} _pRenderClient->GetBuffer({}) failed, (0x{:08X})",
                      _pDeviceId, writeBufferSize, (uint32_t)hr);
-      return E_FAIL;
+      return hr;
     }
   }
 
@@ -234,11 +239,16 @@ HRESULT WASAPIOutputEvent::LoadData(
       _playedSampleCount += writeBufferSize;
     }
 
-    pRenderClient->ReleaseBuffer(writeBufferSize, 0);
+    hr = pRenderClient->ReleaseBuffer(writeBufferSize, 0);
   }
 
   // mainlog->warn may take long, so this logging should be done outside
   // _ringBufferMutex lock.
+  if (FAILED(hr)) {
+    mainlog->error(L"{} _pRenderClient->ReleaseBuffer({}) failed, (0x{:08X})",
+                   _pDeviceId, writeBufferSize, (uint32_t)hr);
+    return hr;
+  }
   if (skipped) {
     mainlog->warn(L"{} [----------] Skipped pushing to wasapi", _pDeviceId);
   }
