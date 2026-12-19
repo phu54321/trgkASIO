@@ -25,18 +25,41 @@
 
 #include <Windows.h>
 
+/**
+ * Sets the calling thread's DPI awareness for the scope, so that windows
+ * created in it get that awareness without changing the host process.
+ *
+ * SetThreadDpiAwarenessContext requires Windows 10 1607. It is resolved at
+ * runtime, so on older Windows this does nothing instead of failing to load.
+ */
 class DpiRAII {
 public:
-    DpiRAII(DPI_AWARENESS_CONTEXT context = DPI_AWARENESS_CONTEXT_SYSTEM_AWARE)
-            : _previousDpiContext(SetThreadDpiAwarenessContext(context)) {}
-
-    ~DpiRAII() {
-        SetThreadDpiAwarenessContext(_previousDpiContext);
+    explicit DpiRAII(DPI_AWARENESS_CONTEXT context = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) {
+        if (auto setContext = getSetThreadDpiAwarenessContext()) {
+            _previousDpiContext = setContext(context);
+        }
     }
 
-private:
-    DPI_AWARENESS_CONTEXT _previousDpiContext;
+    ~DpiRAII() {
+        if (_previousDpiContext) {
+            getSetThreadDpiAwarenessContext()(_previousDpiContext);
+        }
+    }
 
+    DpiRAII(const DpiRAII &) = delete;
+
+    DpiRAII &operator=(const DpiRAII &) = delete;
+
+private:
+    using SetThreadDpiAwarenessContextFn = DPI_AWARENESS_CONTEXT (WINAPI *)(DPI_AWARENESS_CONTEXT);
+
+    static SetThreadDpiAwarenessContextFn getSetThreadDpiAwarenessContext() {
+        static auto fn = reinterpret_cast<SetThreadDpiAwarenessContextFn>(
+                GetProcAddress(GetModuleHandle(TEXT("user32.dll")), "SetThreadDpiAwarenessContext"));
+        return fn;
+    }
+
+    DPI_AWARENESS_CONTEXT _previousDpiContext = nullptr;
 };
 
 #endif //TRGKASIO_DPIRAII_H
