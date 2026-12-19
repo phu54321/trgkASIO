@@ -125,6 +125,8 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/include
     )
     target_compile_definitions(Configurator PUBLIC
+            UNICODE
+            _UNICODE
             TRGKASIO_PREFGUI_MAIN
             )
     add_dependencies(BuildAll Configurator)
