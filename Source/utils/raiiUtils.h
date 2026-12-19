@@ -35,18 +35,6 @@ auto make_autoclose(T *h) {
     });
 }
 
-struct CExitEventSetter {
-    HANDLE &_hEvent;
-
-    explicit CExitEventSetter(HANDLE &hEvent) : _hEvent(hEvent) {}
-
-    ~CExitEventSetter() {
-        SetEvent(_hEvent);
-        CloseHandle(_hEvent);
-        _hEvent = nullptr;
-    }
-};
-
 
 #endif //TRGKASIO_RAIIUTILS_H
 
