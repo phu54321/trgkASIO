@@ -19,6 +19,17 @@ trgkASIO는 가상 ASIO를 쉽게 만들어주는 프로그램입니다. 가상A
 
 자세한 설정은 밑에 `설정` 파트 참고하세요. 일반인은 딱히 건드릴 필요 없을겁니다.
 
+## 소리가 끊길 때
+
+게임을 끄지 않고 출력 장치만 다시 열 수 있습니다.
+
+- 트레이 아이콘 메뉴에서 `Reset output (reopen devices)` 를 누르세요.
+- 설정 창의 `Reset hotkey` 에 단축키를 지정해 두면 그 키로도 됩니다. 기본값은 없습니다.
+  입력칸에서 Backspace나 Delete를 누르면 지워집니다.
+
+리셋할 때 설정 파일을 다시 읽기 때문에, 설정 창에서 바꾼 출력 장치 목록도 반영됩니다.
+채널 수는 ASIO 프로그램을 다시 켜야 반영됩니다.
+
 ## 사용방법 (DJMAX)
 
 ![DJMAX 설정화면](imgs/djmax_settings.png)
@@ -50,6 +61,7 @@ trgkASIO는 가상 ASIO를 쉽게 만들어주는 프로그램입니다. 가상A
   "channelCount": 2,
   "bufferSize": 1024,
   "clapGain": 0.5,
+  "resetHotkey": "Ctrl+Alt+R",
   "durationOverride": {
     "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}": 50000
   }
@@ -58,8 +70,10 @@ trgkASIO는 가상 ASIO를 쉽게 만들어주는 프로그램입니다. 가상A
 
 - `bufferSize`: 일단 지금은 아무 의미 없습니다.
 - `logLevel`: `"trace" | "debug" | "info" | "warn" | "error"`. Trace를 하면 좀 많이 나옵니다. 기본값은 `"debug"`.
-- `deviceId`: 출력 디바이스 이름 배열. `(default)` 는 기본 출력 디바이스를 뜻합니다.
+- `deviceId`: 출력 디바이스 이름 배열. `(default device)` 는 드라이버가 처음 켜질 때의 기본 출력 디바이스를 뜻합니다.
+  실행 중에 Windows 기본 출력 디바이스를 바꿔도, 출력 리셋을 해도 처음 디바이스를 그대로 씁니다.
 - `clapGain`: 클랩사운드 음량 조절. 0.0 ~ 1.0 범위입니다.
+- `resetHotkey`: 출력 리셋 단축키. `Ctrl`, `Alt`, `Shift`, `Win` 과 키 이름을 `+` 로 잇습니다. 비워두면 단축키를 쓰지 않습니다.
 - `durationOverride`: 특정 디바이스에서 출력이 깨질 경우, 해당 디바이스의 출력 버퍼 사이즈를 강제로 조절할 수 있습니다.
   로그파일의 `minimum duration {} default duration {}` 파트를 참고하세요. 특정 리얼텍 제품군에서 이 값을 `100000` (10ms)
   단위로 설정해야하는 경우가 있었습니다.

@@ -64,10 +64,11 @@ std::vector<IMMDevicePtr> getIMMDeviceList();
 /**
  * Find the active output devices for the configured targets, in target order.
  * A target is a device ID, a friendly name, or "(default device)" (also an
- * empty string) for the current default output device. Targets that match
- * no device are skipped.
+ * empty string), which maps to `defaultDeviceId`. Targets that match no
+ * device are skipped.
  */
-std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets);
+std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets,
+                                               const std::wstring &defaultDeviceId);
 
 /**
  * Get _pDevice ID of IMMDevice

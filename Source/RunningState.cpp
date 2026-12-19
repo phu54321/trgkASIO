@@ -177,7 +177,7 @@ void RunningState::hardReset() {
     _mainOutput = nullptr;
     _outputList.clear();
 
-    auto devices = resolveOutputDevices(pref->deviceIdList);
+    auto devices = resolveOutputDevices(pref->deviceIdList, _config.defaultDeviceId);
     for (int i = 0; i < devices.size(); i++) {
         try {
             auto output = openOutput(i, devices[i], pref);

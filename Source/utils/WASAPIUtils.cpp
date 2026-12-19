@@ -131,10 +131,10 @@ std::vector<IMMDevicePtr> getIMMDeviceList() {
     return v;
 }
 
-std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets) {
+std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets,
+                                               const std::wstring &defaultDeviceId) {
     auto targetDeviceIdList = targets;
 
-    auto defaultDeviceId = getDeviceId(getDefaultOutputDevice());
     auto devices = getIMMDeviceList();
 
     std::vector<std::wstring> deviceIdList;

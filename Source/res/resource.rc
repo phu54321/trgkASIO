@@ -98,7 +98,7 @@ FONT 8, "Ms Shell Dlg"
 
 
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
-IDD_USERPREF_EDIT DIALOG 0, 0, 199, 356
+IDD_USERPREF_EDIT DIALOG 0, 0, 199, 374
 STYLE DS_3DLOOK | DS_CENTER | DS_MODALFRAME | DS_SHELLFONT | WS_CAPTION | WS_VISIBLE | WS_POPUP | WS_SYSMENU
 EXSTYLE WS_EX_WINDOWEDGE
 CAPTION "trgkASIO Preference"
@@ -114,23 +114,24 @@ FONT 8, "Ms Shell Dlg"
     AUTOCHECKBOX    "Loopback input from device", IDC_LOOPBACK_INPUT_TOGGLE, 14, 61, 103, 8, 0, WS_EX_LEFT
     AUTOCHECKBOX    "Redirect audio", IDC_REDIRECT_AUDIO, 125, 61, 62, 8, 0, WS_EX_LEFT
     COMBOBOX        IDC_LOOPBACK_INPUT_DEVICE, 14, 73, 173, 300, WS_VSCROLL | WS_DISABLED | CBS_DROPDOWN | CBS_HASSTRINGS, WS_EX_LEFT
-    GROUPBOX        "Audio outputs", 0, 7, 101, 185, 122, 0, WS_EX_LEFT
+    GROUPBOX        "Audio outputs", 0, 7, 101, 185, 140, 0, WS_EX_LEFT
     LISTBOX         IDC_OUTPUT_DEVICE_LIST, 14, 114, 173, 55, WS_TABSTOP | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY, WS_EX_LEFT
     LTEXT           "Only the first output gets the lowest-latency mode.", 0, 14, 171, 157, 9, SS_LEFT, WS_EX_LEFT
-    PUSHBUTTON      "Add", IDB_OUTPUT_DEVICE_ADD, 52, 187, 40, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Remove", IDB_OUTPUT_DEVICE_REMOVE, 94, 187, 40, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "ก่", IDB_OUTPUT_DEVICE_MOVE_UP, 138, 187, 24, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "ก้", IDB_OUTPUT_DEVICE_MOVE_DOWN, 163, 187, 24, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Override output audio device latency", IDB_OUTPUT_LATENCY_OVERRIDE, 67, 203, 125, 14, 0, WS_EX_LEFT
-    LTEXT           "Reset hotkey", 0, 7, 232, 64, 9, SS_LEFT, WS_EX_LEFT
-    CONTROL         "", IDC_RESET_HOTKEY, "msctls_hotkey32", WS_BORDER | WS_TABSTOP, 96, 230, 84, 12, WS_EX_LEFT
-    LTEXT           "Press to reopen the output devices, e.g. when the sound cuts out. Backspace or Delete clears the hotkey.", 0, 7, 246, 185, 27, SS_LEFT, WS_EX_LEFT
-    LTEXT           "Log level", 0, 7, 277, 30, 9, SS_LEFT, WS_EX_LEFT
-    COMBOBOX        IDC_LOGLEVEL, 96, 277, 84, 62, CBS_DROPDOWN | CBS_HASSTRINGS, WS_EX_LEFT
-    LTEXT           "Note: log is written to '~/trgkASIO.log', if the file exists. Beware of LARGE file size when using debug/trace.", 0, 7, 297, 173, 17, SS_LEFT, WS_EX_LEFT
-    LTEXT           "Note: restart ASIO application to apply the changes.", 0, 7, 318, 164, 9, SS_LEFT, WS_EX_LEFT
-    DEFPUSHBUTTON   "OK", IDOK, 87, 333, 50, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Cancel", IDCANCEL, 142, 333, 50, 14, 0, WS_EX_LEFT
+    LTEXT           "(default device) stays the device that was the default output when the driver started.", 0, 14, 181, 173, 17, SS_LEFT, WS_EX_LEFT
+    PUSHBUTTON      "Add", IDB_OUTPUT_DEVICE_ADD, 52, 205, 40, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Remove", IDB_OUTPUT_DEVICE_REMOVE, 94, 205, 40, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "ก่", IDB_OUTPUT_DEVICE_MOVE_UP, 138, 205, 24, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "ก้", IDB_OUTPUT_DEVICE_MOVE_DOWN, 163, 205, 24, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Override output audio device latency", IDB_OUTPUT_LATENCY_OVERRIDE, 67, 221, 125, 14, 0, WS_EX_LEFT
+    LTEXT           "Reset hotkey", 0, 7, 250, 64, 9, SS_LEFT, WS_EX_LEFT
+    CONTROL         "", IDC_RESET_HOTKEY, "msctls_hotkey32", WS_BORDER | WS_TABSTOP, 96, 248, 84, 12, WS_EX_LEFT
+    LTEXT           "Press to reopen the output devices, e.g. when the sound cuts out. Backspace or Delete clears the hotkey.", 0, 7, 264, 185, 27, SS_LEFT, WS_EX_LEFT
+    LTEXT           "Log level", 0, 7, 295, 30, 9, SS_LEFT, WS_EX_LEFT
+    COMBOBOX        IDC_LOGLEVEL, 96, 295, 84, 62, CBS_DROPDOWN | CBS_HASSTRINGS, WS_EX_LEFT
+    LTEXT           "Note: log is written to '~/trgkASIO.log', if the file exists. Beware of LARGE file size when using debug/trace.", 0, 7, 315, 173, 17, SS_LEFT, WS_EX_LEFT
+    LTEXT           "Note: restart ASIO application to apply the changes.", 0, 7, 336, 164, 9, SS_LEFT, WS_EX_LEFT
+    DEFPUSHBUTTON   "OK", IDOK, 87, 351, 50, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Cancel", IDCANCEL, 142, 351, 50, 14, 0, WS_EX_LEFT
 }
 
 

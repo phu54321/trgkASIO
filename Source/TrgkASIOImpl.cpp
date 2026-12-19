@@ -42,7 +42,9 @@ TrgkASIOImpl::TrgkASIOImpl(void *sysRef)
     mainlog->set_level(_pref->logLevel);
     mainlog->info("Starting trgkASIOImpl...");
 
-    _pDeviceList = resolveOutputDevices(_pref->deviceIdList);
+    auto defaultDevice = getDefaultOutputDevice();
+    _defaultDeviceId = defaultDevice ? getDeviceId(defaultDevice) : L"";
+    _pDeviceList = resolveOutputDevices(_pref->deviceIdList, _defaultDeviceId);
     if (_pDeviceList.empty()) {
         throw AppException("No target device(s) found...");
     }
@@ -173,7 +175,8 @@ ASIOError TrgkASIOImpl::createBuffers(
 
     // Allocate!
     _bufferSize = bufferSize;
-    _preparedState = std::make_shared<PreparedState>(_pDeviceList, _sampleRate, _bufferSize, _pref, callbacks);
+    _preparedState = std::make_shared<PreparedState>(_pDeviceList, _defaultDeviceId, _sampleRate, _bufferSize, _pref,
+                                                     callbacks);
     _preparedState->InitASIOBufferInfo(bufferInfos, numChannels);
 
     return ASE_OK;
