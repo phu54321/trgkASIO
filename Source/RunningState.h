@@ -68,11 +68,27 @@ public:
 
     void signalOutputReady();
 
+    /**
+     * Thread-safe. The poll thread closes every output, looks the devices up
+     * again by ID and reopens them. Devices that can't be reopened are
+     * skipped. The host stops receiving bufferSwitch while this runs.
+     */
+    void requestHardReset();
+
 private:
     void signalStop();
 
+    /**
+     * @throws AppException if the device cannot be opened.
+     */
+    std::shared_ptr<WASAPIOutputEvent> openOutput(int index, const IMMDevicePtr &device);
+
+    void hardReset();
+
     const StreamConfig _config;
     AsioHost &_host;
+    std::vector<std::wstring> _deviceIds;
+    std::atomic<bool> _hardResetRequested = false;
 
     // Clock-related variables
     SynchronizedClock _clock;

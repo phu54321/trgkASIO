@@ -51,35 +51,14 @@ extern HINSTANCE g_hInstDLL;
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
         : _config(config), _host(host) {
     ZoneScoped;
-    std::shared_ptr<WASAPIOutputEvent> mainOutput;
 
     auto driverSettings = config.pref;
 
-
-    // (*) Since we're passing a reference to _clockNotifier to all _pDeviceList,
-    // they must be cleared explicitly on the destructor before _clockNotifier is destructed.
     for (int i = 0; i < config.deviceList.size(); i++) {
         auto &device = config.deviceList[i];
-        auto mode = (i == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
-        auto output = std::make_shared<WASAPIOutputEvent>(
-                device,
-                driverSettings,
-                config.sampleRate,
-                config.bufferSize,
-                mode,
-                2,
-                _clock);  // (*)
-
-        if (i == 0) {
-            _msgWindow.setTrayTooltip(fmt::format(
-                    TEXT("Sample rate {}, ASIO input buffer size {} ({:.2f}ms), WASAPI output buffer size {} ({:.2f}ms)"),
-                    config.sampleRate,
-                    config.bufferSize,
-                    1000.0 * config.bufferSize / config.sampleRate,
-                    output->getOutputBufferSize(),
-                    1000.0 * output->getOutputBufferSize() / config.sampleRate));
-            _mainOutput = output;
-        }
+        _deviceIds.push_back(getDeviceId(device));
+        auto output = openOutput(i, device);
+        if (i == 0) _mainOutput = output;
         _outputList.push_back(std::move(output));
     }
 
@@ -134,6 +113,70 @@ RunningState::~RunningState() {
 }
 
 
+std::shared_ptr<WASAPIOutputEvent> RunningState::openOutput(int index, const IMMDevicePtr &device) {
+    auto mode = (index == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
+    // (*) Since we're passing a reference to _clock to all outputs,
+    // they must be cleared explicitly on the destructor before _clock is destructed.
+    auto output = std::make_shared<WASAPIOutputEvent>(
+            device,
+            _config.pref,
+            _config.sampleRate,
+            _config.bufferSize,
+            mode,
+            2,
+            _clock);  // (*)
+
+    if (index == 0) {
+        _msgWindow.setTrayTooltip(fmt::format(
+                TEXT("Sample rate {}, ASIO input buffer size {} ({:.2f}ms), WASAPI output buffer size {} ({:.2f}ms)"),
+                _config.sampleRate,
+                _config.bufferSize,
+                1000.0 * _config.bufferSize / _config.sampleRate,
+                output->getOutputBufferSize(),
+                1000.0 * output->getOutputBufferSize() / _config.sampleRate));
+    }
+    return output;
+}
+
+void RunningState::requestHardReset() {
+    _hardResetRequested = true;
+    _clock.tick();
+}
+
+void RunningState::hardReset() {
+    ZoneScoped;
+    mainlog->info("[RunningState::hardReset] Reopening {} output(s)", _deviceIds.size());
+    for (size_t i = 0; i < _outputList.size(); i++) {
+        mainlog->info("  - output #{} started: {}", i, _outputList[i]->started());
+    }
+
+    double startTime = accurateTime();
+
+    // Close every output first, so that exclusive mode devices are released before reopening.
+    _mainOutput = nullptr;
+    _outputList.clear();
+
+    for (int i = 0; i < _deviceIds.size(); i++) {
+        auto &deviceId = _deviceIds[i];
+        auto device = getDeviceById(deviceId);
+        if (!device) {
+            mainlog->error(L"[RunningState::hardReset] {} not found. Skipping.", deviceId);
+            continue;
+        }
+        try {
+            auto output = openOutput(i, device);
+            if (i == 0) _mainOutput = output;
+            _outputList.push_back(std::move(output));
+        } catch (AppException &e) {
+            mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", deviceId,
+                           utf8_to_wstring(e.what()));
+        }
+    }
+
+    mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
+                  (accurateTime() - startTime) * 1000, _outputList.size(), _deviceIds.size());
+}
+
 void RunningState::signalOutputReady() {
     ZoneScoped;
     {
@@ -153,6 +196,9 @@ void RunningState::signalStop() {
 }
 
 void RunningState::threadProc(RunningState *state) {
+    // hardReset looks up and opens devices on this thread.
+    ComInitializer comInitializer;
+
     auto bufferSize = state->_config.bufferSize;
 
     std::vector<std::vector<int32_t>> outputBuffer(state->_config.pref->channelCount);
@@ -181,9 +227,19 @@ void RunningState::threadProc(RunningState *state) {
 
     auto timerID = timeTickClockTimer(tcaps.wPeriodMin, &state->_clock);
 
+    // Frames pushed before the main output was (re)opened. Its played count starts from 0.
+    int64_t mainOutputBaseFrame = 0;
+
     while (true) {
-        if (intervalLogBlock.due()) {
-            auto ioLatency = currentOutputFrame - state->_mainOutput->playedSampleCount();
+        if (state->_hardResetRequested.exchange(false)) {
+            state->hardReset();
+            mainOutputBaseFrame = currentOutputFrame;
+            // Don't catch up on the periods missed while reopening.
+            lastPollTime = accurateTime();
+        }
+
+        if (intervalLogBlock.due() && state->_mainOutput) {
+            auto ioLatency = currentOutputFrame - mainOutputBaseFrame - state->_mainOutput->playedSampleCount();
             mainlog->info("[RunningState::threadProc] IO buffer latency: {} frames", ioLatency);
         }
         mainLoopCounter.tick();
@@ -255,8 +311,10 @@ void RunningState::threadProc(RunningState *state) {
             }
             currentOutputFrame += bufferSize;
 
-            auto ioLatency = currentOutputFrame - state->_mainOutput->playedSampleCount();
-            mainlog->trace("[RunningState::threadProc] IO buffer latency: {} frames", ioLatency);
+            if (state->_mainOutput) {
+                auto ioLatency = currentOutputFrame - mainOutputBaseFrame - state->_mainOutput->playedSampleCount();
+                mainlog->trace("[RunningState::threadProc] IO buffer latency: {} frames", ioLatency);
+            }
         }
 
         // Timekeeping
