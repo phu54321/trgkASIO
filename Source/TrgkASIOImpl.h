@@ -27,6 +27,7 @@
 #include <thread>
 #include <atomic>
 #include "utils/AppException.h"
+#include "utils/raiiUtils.h"
 #include "audioOutputs/AudioOutput.h"
 #include "pref/UserPref.h"
 
@@ -71,6 +72,7 @@ public:
     ASIOError outputReady();
 
 private:
+    ComInitializer _comInitializer;
     UserPrefPtr _pref;
     int _sampleRate = 48000;
     int _bufferSize = 1024;

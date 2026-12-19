@@ -253,11 +253,11 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
 
   auto *pDriver = static_cast<WASAPIOutputEvent *>(pThis);
 
-  auto pAudioClient = pDriver->_pAudioClient;
-
-  hr = CoInitialize(nullptr);
-  if (FAILED(hr))
+  ComInitializer comInitializer;
+  if (!comInitializer.initialized())
     return -1;
+
+  auto pAudioClient = pDriver->_pAudioClient;
 
   // Create an event handle and register it for
   // buffer-event notifications.

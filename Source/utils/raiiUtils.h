@@ -20,6 +20,8 @@
 #define TRGKASIO_RAIIUTILS_H
 
 #include <memory>
+#include <Windows.h>
+#include <objbase.h>
 
 template<typename T>
 auto make_autorelease(T *ptr) {
@@ -34,6 +36,28 @@ auto make_autoclose(T *h) {
         if (h) CloseHandle(h);
     });
 }
+
+/**
+ * Calls CoUninitialize on destruction only if CoInitialize succeeded
+ * (including S_FALSE). Declare before any COM object it should outlive.
+ */
+class ComInitializer {
+public:
+    ComInitializer() : _initialized(SUCCEEDED(CoInitialize(nullptr))) {}
+
+    ~ComInitializer() {
+        if (_initialized) CoUninitialize();
+    }
+
+    ComInitializer(const ComInitializer &) = delete;
+
+    ComInitializer &operator=(const ComInitializer &) = delete;
+
+    [[nodiscard]] bool initialized() const { return _initialized; }
+
+private:
+    bool _initialized;
+};
 
 
 #endif //TRGKASIO_RAIIUTILS_H

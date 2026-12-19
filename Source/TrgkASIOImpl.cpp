@@ -42,8 +42,6 @@ TrgkASIOImpl::TrgkASIOImpl(void *sysRef)
     mainlog->set_level(_pref->logLevel);
     mainlog->info("Starting trgkASIOImpl...");
 
-    CoInitialize(nullptr);
-
     auto targetDeviceIdList = _pref->deviceIdList;
 
     auto defaultDeviceId = getDeviceId(getDefaultOutputDevice());
