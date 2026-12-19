@@ -37,9 +37,16 @@
 #include <condition_variable>
 #include <tracy/Tracy.hpp>
 
+struct StreamConfig {
+    int sampleRate;
+    int bufferSize;
+    UserPrefPtr pref;
+    std::vector<IMMDevicePtr> deviceList;
+};
+
 class RunningState {
 public:
-    explicit RunningState(PreparedState *p);
+    RunningState(const StreamConfig &config, PreparedState *p);
 
     ~RunningState();
 
@@ -48,6 +55,7 @@ public:
 private:
     void signalStop();
 
+    const StreamConfig _config;
     PreparedState *_preparedState;
 
     // Clock-related variables

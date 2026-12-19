@@ -48,24 +48,24 @@ using namespace std::chrono_literals;
 extern HINSTANCE g_hInstDLL;
 
 
-RunningState::RunningState(PreparedState *p)
-        : _preparedState(p) {
+RunningState::RunningState(const StreamConfig &config, PreparedState *p)
+        : _config(config), _preparedState(p) {
     ZoneScoped;
     std::shared_ptr<WASAPIOutputEvent> mainOutput;
 
-    auto driverSettings = p->_pref;
+    auto driverSettings = config.pref;
 
 
     // (*) Since we're passing a reference to _clockNotifier to all _pDeviceList,
     // they must be cleared explicitly on the destructor before _clockNotifier is destructed.
-    for (int i = 0; i < p->_pDeviceList.size(); i++) {
-        auto &device = p->_pDeviceList[i];
+    for (int i = 0; i < config.deviceList.size(); i++) {
+        auto &device = config.deviceList[i];
         auto mode = (i == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
         auto output = std::make_shared<WASAPIOutputEvent>(
                 device,
                 driverSettings,
-                p->_sampleRate,
-                p->_bufferSize,
+                config.sampleRate,
+                config.bufferSize,
                 mode,
                 2,
                 _clock);  // (*)
@@ -73,11 +73,11 @@ RunningState::RunningState(PreparedState *p)
         if (i == 0) {
             _msgWindow.setTrayTooltip(fmt::format(
                     TEXT("Sample rate {}, ASIO input buffer size {} ({:.2f}ms), WASAPI output buffer size {} ({:.2f}ms)"),
-                    p->_sampleRate,
-                    p->_bufferSize,
-                    1000.0 * p->_bufferSize / p->_sampleRate,
+                    config.sampleRate,
+                    config.bufferSize,
+                    1000.0 * config.bufferSize / config.sampleRate,
                     output->getOutputBufferSize(),
-                    1000.0 * output->getOutputBufferSize() / p->_sampleRate));
+                    1000.0 * output->getOutputBufferSize() / config.sampleRate));
             _mainOutput = output;
         }
         _outputList.push_back(std::move(output));
@@ -85,7 +85,7 @@ RunningState::RunningState(PreparedState *p)
 
     // Add additional sources
     if (driverSettings->clapGain > 0) {
-        _sources.push_back(std::make_shared<KeyboardClapSource>(p->_sampleRate, driverSettings->clapGain));
+        _sources.push_back(std::make_shared<KeyboardClapSource>(config.sampleRate, driverSettings->clapGain));
     }
 
     // Note: `loopbackInputDevice` might be the same device with `mainOutput`.
@@ -103,7 +103,7 @@ RunningState::RunningState(PreparedState *p)
                     mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
                     _sources.push_back(
                             std::make_shared<WASAPIOutputLoopbackSource>(pDevice, driverSettings->channelCount,
-                                                                         p->_sampleRate,
+                                                                         config.sampleRate,
                                                                          driverSettings->autoChangeOutputToLoopback));
                 } catch (AppException &e) {
                     mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
@@ -154,12 +154,12 @@ void RunningState::signalStop() {
 
 void RunningState::threadProc(RunningState *state) {
     auto &preparedState = state->_preparedState;
-    auto bufferSize = preparedState->_bufferSize;
-    auto channelCount = preparedState->_pref->channelCount;
+    auto bufferSize = state->_config.bufferSize;
+    auto channelCount = state->_config.pref->channelCount;
 
-    std::vector<std::vector<int32_t>> outputBuffer(preparedState->_pref->channelCount);
+    std::vector<std::vector<int32_t>> outputBuffer(state->_config.pref->channelCount);
     for (auto &buf: outputBuffer) {
-        buf.resize(preparedState->_bufferSize);
+        buf.resize(state->_config.bufferSize);
     }
 
 // Ask MMCSS to temporarily boost the runThread priority
@@ -173,7 +173,7 @@ void RunningState::threadProc(RunningState *state) {
     mainlog->debug("timeBeginPeriod({})", tcaps.wPeriodMin);
 
     double lastPollTime = accurateTime();
-    double pollInterval = (double) preparedState->_bufferSize / preparedState->_sampleRate;
+    double pollInterval = (double) state->_config.bufferSize / state->_config.sampleRate;
     bool shouldPoll = true;
 
     IntervalBlock intervalLogBlock(10);
