@@ -25,6 +25,7 @@
 #ifndef TRGKASIO_RINGBUFFER_H
 #define TRGKASIO_RINGBUFFER_H
 
+#include <algorithm>
 #include <vector>
 #include <mutex>
 
@@ -41,43 +42,14 @@ public:
     [[nodiscard]] size_t size() const { return _size; }
 
     bool push(const T *input, size_t inputSize) {
-        bool write_overflow = false;
+        if (_size + inputSize > _capacity) return false;  // Overflow
 
-        auto rp = _readPos;
         auto wp = writePos();
-
-        if (rp <= wp) {
-            // case 1: -----readPos+++++++++++writePos-------
-            if (wp + inputSize <= _capacity) {
-                // case 1-1 -----readPos+++++++++++wp@@@@@writePos--
-                std::copy(input, input + inputSize, _ringBuffer.data() + wp);
-                _size += inputSize;
-            } else {
-                // case 1-1 @@wp--readPos+++++++++++writePos@@@@@@@@
-                auto fillToEndSize = _capacity - wp;
-                auto fillFromStartSize = inputSize - fillToEndSize;
-                if (fillFromStartSize > rp) {
-                    write_overflow = true;
-                } else {
-                    std::copy(input, input + fillToEndSize, _ringBuffer.data() + wp);
-                    std::copy(input + fillToEndSize, input + inputSize, _ringBuffer.data());
-                    _size += inputSize;
-                }
-            }
-        } else {
-            // case 2: ++++writePos--------------readPos++++
-            if (wp + inputSize > rp) {
-                write_overflow = true;
-            } else {
-                memcpy(
-                        _ringBuffer.data() + wp,
-                        input,
-                        inputSize * sizeof(T));
-                _size += inputSize;
-            }
-        }
-
-        return !write_overflow;
+        auto fillToEndSize = std::min(inputSize, _capacity - wp);
+        std::copy(input, input + fillToEndSize, _ringBuffer.data() + wp);
+        std::copy(input + fillToEndSize, input + inputSize, _ringBuffer.data());
+        _size += inputSize;
+        return true;
     }
 
     bool get(T *output, size_t requestedSize) {

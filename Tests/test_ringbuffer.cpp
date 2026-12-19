@@ -93,3 +93,28 @@ TEST_CASE("Ringbuffer works", "[ring_buffer]") {
         REQUIRE(memcmp(arr, expected, sizeof(int) * 10) == 0);
     }
 }
+
+TEST_CASE("Ringbuffer push into full buffer fails", "[ring_buffer]") {
+    RingBuffer<int> rb(10);
+    int full[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+    int extra[1] = {99};
+
+    SECTION("readPos at start") {
+        REQUIRE(rb.push(full, 10));
+    }
+
+    SECTION("readPos in the middle") {
+        int tmp[5];
+        REQUIRE(rb.push(full, 5));
+        REQUIRE(rb.get(tmp, 5));
+        REQUIRE(rb.push(full, 10));
+    }
+
+    REQUIRE(rb.size() == 10);
+    REQUIRE(!rb.push(extra, 1));
+    REQUIRE(rb.size() == 10);
+
+    int out[10];
+    REQUIRE(rb.get(out, 10));
+    REQUIRE(memcmp(out, full, sizeof(int) * 10) == 0);
+}
