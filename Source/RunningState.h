@@ -25,7 +25,9 @@
 #define TRGKASIO_RUNNINGSTATE_H
 
 #include <Windows.h>
-#include "PreparedState.h"
+#include "AsioHost.h"
+#include "pref/UserPref.h"
+#include "utils/WASAPIUtils.h"
 #include "MessageWindow/MessageWindow.h"
 #include "MessageWindow/KeyDownListener.h"
 #include "audioInputs/AudioSource.h"
@@ -46,7 +48,7 @@ struct StreamConfig {
 
 class RunningState {
 public:
-    RunningState(const StreamConfig &config, PreparedState *p);
+    RunningState(const StreamConfig &config, AsioHost &host);
 
     ~RunningState();
 
@@ -56,7 +58,7 @@ private:
     void signalStop();
 
     const StreamConfig _config;
-    PreparedState *_preparedState;
+    AsioHost &_host;
 
     // Clock-related variables
     SynchronizedClock _clock;

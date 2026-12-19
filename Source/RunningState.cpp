@@ -48,8 +48,8 @@ using namespace std::chrono_literals;
 extern HINSTANCE g_hInstDLL;
 
 
-RunningState::RunningState(const StreamConfig &config, PreparedState *p)
-        : _config(config), _preparedState(p) {
+RunningState::RunningState(const StreamConfig &config, AsioHost &host)
+        : _config(config), _host(host) {
     ZoneScoped;
     std::shared_ptr<WASAPIOutputEvent> mainOutput;
 
@@ -153,7 +153,6 @@ void RunningState::signalStop() {
 }
 
 void RunningState::threadProc(RunningState *state) {
-    auto &preparedState = state->_preparedState;
     auto bufferSize = state->_config.bufferSize;
 
     std::vector<std::vector<int32_t>> outputBuffer(state->_config.pref->channelCount);
@@ -228,7 +227,7 @@ void RunningState::threadProc(RunningState *state) {
             // Put asio main input.
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
-                preparedState->pull(outputBuffer);
+                state->_host.pull(outputBuffer);
                 for (auto &channel: outputBuffer) {
                     for (int32_t &sample: channel) {
                         sample >>= 8;  // Scale 32bit to 24bit (To prevent overflow in later steps)`

@@ -31,12 +31,11 @@
 #include "audioOutputs/AudioOutput.h"
 #include "utils/WASAPIUtils.h"
 #include "TrgkASIOImpl.h"
+#include "AsioHost.h"
 
 class RunningState;
 
-class PreparedState {
-    friend class RunningState;
-
+class PreparedState : public AsioHost {
 public:
     PreparedState(
             const std::vector<IMMDevicePtr> &pDeviceList,
@@ -59,11 +58,7 @@ public:
 
     void requestReset();
 
-    /**
-     * Copies the host-filled ASIO buffer into `out`, asks the host to fill
-     * the other half of the double buffer, and advances the sample position.
-     */
-    void pull(std::vector<std::vector<int32_t>> &out);
+    void pull(std::vector<std::vector<int32_t>> &out) override;
 
     ASIOError getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp) const;
 
