@@ -42,51 +42,7 @@ TrgkASIOImpl::TrgkASIOImpl(void *sysRef)
     mainlog->set_level(_pref->logLevel);
     mainlog->info("Starting trgkASIOImpl...");
 
-    auto targetDeviceIdList = _pref->deviceIdList;
-
-    auto defaultDeviceId = getDeviceId(getDefaultOutputDevice());
-    auto devices = getIMMDeviceList();
-
-    std::vector<std::wstring> deviceIdList;
-    std::transform(devices.begin(), devices.end(), std::back_inserter(deviceIdList), getDeviceId);
-    std::vector<std::wstring> friendlyNameList;
-    std::transform(devices.begin(), devices.end(), std::back_inserter(friendlyNameList), getDeviceFriendlyName);
-
-
-    mainlog->info("Will find these {} devices", targetDeviceIdList.size());
-    for (int i = 0; i < targetDeviceIdList.size(); i++) {
-        if (targetDeviceIdList[i].empty() || targetDeviceIdList[i] == L"(default device)") {
-            targetDeviceIdList[i] = defaultDeviceId;
-            mainlog->info(L" - Target #{:02d}: default output device {}", i, defaultDeviceId);
-        } else {
-            mainlog->info(L" - Target #{:02d}: {}", i, targetDeviceIdList[i]);
-        }
-    }
-
-    mainlog->info("Enumerating devices - Total {} device found", devices.size());
-    std::map<std::wstring, IMMDevicePtr> deviceMap;
-    for (int i = 0; i < devices.size(); i++) {
-        mainlog->info(L" - Device #{:02d}: {} {}", i, friendlyNameList[i], deviceIdList[i]);
-        for (const auto &id: targetDeviceIdList) {
-            auto &device = devices[i];
-            if (id == deviceIdList[i] || id == friendlyNameList[i]) {
-                mainlog->info("   : Matched");
-                deviceMap[id] = device;
-                break;
-            }
-        }
-    }
-
-    // Put _pDeviceList with order of targetDeviceIdList
-    mainlog->info("Total {} device matched", deviceMap.size());
-    for (const auto &id: targetDeviceIdList) {
-        auto it = deviceMap.find(id);
-        if (it != deviceMap.end()) {
-            _pDeviceList.push_back(it->second);
-        }
-    }
-
-
+    _pDeviceList = resolveOutputDevices(_pref->deviceIdList);
     if (_pDeviceList.empty()) {
         throw AppException("No target device(s) found...");
     }

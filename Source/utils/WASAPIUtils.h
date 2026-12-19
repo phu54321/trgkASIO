@@ -62,6 +62,14 @@ bool setDefaultOutputDeviceId(const std::wstring &deviceId);
 std::vector<IMMDevicePtr> getIMMDeviceList();
 
 /**
+ * Find the active output devices for the configured targets, in target order.
+ * A target is a device ID, a friendly name, or "(default device)" (also an
+ * empty string) for the current default output device. Targets that match
+ * no device are skipped.
+ */
+std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets);
+
+/**
  * Get _pDevice ID of IMMDevice
  * @param pDevice IMMDevice
  * @return _pDevice ID

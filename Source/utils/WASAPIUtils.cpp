@@ -23,6 +23,11 @@
 #include "IPolicyConfig.h"
 #include "WASAPIUtils.h"
 #include "raiiUtils.h"
+#include "logger.h"
+#include <algorithm>
+#include <iterator>
+#include <map>
+#include <spdlog/spdlog.h>
 
 const CLSID CLSID_MMDeviceEnumerator = __uuidof(MMDeviceEnumerator);
 const IID IID_IMMDeviceEnumerator = __uuidof(IMMDeviceEnumerator);
@@ -124,6 +129,54 @@ std::vector<IMMDevicePtr> getIMMDeviceList() {
         return true;
     });
     return v;
+}
+
+std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets) {
+    auto targetDeviceIdList = targets;
+
+    auto defaultDeviceId = getDeviceId(getDefaultOutputDevice());
+    auto devices = getIMMDeviceList();
+
+    std::vector<std::wstring> deviceIdList;
+    std::transform(devices.begin(), devices.end(), std::back_inserter(deviceIdList), getDeviceId);
+    std::vector<std::wstring> friendlyNameList;
+    std::transform(devices.begin(), devices.end(), std::back_inserter(friendlyNameList), getDeviceFriendlyName);
+
+
+    mainlog->info("Will find these {} devices", targetDeviceIdList.size());
+    for (int i = 0; i < targetDeviceIdList.size(); i++) {
+        if (targetDeviceIdList[i].empty() || targetDeviceIdList[i] == L"(default device)") {
+            targetDeviceIdList[i] = defaultDeviceId;
+            mainlog->info(L" - Target #{:02d}: default output device {}", i, defaultDeviceId);
+        } else {
+            mainlog->info(L" - Target #{:02d}: {}", i, targetDeviceIdList[i]);
+        }
+    }
+
+    mainlog->info("Enumerating devices - Total {} device found", devices.size());
+    std::map<std::wstring, IMMDevicePtr> deviceMap;
+    for (int i = 0; i < devices.size(); i++) {
+        mainlog->info(L" - Device #{:02d}: {} {}", i, friendlyNameList[i], deviceIdList[i]);
+        for (const auto &id: targetDeviceIdList) {
+            auto &device = devices[i];
+            if (id == deviceIdList[i] || id == friendlyNameList[i]) {
+                mainlog->info("   : Matched");
+                deviceMap[id] = device;
+                break;
+            }
+        }
+    }
+
+    // Put the devices in the order of targetDeviceIdList
+    mainlog->info("Total {} device matched", deviceMap.size());
+    std::vector<IMMDevicePtr> ret;
+    for (const auto &id: targetDeviceIdList) {
+        auto it = deviceMap.find(id);
+        if (it != deviceMap.end()) {
+            ret.push_back(it->second);
+        }
+    }
+    return ret;
 }
 
 std::wstring getDeviceId(const IMMDevicePtr &pDevice) {
