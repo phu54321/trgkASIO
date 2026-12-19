@@ -28,6 +28,7 @@
 #include <memory>
 #include <vector>
 #include <functional>
+#include <thread>
 
 #include "../AudioOutput.h"
 #include "tracy/Tracy.hpp"
@@ -92,7 +93,7 @@ private:
     std::vector<int32_t> _loadDataBuffer;
 
     HANDLE _stopEvent = nullptr;
-    HANDLE _runningEvent = nullptr;
+    std::thread _playThread;
 
     SynchronizedClock &_clock;
 };

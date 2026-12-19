@@ -78,28 +78,35 @@ WASAPIOutputEvent::~WASAPIOutputEvent() {
   ZoneScoped;
 
   stop();
-  WaitForSingleObject(_runningEvent, INFINITE);
 }
 
 void WASAPIOutputEvent::start() {
   ZoneScoped;
 
-  // Wait for previous wasapi thread to close
-  WaitForSingleObject(_runningEvent, INFINITE);
-  if (!_stopEvent) {
-    _stopEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    CreateThread(nullptr, 0, playThread, this, 0, nullptr);
+  if (_playThread.joinable())
+    return;
+
+  _stopEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+  try {
+    _playThread = std::thread(playThread, this);
+  } catch (const std::system_error &e) {
+    mainlog->error("Failed to start play thread: {}", e.what());
+    CloseHandle(_stopEvent);
+    _stopEvent = nullptr;
   }
 }
 
 void WASAPIOutputEvent::stop() {
   ZoneScoped;
 
-  if (_stopEvent) {
-    SetEvent(_stopEvent);
-    CloseHandle(_stopEvent);
-    _stopEvent = nullptr;
-  }
+  if (!_playThread.joinable())
+    return;
+
+  // The play thread waits on _stopEvent, so close it only after the thread exits.
+  SetEvent(_stopEvent);
+  _playThread.join();
+  CloseHandle(_stopEvent);
+  _stopEvent = nullptr;
 }
 
 void WASAPIOutputEvent::pushSamples(
@@ -245,8 +252,6 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
   HRESULT hr;
 
   auto *pDriver = static_cast<WASAPIOutputEvent *>(pThis);
-  pDriver->_runningEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-  CExitEventSetter setter(pDriver->_runningEvent);
 
   auto pAudioClient = pDriver->_pAudioClient;
 
