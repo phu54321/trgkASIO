@@ -270,6 +270,7 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
 
 HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent = nullptr) {
+    DpiRAII dpiRaii;
     return CreateDialog(hInstance, MAKEINTRESOURCE(IDD_USERPREF_EDIT), hwndParent, DlgUserPrefEditWndProc);
 }
 

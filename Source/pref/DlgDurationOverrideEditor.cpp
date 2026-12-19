@@ -31,6 +31,7 @@
 #include "../utils/w32StringGetter.h"
 #include "../utils/WASAPIUtils.h"
 #include "../utils/logger.h"
+#include "../utils/dpiRaii.h"
 
 static std::wstring trim(std::wstring str) {
     str.erase(str.find_last_not_of(' ') + 1);         //suffixing spaces
@@ -225,6 +226,7 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
 
 static BOOL PromptOutputOverrideEntry(HINSTANCE hInstance, HWND hWndParent, std::wstring *deviceName, int *duration) {
     OutputLatencyEntry entry{*deviceName, *duration};
+    DpiRAII dpiRaii;
     auto ret = DialogBoxParam(
             hInstance,
             MAKEINTRESOURCE(IDD_OUTPUT_LATENCY_OVERRIDE_ENTRY_EDIT),
@@ -351,6 +353,7 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
 }
 
 BOOL DialogDurationOverrideEditor(HINSTANCE hInstance, HWND hWndParent, UserPrefPtr pref) {
+    DpiRAII dpiRaii;
     return DialogBoxParam(hInstance, MAKEINTRESOURCE(IDD_OUTPUT_LATENCY_OVERRIDE_EDIT), hWndParent,
                           DlgUserPrefDurationOverrideEditProc, (LPARAM) &pref);
 }

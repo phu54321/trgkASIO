@@ -24,6 +24,7 @@
 #include "../res/resource.h"
 #include "../utils/WASAPIUtils.h"
 #include "../utils/w32StringGetter.h"
+#include "../utils/dpiRaii.h"
 
 #include <vector>
 
@@ -101,6 +102,7 @@ static INT_PTR CALLBACK DlgUserPrefOutputDeviceProc(HWND hWnd, UINT uMsg, WPARAM
 
 
 BOOL PromptDeviceName(HINSTANCE hInstance, HWND hWndParent, std::wstring *deviceName) {
+    DpiRAII dpiRaii;
     return DialogBoxParam(
             hInstance,
             MAKEINTRESOURCE(IDD_USERPREF_OUTPUT_DEVICE),

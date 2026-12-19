@@ -31,6 +31,7 @@
 #include "../utils/ResourceLoad.h"
 #include "../pref/UserPrefGUI.h"
 #include "../utils/w32StringGetter.h"
+#include "../utils/dpiRaii.h"
 
 extern HINSTANCE g_hInstDLL;
 
@@ -248,7 +249,11 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
             auto p = reinterpret_cast<MessageWindowImpl *>(GetWindowLongPtr(hWnd, 0));
             auto wmId = LOWORD(wParam);
             if (wmId == MENU_ABOUT) {
-                auto hDlg = CreateDialog(g_hInstDLL, MAKEINTRESOURCE(IDD_ABOUT), hWnd, AboutDialogProc);
+                HWND hDlg;
+                {
+                    DpiRAII dpiRaii;
+                    hDlg = CreateDialog(g_hInstDLL, MAKEINTRESOURCE(IDD_ABOUT), hWnd, AboutDialogProc);
+                }
                 ShowWindow(hDlg, SW_SHOW);
                 p->_hDlgSet.insert(hDlg);
                 return 0;
