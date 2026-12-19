@@ -35,6 +35,16 @@
 
 class RunningState;
 
+/**
+ * Driver state between ASIO createBuffers() and disposeBuffers().
+ *
+ * Owns the host side of the driver: the ASIO double buffers whose pointers
+ * are handed to the host, the host callbacks, and the sample position.
+ * These stay valid across repeated start() / stop().
+ *
+ * start() creates a RunningState and stop() destroys it.
+ * At most one RunningState exists at a time.
+ */
 class PreparedState : public AsioHost {
 public:
     PreparedState(

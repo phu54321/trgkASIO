@@ -46,8 +46,23 @@ struct StreamConfig {
     std::vector<IMMDevicePtr> deviceList;
 };
 
+/**
+ * Driver state between ASIO start() and stop().
+ *
+ * Owns the audio engine: output devices (opened on construction),
+ * additional sources, the tray icon, and the poll thread. Once every
+ * output has started, the poll thread pulls one buffer from the host per
+ * ASIO buffer period, mixes in the additional sources and pushes the
+ * result to the outputs.
+ *
+ * Must not outlive `host`. Destruction stops the poll thread first,
+ * then releases outputs and sources.
+ */
 class RunningState {
 public:
+    /**
+     * @throws AppException if an output device cannot be opened.
+     */
     RunningState(const StreamConfig &config, AsioHost &host);
 
     ~RunningState();
