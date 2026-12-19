@@ -129,4 +129,5 @@ void PreparedState::pull(std::vector<std::vector<int32_t>> &out) {
     mainlog->trace("[PreparedState::pull] Switching to buffer {}", nextIndex);
     bufferSwitch(nextIndex, ASIOTrue);
     _bufferIndex = nextIndex;
+    _samplePosition += _bufferSize;
 }

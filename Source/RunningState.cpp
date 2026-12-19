@@ -189,8 +189,14 @@ void RunningState::threadProc(RunningState *state) {
         }
         mainLoopCounter.tick();
 
+        // Don't pull from the host until every output can accept samples.
+        bool allOutputStarted = true;
+        for (auto &output: state->_outputList) {
+            if (!output->started()) allOutputStarted = false;
+        }
+
         std::unique_lock lock(state->_clockStateLock);
-        if (!shouldPoll && !state->_pollStop) {
+        if ((!shouldPoll || !allOutputStarted) && !state->_pollStop) {
             lock.unlock();
             state->_clock.wait_for(1);
             lock.lock();
@@ -198,7 +204,7 @@ void RunningState::threadProc(RunningState *state) {
 
         // Timer event
         if (state->_pollStop) break;
-        else if (shouldPoll) {
+        else if (shouldPoll && allOutputStarted) {
             ZoneScopedN("[RunningState::threadProc] _shouldPoll");
             pollInputCounter.tick();
 
@@ -231,38 +237,29 @@ void RunningState::threadProc(RunningState *state) {
                 }
             }
 
-            // Check if output should be discarded.
-            bool allOutputStarted = true;
-            for (auto &output: state->_outputList) {
-                if (!output->started()) allOutputStarted = false;
+            // Add additional sources
+            for (auto &source: state->_sources) {
+                source->render(currentOutputFrame, &outputBuffer);
             }
 
-            if (allOutputStarted) {
-                // Add additional sources
-                for (auto &source: state->_sources) {
-                    source->render(currentOutputFrame, &outputBuffer);
-                }
+            // TODO: add additional processing
 
-                // TODO: add additional processing
-
-                // Rescale & compress output
-                for (auto &channel: outputBuffer) {
-                    for (int &sample: channel) {
-                        double normalizedSample = sample / (double) (1 << 23);
-                        sample = (int32_t) (0x7fffffff * clampSample(normalizedSample));
-                    }
+            // Rescale & compress output
+            for (auto &channel: outputBuffer) {
+                for (int &sample: channel) {
+                    double normalizedSample = sample / (double) (1 << 23);
+                    sample = (int32_t) (0x7fffffff * clampSample(normalizedSample));
                 }
-
-                // Output
-                {
-                    ZoneScopedN("[RunningState::threadProc] _shouldPoll - Pushing outputs");
-                    for (auto &output: state->_outputList) {
-                        output->pushSamples(outputBuffer);
-                    }
-                }
-                currentOutputFrame += bufferSize;
-                preparedState->_samplePosition = currentOutputFrame;
             }
+
+            // Output
+            {
+                ZoneScopedN("[RunningState::threadProc] _shouldPoll - Pushing outputs");
+                for (auto &output: state->_outputList) {
+                    output->pushSamples(outputBuffer);
+                }
+            }
+            currentOutputFrame += bufferSize;
 
             auto ioLatency = currentOutputFrame - state->_mainOutput->playedSampleCount();
             mainlog->trace("[RunningState::threadProc] IO buffer latency: {} frames", ioLatency);
