@@ -173,7 +173,7 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                         saveUserPref(pref);
                         auto parentWindow = (HWND) GetWindowLongPtr(hWnd, GWLP_HWNDPARENT);
                         if (parentWindow) {
-                            SendMessage(parentWindow, WM_USER_PREF_SAVED, 0, (LPARAM) pref.get());
+                            SendMessage(parentWindow, WM_USER_PREF_SAVED, 0, 0);
                         }
                         DestroyWindow(hWnd);
                     } else {

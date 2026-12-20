@@ -30,7 +30,6 @@
 #include "../version.h"
 #include "../utils/ResourceLoad.h"
 #include "../pref/UserPrefGUI.h"
-#include "../pref/UserPref.h"
 #include "../utils/w32StringGetter.h"
 #include "../utils/dpiRaii.h"
 
@@ -280,8 +279,8 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
         }
 
         case WM_USER_PREF_SAVED: {
-            auto pref = reinterpret_cast<const UserPref *>(lParam);
-            registerResetHotkey(hWnd, pref->resetHotkey);
+            auto p = reinterpret_cast<MessageWindowImpl *>(GetWindowLongPtr(hWnd, 0));
+            p->callHandler(&MessageWindowImpl::_onReset);
             return 0;
         }
 

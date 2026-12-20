@@ -99,7 +99,6 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     openSources();
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
-    // Set even when empty, so a hotkey added later in the preference dialog has a handler.
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
 
     _pollThread = std::thread(RunningState::threadProc, this);
@@ -237,6 +236,8 @@ void RunningState::hardReset() {
     } catch (AppException &e) {
         mainlog->error("[RunningState::hardReset] Cannot reload settings: {}. Using the current ones.", e.what());
     }
+    mainlog->set_level(_pref->logLevel);
+    _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
 
     // Close every output first, so that exclusive mode devices are released before reopening.
     _mainOutput = nullptr;

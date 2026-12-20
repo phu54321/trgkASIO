@@ -29,8 +29,7 @@
 class MessageWindowImpl;
 
 const int WM_USER_REMOVEDLG = WM_USER + 12;
-// Sent (not posted) to the parent by the preference dialog after it saves.
-// lParam: const UserPref *, valid only during the call.
+// Sent to the parent by the preference dialog after it saves the settings file.
 const int WM_USER_PREF_SAVED = WM_USER + 14;
 
 class MessageWindow {
@@ -42,7 +41,8 @@ public:
     void setTrayTooltip(const tstring &msg);
 
     /**
-     * Handler for the tray menu reset item. Called on the message window thread.
+     * Handler for the tray menu reset item, also called after the preference
+     * dialog saves. Called on the message window thread.
      */
     void setResetHandler(std::function<void()> onReset);
 
@@ -50,8 +50,7 @@ public:
      * Registers `hotkey` as a global hotkey, replacing any previous one.
      * An empty hotkey unregisters it. `onPressed` is called on the message
      * window thread. Registration fails if another application holds the
-     * same hotkey, which is logged. Saving a new hotkey in the preference
-     * dialog registers it again with the same `onPressed`.
+     * same hotkey, which is logged.
      */
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 

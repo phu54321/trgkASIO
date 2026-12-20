@@ -77,7 +77,8 @@ public:
      * file and opens the outputs again. The main output reopens the same
      * device, by ID; the other targets are resolved again from the settings,
      * so changes to them take effect. The additional sources are created again
-     * from the settings too. The channel count stays as it was.
+     * from the settings too, and the reset hotkey and log level are applied.
+     * The channel count stays as it was.
      * Devices that can't be opened are skipped. The host stops receiving
      * bufferSwitch while this runs.
      */
