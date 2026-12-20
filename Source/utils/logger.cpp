@@ -20,8 +20,10 @@
 #include "homeDirFilePath.h"
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/msvc_sink.h"
+#include "BackgroundLogSink.h"
 
 std::unique_ptr<spdlog::logger> mainlog;
+static std::shared_ptr<BackgroundLogSink> backgroundSink;
 
 #ifndef tfopen
 #ifndef UNICODE
@@ -56,8 +58,17 @@ void initMainLog() {
         }
     }
 
-    mainlog = std::make_unique<spdlog::logger>("main_logger", sinks.begin(), sinks.end());
+    backgroundSink = std::make_shared<BackgroundLogSink>(std::move(sinks), 8192, std::chrono::seconds(5));
+    mainlog = std::make_unique<spdlog::logger>("main_logger", backgroundSink);
     mainlog->set_level(spdlog::level::info);
 
     inited = true;
+}
+
+void startBackgroundLogging() {
+    if (backgroundSink) backgroundSink->start();
+}
+
+void stopBackgroundLogging() {
+    if (backgroundSink) backgroundSink->stop();
 }

@@ -44,6 +44,7 @@ add_library(trgkASIO SHARED
         Source/dllentry/COMBaseClasses.cpp
 
         Source/utils/logger.cpp
+        Source/utils/BackgroundLogSink.cpp
         Source/utils/WASAPIUtils.cpp
         Source/utils/utf8convert.cpp
         Source/utils/homeDirFilePath.cpp
@@ -113,6 +114,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/utils/Hotkey.cpp
             Source/utils/homeDirFilePath.cpp
             Source/utils/logger.cpp
+            Source/utils/BackgroundLogSink.cpp
             Source/utils/utf8convert.cpp
             Source/utils/WASAPIUtils.cpp
             Source/pref/DlgOutputDevice.cpp
