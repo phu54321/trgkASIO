@@ -324,6 +324,13 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
   // periodically to detect it.
   const DWORD stallTimeoutMs = 500;
 
+  // An exclusive-mode buffer not refilled within one period plays stale data,
+  // and WASAPI reports no error for it, so watch the gap between events.
+  const double period =
+      (double)pDriver->_outputBufferSize / pDriver->_sampleRate;
+  double lastEventTime = accurateTime();
+  double lastLoadDuration = 0;
+
   while (true) {
     DWORD waitResult =
         WaitForMultipleObjects(2, events, FALSE, stallTimeoutMs);
@@ -334,9 +341,21 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
     if (waitResult == WAIT_OBJECT_0 + 1) {
       // Grab the next empty buffer from the audio _pDevice.
       ZoneScopedN("WASAPIOutputEvent::playThread");
+      double eventTime = accurateTime();
+      double interval = eventTime - lastEventTime;
+      lastEventTime = eventTime;
+
       audioOutputCounter.tick();
       hr = pDriver->LoadData(pRenderClient);
       pDriver->_clock.tick();
+
+      if (pDriver->_mode == WASAPIMode::Exclusive && interval > 1.5 * period) {
+        mainlog->warn(L"{} Late buffer event: {:.2f}ms since the previous one "
+                      L"(period {:.2f}ms, previous LoadData {:.2f}ms)",
+                      pDriver->_pDeviceId, interval * 1000, period * 1000,
+                      lastLoadDuration * 1000);
+      }
+      lastLoadDuration = accurateTime() - eventTime;
     } else if (waitResult == WAIT_TIMEOUT) {
       mainlog->warn(L"{} No buffer event for {}ms", pDriver->_pDeviceId,
                     stallTimeoutMs);
