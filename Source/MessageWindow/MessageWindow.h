@@ -29,6 +29,9 @@
 class MessageWindowImpl;
 
 const int WM_USER_REMOVEDLG = WM_USER + 12;
+// Sent (not posted) to the parent by the preference dialog after it saves.
+// lParam: const UserPref *, valid only during the call.
+const int WM_USER_PREF_SAVED = WM_USER + 14;
 
 class MessageWindow {
 public:
@@ -47,7 +50,8 @@ public:
      * Registers `hotkey` as a global hotkey, replacing any previous one.
      * An empty hotkey unregisters it. `onPressed` is called on the message
      * window thread. Registration fails if another application holds the
-     * same hotkey, which is logged.
+     * same hotkey, which is logged. Saving a new hotkey in the preference
+     * dialog registers it again with the same `onPressed`.
      */
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 

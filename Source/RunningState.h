@@ -108,8 +108,9 @@ private:
     // Also in _sources.
     std::shared_ptr<WASAPIOutputLoopbackSource> _loopbackSource;
 
-    std::shared_ptr<WASAPIOutputEvent> _mainOutput;
     std::vector<AudioOutputPtr> _outputList;
+    // Always _outputList[0], both possibly null after a hard reset.
+    std::shared_ptr<WASAPIOutputEvent> _mainOutput;
     MessageWindow _msgWindow;
     KeyDownListener _keyListener;
 

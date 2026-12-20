@@ -30,6 +30,7 @@
 #include "../version.h"
 #include "../utils/ResourceLoad.h"
 #include "../pref/UserPrefGUI.h"
+#include "../pref/UserPref.h"
 #include "../utils/w32StringGetter.h"
 #include "../utils/dpiRaii.h"
 
@@ -247,6 +248,19 @@ void MessageWindowImpl::callHandler(std::function<void()> MessageWindowImpl::*ha
     if (fn) fn();
 }
 
+static void registerResetHotkey(HWND hWnd, const Hotkey &hotkey) {
+    UnregisterHotKey(hWnd, RESET_HOTKEY_ID);
+    if (hotkey.empty()) return;
+
+    if (RegisterHotKey(hWnd, RESET_HOTKEY_ID, hotkey.modifiers | MOD_NOREPEAT, hotkey.vk)) {
+        mainlog->info(L"Registered reset hotkey {}", hotkeyToString(hotkey));
+    } else {
+        mainlog->error(L"Failed to register reset hotkey {} (error {}). "
+                       L"Another application may be using it.",
+                       hotkeyToString(hotkey), GetLastError());
+    }
+}
+
 const int MENU_PREFERENCE = 0x101;
 const int MENU_ABOUT = 0x103;
 const int MENU_RESET = 0x104;
@@ -261,17 +275,13 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
             return 0;
 
         case WM_USER_SET_RESET_HOTKEY: {
-            UnregisterHotKey(hWnd, RESET_HOTKEY_ID);
-            Hotkey hotkey{(UINT) wParam, (UINT) lParam};
-            if (hotkey.empty()) return 0;
+            registerResetHotkey(hWnd, Hotkey{(UINT) wParam, (UINT) lParam});
+            return 0;
+        }
 
-            if (RegisterHotKey(hWnd, RESET_HOTKEY_ID, hotkey.modifiers | MOD_NOREPEAT, hotkey.vk)) {
-                mainlog->info(L"Registered reset hotkey {}", hotkeyToString(hotkey));
-            } else {
-                mainlog->error(L"Failed to register reset hotkey {} (error {}). "
-                               L"Another application may be using it.",
-                               hotkeyToString(hotkey), GetLastError());
-            }
+        case WM_USER_PREF_SAVED: {
+            auto pref = reinterpret_cast<const UserPref *>(lParam);
+            registerResetHotkey(hWnd, pref->resetHotkey);
             return 0;
         }
 

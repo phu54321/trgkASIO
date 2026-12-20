@@ -115,9 +115,8 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     }
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
-    if (!driverSettings->resetHotkey.empty()) {
-        _msgWindow.setResetHotkey(driverSettings->resetHotkey, [this] { requestHardReset(); });
-    }
+    // Set even when empty, so a hotkey added later in the preference dialog has a handler.
+    _msgWindow.setResetHotkey(driverSettings->resetHotkey, [this] { requestHardReset(); });
 
     _pollThread = std::thread(RunningState::threadProc, this);
 }
