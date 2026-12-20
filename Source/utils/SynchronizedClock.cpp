@@ -39,22 +39,18 @@
 
 #include "SynchronizedClock.h"
 
+SynchronizedClock::SynchronizedClock() : _event(CreateEvent(nullptr, FALSE, FALSE, nullptr)) {}
+
+SynchronizedClock::~SynchronizedClock() {
+    if (_event) CloseHandle(_event);
+}
+
 void SynchronizedClock::tick() {
-    {
-        std::unique_lock lock(_mutex);
-        _counter++;
-    }
-    _notifier.notify_one();
+    SetEvent(_event);
 }
 
 void SynchronizedClock::wait_for(int ms) {
-    std::unique_lock lock(_mutex);
-    if (_counter > 0) {
-        _counter--;
-    } else {
-        _notifier.wait_for(lock, std::chrono::milliseconds(ms), [this]() { return _counter > 0; });
-        _counter--;
-    }
+    WaitForSingleObject(_event, ms);
 }
 
 static void CALLBACK _tickClockCallback(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2) {

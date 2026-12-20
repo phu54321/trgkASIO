@@ -31,18 +31,25 @@
 
 class SynchronizedClock {
 public:
-    SynchronizedClock() = default;
+    SynchronizedClock();
 
-    ~SynchronizedClock() = default;
+    ~SynchronizedClock();
 
+    SynchronizedClock(const SynchronizedClock &) = delete;
+
+    SynchronizedClock &operator=(const SynchronizedClock &) = delete;
+
+    /** Wakes the waiter. Ticks before a wait coalesce into one wakeup. */
     void tick();
 
+    /** Returns on a tick or after `ms` milliseconds. */
     void wait_for(int ms);
 
+    /** Auto-reset event signaled by tick(), for waiting together with other handles. */
+    HANDLE event() const { return _event; }
+
 private:
-    int _counter = 0;
-    std::mutex _mutex;
-    std::condition_variable _notifier;
+    HANDLE _event;
 };
 
 MMRESULT timeTickClockTimer(UINT wPeriodMin, SynchronizedClock *clock);
