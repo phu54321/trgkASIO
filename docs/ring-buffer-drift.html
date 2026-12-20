@@ -1,0 +1,336 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>링버퍼 드리프트 보정</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column of figures, each figure = SVG + caption; push/pull colors carry meaning across all figures */
+:root {
+  --paper: #f4f6f8;
+  --sheet: #ffffff;
+  --ink: #18232e;
+  --muted: #5a6977;
+  --grid: #d9e0e6;
+  --push: #b8641a;      /* poll thread / push side */
+  --pull: #1d7f86;      /* play thread / WASAPI side */
+  --bad: #c23b32;       /* skip / overflow */
+  --band: rgba(29,127,134,.16);
+  --band-push: rgba(184,100,26,.14);
+  --font-body: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #10161c; --sheet: #172028; --ink: #e2e9ef; --muted: #93a2af; --grid: #2b3742;
+    --push: #e3a05a; --pull: #4cc0c7; --bad: #f07a70;
+    --band: rgba(76,192,199,.18); --band-push: rgba(227,160,90,.16);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #10161c; --sheet: #172028; --ink: #e2e9ef; --muted: #93a2af; --grid: #2b3742;
+  --push: #e3a05a; --pull: #4cc0c7; --bad: #f07a70;
+  --band: rgba(76,192,199,.18); --band-push: rgba(227,160,90,.16);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15.5px;
+  line-height: 1.7;
+  padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 820px; margin: 0 auto; display: grid; gap: 40px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+h1 { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 700; text-wrap: balance; }
+h2 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); }
+section { display: grid; gap: 14px; }
+figure {
+  margin: 0; background: var(--sheet); border: 1px solid var(--grid); border-radius: 8px;
+  padding: 18px 18px 14px; display: grid; gap: 10px;
+}
+.scroll { overflow-x: auto; }
+svg { display: block; width: 100%; height: auto; min-width: 560px; }
+figcaption { font-size: 13.5px; color: var(--muted); max-width: 70ch; }
+code, .num { font-family: var(--font-mono); font-size: .9em; }
+code { background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+ul.points { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 66ch; }
+
+/* SVG roles */
+.t { fill: var(--ink); font-family: var(--font-body); font-size: 12.5px; }
+.t-s { fill: var(--muted); font-family: var(--font-body); font-size: 11.5px; }
+.t-m { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.t-b { fill: var(--ink); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.box { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.2; }
+.box-ring { fill: var(--band); stroke: var(--pull); stroke-width: 1.6; }
+.box-push { fill: var(--band-push); stroke: var(--push); stroke-width: 1.4; }
+.ln { stroke: var(--ink); stroke-width: 1.3; fill: none; }
+.ln-push { stroke: var(--push); stroke-width: 1.6; fill: none; }
+.ln-pull { stroke: var(--pull); stroke-width: 1.6; fill: none; }
+.ln-fb { stroke: var(--push); stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.lim { stroke: var(--bad); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.lim-t { fill: var(--bad); font-family: var(--font-body); font-size: 11.5px; }
+.occ { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.dot-pull { fill: var(--pull); }
+.bad-mark { stroke: var(--bad); stroke-width: 1.6; }
+.bar-asio { fill: var(--muted); }
+.bar-ring { fill: var(--pull); }
+.bar-ep { fill: var(--push); }
+.arrowhead { fill: var(--ink); }
+.arrowhead-push { fill: var(--push); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">trgkASIO · 출력 지연 줄이기 · N = 64, M = 144, 48 kHz</div>
+    <h1>링버퍼 드리프트 보정</h1>
+    <p class="lede">링버퍼에 얼마나 쌓여 있느냐가 곧 지연입니다. 지금은 그 양이 시간이 지나면서 저절로 흘러가서 지연이 들쭉날쭉합니다. 제안하는 방법은 poll 간격을 아주 조금씩 조정해서 그 양을 한 값에 묶어 두는 것입니다.</p>
+  </header>
+
+  <section>
+    <h2>소리가 지나가는 길</h2>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 780 250" role="img" aria-label="호스트에서 DAC까지의 경로. poll 스레드가 1.33ms마다 64프레임을 링버퍼에 넣고, 재생 스레드가 3ms마다 144프레임을 꺼내 WASAPI로 보낸다. 제안하는 보정기는 링버퍼 점유량을 보고 poll 간격을 조정한다.">
+          <defs>
+            <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" class="arrowhead"/></marker>
+            <marker id="ahp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" class="arrowhead-push"/></marker>
+          </defs>
+          <!-- boxes: x = 10 + i*110, w = 92 -->
+          <rect class="box" x="10" y="40" width="92" height="56" rx="6"/>
+          <text class="t-b" x="56" y="64" text-anchor="middle">호스트</text>
+          <text class="t-s" x="56" y="82" text-anchor="middle">게임 오디오</text>
+
+          <rect class="box" x="120" y="40" width="92" height="56" rx="6"/>
+          <text class="t-b" x="166" y="64" text-anchor="middle">ASIO 버퍼</text>
+          <text class="t-m" x="166" y="82" text-anchor="middle">N = 64</text>
+
+          <rect class="box-push" x="230" y="40" width="92" height="56" rx="6"/>
+          <text class="t-b" x="276" y="64" text-anchor="middle">poll 스레드</text>
+          <text class="t-m" x="276" y="82" text-anchor="middle">QPC 타이머</text>
+
+          <rect class="box-ring" x="340" y="40" width="112" height="56" rx="6"/>
+          <text class="t-b" x="396" y="64" text-anchor="middle">링버퍼</text>
+          <text class="t-m" x="396" y="82" text-anchor="middle">용량 416</text>
+
+          <rect class="box" x="470" y="40" width="92" height="56" rx="6"/>
+          <text class="t-b" x="516" y="64" text-anchor="middle">재생 스레드</text>
+          <text class="t-m" x="516" y="82" text-anchor="middle">장치 클럭</text>
+
+          <rect class="box" x="580" y="40" width="92" height="56" rx="6"/>
+          <text class="t-b" x="626" y="64" text-anchor="middle">엔드포인트</text>
+          <text class="t-m" x="626" y="82" text-anchor="middle">2M = 288</text>
+
+          <rect class="box" x="690" y="40" width="80" height="56" rx="6"/>
+          <text class="t-b" x="730" y="72" text-anchor="middle">DAC</text>
+
+          <line class="ln" x1="102" y1="68" x2="118" y2="68" marker-end="url(#ah)"/>
+          <line class="ln" x1="212" y1="68" x2="228" y2="68" marker-end="url(#ah)"/>
+          <line class="ln-push" x1="322" y1="68" x2="338" y2="68" marker-end="url(#ahp)"/>
+          <line class="ln-pull" x1="452" y1="68" x2="468" y2="68" marker-end="url(#ah)"/>
+          <line class="ln" x1="562" y1="68" x2="578" y2="68" marker-end="url(#ah)"/>
+          <line class="ln" x1="672" y1="68" x2="688" y2="68" marker-end="url(#ah)"/>
+
+          <text class="t-s" x="330" y="26" text-anchor="middle" style="fill: var(--push)">1.33ms마다 +64 넣음</text>
+          <text class="t-s" x="461" y="26" text-anchor="middle" style="fill: var(--pull)">3ms마다 −144 꺼냄</text>
+          <line class="grid" x1="330" y1="30" x2="330" y2="58"/>
+          <line class="grid" x1="461" y1="30" x2="461" y2="58"/>
+
+          <!-- proposed feedback loop -->
+          <rect class="box-push" x="300" y="170" width="190" height="50" rx="6" style="stroke-dasharray: 5 4"/>
+          <text class="t-b" x="395" y="192" text-anchor="middle">보정기 (제안)</text>
+          <text class="t-s" x="395" y="210" text-anchor="middle">꺼내기 직전 점유량의 평균</text>
+          <path class="ln-fb" d="M 470 96 L 470 195 L 492 195" />
+          <path class="ln-fb" d="M 300 195 L 276 195 L 276 100" marker-end="url(#ahp)"/>
+          <text class="t-s" x="478" y="140" style="fill: var(--push)">재생 스레드가 측정</text>
+          <text class="t-s" x="284" y="140" style="fill: var(--push)">pollInterval ±500ppm</text>
+        </svg>
+      </div>
+      <figcaption>넣는 쪽(poll 스레드)은 PC의 QPC 시계로, 꺼내는 쪽(재생 스레드)은 사운드카드 클럭으로 움직입니다. 두 시계는 서로 맞춰져 있지 않습니다. 점선이 새로 추가할 부분입니다.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>짧게 보면: 64씩 넣고 144씩 꺼내는 톱니</h2>
+    <figure>
+      <div class="key">
+        <span><i class="sw" style="background: var(--ink)"></i>링버퍼 점유량</span>
+        <span><i class="sw" style="background: var(--pull)"></i>꺼내기 직전 값 (보정기가 평균을 내는 값)</span>
+        <span><i class="sw" style="background: var(--bad)"></i>한계선</span>
+      </div>
+      <div class="scroll"><svg id="saw" viewBox="0 0 780 300" role="img" aria-label="24ms 동안의 링버퍼 점유량. 1.33ms마다 64씩 오르고 3ms마다 144씩 떨어지는 톱니 모양이 12ms마다 반복된다. 꺼내기 직전 값이 144 아래로 내려가면 skip이 난다."></svg></div>
+      <figcaption>64 × 9 = 144 × 4라서 이 모양이 12ms마다 반복되고, 꺼내기 직전 값(점)은 평균을 중심으로 (N − gcd(N, M)) / 2 = 24만큼 오르내립니다. 실제로는 poll이 가끔 늦어서 push 하나가 꺼내기 뒤로 밀리면 그 점이 64 더 낮아집니다. 가장 낮은 점이 144보다 높기만 하면 skip이 나지 않고, 그 차이가 실제 여유입니다. 최솟값은 늦은 poll 하나에 64씩 흔들리니, 보정기는 평균을 봅니다.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>길게 보면: 톱니 전체가 위아래로 흘러감</h2>
+    <figure>
+      <div class="scroll"><svg id="drift" viewBox="0 0 780 290" role="img" aria-label="몇 분에 걸친 링버퍼 점유량 범위. 지금 방식에서는 장치 클럭이 느리면 범위가 위로 올라가 용량에 닿고 overflow가 나며, 빠르면 아래로 내려가 skip이 난다. 보정 후에는 범위가 한 자리에 머문다."></svg></div>
+      <figcaption>띠는 위 톱니가 움직이는 범위입니다. 클럭 차이 30ppm을 예로 들었습니다(초당 약 1.4프레임). 지금 방식에서는 띠가 어디에 있느냐에 따라 지연이 최대 7ms쯤 달라지고, 끝에 닿으면 소리가 끊깁니다. 보정기는 띠가 움직이기 시작하면 poll 간격을 반대 방향으로 조금 바꿔서 제자리로 돌려놓습니다.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>보정기가 하는 일</h2>
+    <ul class="points">
+      <li>재생 스레드가 144를 꺼내기 직전에 점유량을 기록하고, 1초마다 평균을 냅니다.</li>
+      <li>평균이 목표보다 크면 poll 간격을 조금 늘리고, 작으면 조금 줄입니다. 목표는 M + N + (N − gcd(N, M)) / 2 + 1ms = 144 + 64 + 24 + 48 = 280입니다. 위상 패턴으로 24, 늦은 push 하나로 64가 내려가도 꺼내기 직전에 144 위로 48(1ms)이 남는 값입니다.</li>
+      <li>조정 폭은 ±500ppm 이내입니다. 1.333ms 간격이 최대 0.7µs 바뀌는 정도라 호스트가 보는 콜백 리듬은 그대로입니다. 지난번 소비량 기준 poll과 다른 점이 이것입니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>최악의 경우 지연</h2>
+    <figure>
+      <div class="key">
+        <span><i class="sw" style="background: var(--muted)"></i>ASIO 버퍼 N</span>
+        <span><i class="sw" style="background: var(--pull)"></i>링버퍼에 앞서 쌓인 양</span>
+        <span><i class="sw" style="background: var(--push)"></i>엔드포인트 2M</span>
+      </div>
+      <div class="scroll"><svg id="bars" viewBox="0 0 780 150" role="img" aria-label="최악의 경우 지연 비교. 지금은 704프레임(14.7ms), 보정 후는 656프레임(13.7ms)이다. 줄어드는 부분은 링버퍼 몫이다."></svg></div>
+      <figcaption>하드웨어 지연은 빠져 있습니다. 링버퍼 몫은 지금 최대 N + 2M − 1 = 351이고, 보정 후에는 목표 평균 280에 위상 폭 24를 더한 약 304입니다. 최댓값 차이는 작고, 큰 차이는 일관성에 있습니다. 지금은 띠 위치와 글리치 이력에 따라 0~351 사이를 오가지만, 보정 후에는 항상 같은 자리로 돌아옵니다. 여유 1ms(48)를 줄이면 그만큼 더 내려갑니다.</figcaption>
+    </figure>
+  </section>
+</div>
+
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+  function el(parent, name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    parent.appendChild(e);
+    return e;
+  }
+
+  // ---- Figure 2: sawtooth over 24ms ----
+  (function () {
+    var svg = document.getElementById("saw");
+    var L = 56, R = 760, T = 20, B = 262, tMax = 24, yMax = 416;
+    var x = function (t) { return L + (R - L) * t / tMax; };
+    var y = function (v) { return B - (B - T) * v / yMax; };
+    [0, 100, 200, 300, 400].forEach(function (v) {
+      el(svg, "line", { "class": "grid", x1: L, x2: R, y1: y(v), y2: y(v) });
+      el(svg, "text", { "class": "t-m", x: L - 8, y: y(v) + 4, "text-anchor": "end" }, v);
+    });
+    for (var t = 0; t <= 24; t += 3) {
+      el(svg, "text", { "class": "t-m", x: x(t), y: B + 18, "text-anchor": "middle" }, t + "ms");
+    }
+    el(svg, "line", { "class": "lim", x1: L, x2: R, y1: y(144), y2: y(144) });
+    el(svg, "text", { "class": "lim-t", x: R, y: y(144) + 16, "text-anchor": "end" }, "144 미만에서 이벤트가 오면 skip");
+    el(svg, "line", { "class": "lim", x1: L, x2: R, y1: y(416), y2: y(416) });
+    el(svg, "text", { "class": "lim-t", x: R, y: y(416) - 6, "text-anchor": "end" }, "용량 416: 넘치면 overflow");
+
+    var ev = [];
+    for (var k = 1; k * 4 / 3 <= tMax + 1e-9; k++) ev.push({ t: k * 4 / 3, d: 64 });
+    for (var j = 0; 0.7 + 3 * j <= tMax; j++) ev.push({ t: 0.7 + 3 * j, d: -144 });
+    ev.sort(function (a, b) { return a.t - b.t; });
+    var occ = 190, d = "M" + x(0) + "," + y(occ), pre = [];
+    ev.forEach(function (e) {
+      d += " L" + x(e.t) + "," + y(occ);
+      if (e.d < 0) pre.push({ t: e.t, v: occ });
+      occ += e.d;
+      d += " L" + x(e.t) + "," + y(occ);
+    });
+    d += " L" + x(tMax) + "," + y(occ);
+    el(svg, "path", { "class": "occ", d: d });
+    var minPre = Math.min.apply(null, pre.map(function (p) { return p.v; }));
+    pre.forEach(function (p) {
+      el(svg, "circle", { "class": "dot-pull", cx: x(p.t), cy: y(p.v), r: 4 });
+    });
+    // margin bracket at the lowest pre-pull point
+    var lo = pre.filter(function (p) { return p.v === minPre; })[0];
+    var bx = x(lo.t) - 14;
+    el(svg, "line", { "class": "ln-pull", x1: bx, x2: bx, y1: y(minPre), y2: y(144) });
+    el(svg, "text", { "class": "t-s", x: bx - 6, y: (y(minPre) + y(144)) / 2 + 4, "text-anchor": "end", style: "fill: var(--pull)" }, "여유 " + (minPre - 144));
+  })();
+
+  // ---- Figure 3: band drift over minutes, three small multiples ----
+  (function () {
+    var svg = document.getElementById("drift");
+    var panels = [
+      { x0: 52, title: "지금 · 장치 클럭이 느릴 때", mode: "up" },
+      { x0: 300, title: "지금 · 장치 클럭이 빠를 때", mode: "down" },
+      { x0: 548, title: "보정 후", mode: "flat" }
+    ];
+    var W = 210, T = 40, B = 250, yMax = 416, tMax = 4, rate = 86; // frames per minute (30 ppm)
+    var y = function (v) { return B - (B - T) * v / yMax; };
+    panels.forEach(function (p, idx) {
+      var x = function (t) { return p.x0 + W * t / tMax; };
+      el(svg, "text", { "class": "t-b", x: p.x0, y: 22 }, p.title);
+      [0, 144, 416].forEach(function (v) {
+        el(svg, "line", { "class": v === 0 ? "grid" : "lim", x1: p.x0, x2: p.x0 + W, y1: y(v), y2: y(v) });
+        if (idx === 0) el(svg, "text", { "class": "t-m", x: p.x0 - 6, y: y(v) + 4, "text-anchor": "end" }, v);
+      });
+      for (var t = 0; t <= tMax; t += 2) {
+        el(svg, "text", { "class": "t-m", x: x(t), y: B + 18, "text-anchor": "middle" }, t + "분");
+      }
+      // band = [preMin - 144, preMin + 64]; preMin is the controlled quantity
+      var pts = [];
+      for (var s = 0; s <= 40; s++) {
+        var tt = tMax * s / 40, pm;
+        if (p.mode === "up") pm = Math.min(150 + rate * tt, 351);
+        else if (p.mode === "down") pm = Math.max(300 - rate * tt, 130);
+        else pm = 256;
+        pts.push({ t: tt, lo: Math.max(pm - 144, 0), hi: Math.min(pm + 64, 415), pm: pm });
+      }
+      var top = pts.map(function (q) { return x(q.t) + "," + y(q.hi); });
+      var bot = pts.slice().reverse().map(function (q) { return x(q.t) + "," + y(q.lo); });
+      el(svg, "polygon", { points: top.concat(bot).join(" "), style: "fill: var(--band); stroke: none" });
+      el(svg, "polyline", { "class": "ln-pull", points: pts.map(function (q) { return x(q.t) + "," + y(q.pm); }).join(" ") });
+      // failure marks where the band hits a limit
+      pts.forEach(function (q, i) {
+        if (i % 3) return;
+        if (p.mode === "up" && q.pm >= 351) {
+          el(svg, "line", { "class": "bad-mark", x1: x(q.t), x2: x(q.t), y1: y(416) - 10, y2: y(416) - 2 });
+        }
+        if (p.mode === "down" && q.pm <= 144) {
+          el(svg, "line", { "class": "bad-mark", x1: x(q.t), x2: x(q.t), y1: y(144) + 2, y2: y(144) + 10 });
+        }
+      });
+      var note = p.mode === "up" ? "천장에 닿음 → overflow" : p.mode === "down" ? "144 아래 → skip" : "목표 평균 280에 고정";
+      var ny = p.mode === "up" ? y(416) + 18 : p.mode === "down" ? y(144) + 26 : y(256) - 76;
+      el(svg, "text", { "class": p.mode === "flat" ? "t-s" : "lim-t", x: p.x0 + W, y: ny, "text-anchor": "end" }, note);
+    });
+  })();
+
+  // ---- Figure 4: worst-case latency stacks ----
+  (function () {
+    var svg = document.getElementById("bars");
+    var L = 120, R = 740, max = 720;
+    var x = function (v) { return L + (R - L) * v / max; };
+    var rows = [
+      { label: "지금", y: 24, parts: [64, 351, 288] },
+      { label: "보정 후", y: 84, parts: [64, 304, 288] }
+    ];
+    var cls = ["bar-asio", "bar-ring", "bar-ep"];
+    rows.forEach(function (r) {
+      el(svg, "text", { "class": "t-b", x: L - 12, y: r.y + 22, "text-anchor": "end" }, r.label);
+      var acc = 0;
+      r.parts.forEach(function (v, i) {
+        el(svg, "rect", { "class": cls[i], x: x(acc), y: r.y, width: x(acc + v) - x(acc) - 2, height: 34, rx: 3 });
+        el(svg, "text", { "class": "t-m", x: (x(acc) + x(acc + v)) / 2, y: r.y + 22, "text-anchor": "middle", style: "fill: var(--sheet)" }, v);
+        acc += v;
+      });
+      el(svg, "text", { "class": "t-m", x: x(acc) + 8, y: r.y + 15, style: "fill: var(--ink)" }, acc);
+      el(svg, "text", { "class": "t-m", x: x(acc) + 8, y: r.y + 30 }, (acc / 48).toFixed(1) + "ms");
+    });
+  })();
+})();
+</script>
