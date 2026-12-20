@@ -30,7 +30,7 @@ void createTrayIcon(HWND hWnd, HICON hIcon, const TCHAR* szTip) {
     nid.uCallbackMessage = WM_TRAYICON_MSG;
     nid.hIcon = hIcon;
     nid.uTimeout = 1000;
-    lstrcpy(nid.szTip, szTip);
+    lstrcpyn(nid.szTip, szTip, ARRAYSIZE(nid.szTip));
     Shell_NotifyIcon(NIM_ADD, &nid);
 }
 
@@ -40,7 +40,7 @@ void setTooltip(HWND hWnd, const TCHAR* szTip) {
     nid.uID = trayIconID;
     nid.hWnd = hWnd;
     nid.uFlags = NIF_TIP;
-    lstrcpy(nid.szTip, szTip);
+    lstrcpyn(nid.szTip, szTip, ARRAYSIZE(nid.szTip));
     Shell_NotifyIcon(NIM_MODIFY, &nid);
 }
 
