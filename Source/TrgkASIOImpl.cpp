@@ -173,7 +173,7 @@ ASIOError TrgkASIOImpl::createBuffers(
 
     // Allocate!
     _bufferSize = bufferSize;
-    _preparedState = std::make_shared<PreparedState>(_pDeviceList, _sampleRate, _bufferSize, _pref,
+    _preparedState = std::make_shared<PreparedState>(_pDeviceList[0], _sampleRate, _bufferSize, _pref,
                                                      callbacks);
     _preparedState->InitASIOBufferInfo(bufferInfos, numChannels);
 

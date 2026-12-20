@@ -94,18 +94,9 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
     // The stream can't start without the main output, but other outputs are skipped
     // when they fail to open, as on hard reset.
-    _mainOutput = openOutput(0, config.deviceList[0]);
+    _mainOutput = openOutput(0, config.mainDevice);
     _outputList.push_back(_mainOutput);
-    for (int i = 1; i < config.deviceList.size(); i++) {
-        auto &device = config.deviceList[i];
-        try {
-            _outputList.push_back(openOutput(i, device));
-        } catch (AppException &e) {
-            mainlog->error(L"[RunningState] {} failed to open: {}. Skipping.", getDeviceId(device),
-                           utf8_to_wstring(e.what()));
-            _outputList.push_back(nullptr);
-        }
-    }
+    openOtherOutputs();
 
     // Add additional sources
     if (driverSettings->clapGain > 0) {
@@ -191,6 +182,37 @@ RunningState::openOutput(int index, const IMMDevicePtr &device) {
     return output;
 }
 
+void RunningState::openOtherOutputs() {
+    // While Redirect audio is on, the Windows default is the loopback device; "(default
+    // device)" means the default it replaced.
+    std::wstring defaultDeviceId;
+    if (auto redirected = _loopbackSource ? _loopbackSource->redirectedDefaultDeviceId() : std::nullopt) {
+        defaultDeviceId = *redirected;
+    } else if (auto defaultDevice = getDefaultOutputDevice()) {
+        defaultDeviceId = getDeviceId(defaultDevice);
+    }
+
+    std::vector<std::wstring> targets;
+    if (_pref->deviceIdList.size() > 1) {
+        targets.assign(_pref->deviceIdList.begin() + 1, _pref->deviceIdList.end());
+    }
+    auto mainDeviceId = getDeviceId(_config.mainDevice);
+    for (auto &device: resolveOutputDevices(targets, defaultDeviceId)) {
+        auto deviceId = getDeviceId(device);
+        if (deviceId == mainDeviceId) {
+            mainlog->warn(L"[RunningState] {} is already the main output. Skipping.", deviceId);
+            continue;
+        }
+        try {
+            _outputList.push_back(openOutput((int) _outputList.size(), device));
+        } catch (AppException &e) {
+            mainlog->error(L"[RunningState] {} failed to open: {}. Skipping.", deviceId,
+                           utf8_to_wstring(e.what()));
+            _outputList.push_back(nullptr);
+        }
+    }
+}
+
 void RunningState::requestHardReset() {
     _hardResetRequested = true;
     _clock.tick();
@@ -219,51 +241,25 @@ void RunningState::hardReset() {
     _mainOutput = nullptr;
     _outputList.clear();
 
-    // While Redirect audio is on, the Windows default is the loopback device; "(default
-    // device)" means the default it replaced.
-    std::wstring defaultDeviceId;
-    if (auto redirected = _loopbackSource ? _loopbackSource->redirectedDefaultDeviceId() : std::nullopt) {
-        defaultDeviceId = *redirected;
-    } else if (auto defaultDevice = getDefaultOutputDevice()) {
-        defaultDeviceId = getDeviceId(defaultDevice);
-    }
-
-    // The main output keeps the device it started with, looked up again by ID. Only the
-    // other targets in the reloaded settings are resolved again.
-    auto tryOpen = [&](int index, const IMMDevicePtr &device) {
-        try {
-            auto output = openOutput(index, device);
-            if (index == 0) _mainOutput = output;
-            _outputList.push_back(std::move(output));
-        } catch (AppException &e) {
-            mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", getDeviceId(device),
-                           utf8_to_wstring(e.what()));
-            _outputList.push_back(nullptr);
-        }
-    };
-
-    auto mainDeviceId = getDeviceId(_config.deviceList[0]);
-    auto mainDevices = resolveOutputDevices({mainDeviceId}, defaultDeviceId);
+    // The main output keeps the device it started with, looked up again by ID.
+    auto mainDeviceId = getDeviceId(_config.mainDevice);
+    auto mainDevices = resolveOutputDevices({mainDeviceId}, L"");
     if (mainDevices.empty()) {
         // Index 0 opens in exclusive mode; don't promote another device to it.
         mainlog->error(L"[RunningState::hardReset] Main output device {} not found. Skipping.", mainDeviceId);
         _outputList.push_back(nullptr);
     } else {
-        tryOpen(0, mainDevices[0]);
+        try {
+            _mainOutput = openOutput(0, mainDevices[0]);
+            _outputList.push_back(_mainOutput);
+        } catch (AppException &e) {
+            mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", mainDeviceId,
+                           utf8_to_wstring(e.what()));
+            _outputList.push_back(nullptr);
+        }
     }
 
-    std::vector<std::wstring> otherTargets;
-    if (_pref->deviceIdList.size() > 1) {
-        otherTargets.assign(_pref->deviceIdList.begin() + 1, _pref->deviceIdList.end());
-    }
-    int index = 1;
-    for (auto &device: resolveOutputDevices(otherTargets, defaultDeviceId)) {
-        if (getDeviceId(device) == mainDeviceId) {
-            mainlog->warn(L"[RunningState::hardReset] {} is already the main output. Skipping.", mainDeviceId);
-            continue;
-        }
-        tryOpen(index++, device);
-    }
+    openOtherOutputs();
 
     mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
                   (accurateTime() - startTime) * 1000,

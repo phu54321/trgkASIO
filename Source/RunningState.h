@@ -46,8 +46,8 @@ struct StreamConfig {
     int bufferSize;
     // Fixed for the driver's lifetime; the host sized its buffers for it.
     int channelCount;
-    // The first device is the main output. Hard reset keeps it, by device ID.
-    std::vector<IMMDevicePtr> deviceList;
+    // Hard reset keeps it, by device ID. The other outputs come from the settings.
+    IMMDevicePtr mainDevice;
 };
 
 /**
@@ -89,6 +89,12 @@ private:
      * @throws AppException if the device cannot be opened.
      */
     std::shared_ptr<WASAPIOutputEvent> openOutput(int index, const IMMDevicePtr &device);
+
+    /**
+     * Resolves the targets after the first in _pref and appends them to _outputList,
+     * null for those that fail to open.
+     */
+    void openOtherOutputs();
 
     void hardReset();
 
