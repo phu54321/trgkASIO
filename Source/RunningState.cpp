@@ -68,22 +68,38 @@ namespace {
     constexpr double kDriftKi = 0.2;  // ppm per frame of error, added every update
     constexpr double kDriftLevelMaxPpm = 300;  // cap on the fill term next to the device rate
     constexpr double kDriftUpdateSec = 1;
+
+    /**
+     * Loads the settings file, keeping `channelCount` whatever the file says.
+     * The host sized its buffers for the channel count the driver started with.
+     * @throws AppException if the file can't be parsed.
+     */
+    UserPrefPtr loadUserPrefWithChannelCount(int channelCount) {
+        auto pref = loadUserPref();
+        if (pref->channelCount != channelCount) {
+            mainlog->warn("[RunningState] Channel count changed to {}. "
+                          "Restart the ASIO application to apply it.", pref->channelCount);
+            pref->channelCount = channelCount;
+        }
+        return pref;
+    }
 }
 
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
         : _config(config), _host(host) {
     ZoneScoped;
 
-    auto driverSettings = config.pref;
+    _pref = loadUserPrefWithChannelCount(config.channelCount);
+    auto driverSettings = _pref;
 
     // The stream can't start without the main output, but other outputs are skipped
     // when they fail to open, as on hard reset.
-    _mainOutput = openOutput(0, config.deviceList[0], config.pref);
+    _mainOutput = openOutput(0, config.deviceList[0]);
     _outputList.push_back(_mainOutput);
     for (int i = 1; i < config.deviceList.size(); i++) {
         auto &device = config.deviceList[i];
         try {
-            _outputList.push_back(openOutput(i, device, config.pref));
+            _outputList.push_back(openOutput(i, device));
         } catch (AppException &e) {
             mainlog->error(L"[RunningState] {} failed to open: {}. Skipping.", getDeviceId(device),
                            utf8_to_wstring(e.what()));
@@ -150,13 +166,13 @@ RunningState::~RunningState() {
 
 
 std::shared_ptr<WASAPIOutputEvent>
-RunningState::openOutput(int index, const IMMDevicePtr &device, const UserPrefPtr &pref) {
+RunningState::openOutput(int index, const IMMDevicePtr &device) {
     auto mode = (index == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
     // (*) Since we're passing a reference to _clock to all outputs,
     // they must be cleared explicitly on the destructor before _clock is destructed.
     auto output = std::make_shared<WASAPIOutputEvent>(
             device,
-            pref,
+            _pref,
             _config.sampleRate,
             _config.bufferSize,
             mode,
@@ -193,16 +209,8 @@ void RunningState::hardReset() {
 
     double startTime = accurateTime();
 
-    auto pref = _config.pref;
     try {
-        auto loadedPref = loadUserPref();
-        if (loadedPref->channelCount != pref->channelCount) {
-            mainlog->warn("[RunningState::hardReset] Channel count changed to {}. "
-                          "Restart the ASIO application to apply it.", loadedPref->channelCount);
-            // The ASIO buffers handed to the host have the original channel count.
-            loadedPref->channelCount = pref->channelCount;
-        }
-        pref = loadedPref;
+        _pref = loadUserPrefWithChannelCount(_config.channelCount);
     } catch (AppException &e) {
         mainlog->error("[RunningState::hardReset] Cannot reload settings: {}. Using the current ones.", e.what());
     }
@@ -224,7 +232,7 @@ void RunningState::hardReset() {
     // other targets in the reloaded settings are resolved again.
     auto tryOpen = [&](int index, const IMMDevicePtr &device) {
         try {
-            auto output = openOutput(index, device, pref);
+            auto output = openOutput(index, device);
             if (index == 0) _mainOutput = output;
             _outputList.push_back(std::move(output));
         } catch (AppException &e) {
@@ -245,8 +253,8 @@ void RunningState::hardReset() {
     }
 
     std::vector<std::wstring> otherTargets;
-    if (pref->deviceIdList.size() > 1) {
-        otherTargets.assign(pref->deviceIdList.begin() + 1, pref->deviceIdList.end());
+    if (_pref->deviceIdList.size() > 1) {
+        otherTargets.assign(_pref->deviceIdList.begin() + 1, _pref->deviceIdList.end());
     }
     int index = 1;
     for (auto &device: resolveOutputDevices(otherTargets, defaultDeviceId)) {
@@ -287,7 +295,7 @@ void RunningState::threadProc(RunningState *state) {
 
     auto bufferSize = state->_config.bufferSize;
 
-    std::vector<std::vector<int32_t>> outputBuffer(state->_config.pref->channelCount);
+    std::vector<std::vector<int32_t>> outputBuffer(state->_config.channelCount);
     for (auto &buf: outputBuffer) {
         buf.resize(state->_config.bufferSize);
     }

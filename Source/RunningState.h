@@ -44,7 +44,8 @@ class WASAPIOutputLoopbackSource;
 struct StreamConfig {
     int sampleRate;
     int bufferSize;
-    UserPrefPtr pref;
+    // Fixed for the driver's lifetime; the host sized its buffers for it.
+    int channelCount;
     // The first device is the main output. Hard reset keeps it, by device ID.
     std::vector<IMMDevicePtr> deviceList;
 };
@@ -87,11 +88,13 @@ private:
     /**
      * @throws AppException if the device cannot be opened.
      */
-    std::shared_ptr<WASAPIOutputEvent> openOutput(int index, const IMMDevicePtr &device, const UserPrefPtr &pref);
+    std::shared_ptr<WASAPIOutputEvent> openOutput(int index, const IMMDevicePtr &device);
 
     void hardReset();
 
     const StreamConfig _config;
+    // Loaded on construction and on hard reset, with the channel count from _config.
+    UserPrefPtr _pref;
     AsioHost &_host;
     std::atomic<bool> _hardResetRequested = false;
 

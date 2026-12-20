@@ -90,7 +90,7 @@ bool PreparedState::start() {
     }
     _bufferIndex = 0;
     try {
-        StreamConfig config{_sampleRate, _bufferSize, _pref, _pDeviceList};
+        StreamConfig config{_sampleRate, _bufferSize, _pref->channelCount, _pDeviceList};
         _runningState = std::make_shared<RunningState>(config, *this);
     } catch (AppException &e) {
         mainlog->error("Cannot create runningState: {}", e.what());
