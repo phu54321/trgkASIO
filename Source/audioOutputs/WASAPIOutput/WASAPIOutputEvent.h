@@ -83,6 +83,14 @@ public:
      */
     std::optional<BufferedBeforeLoad> takeBufferedBeforeLoad();
 
+    /**
+     * Device clock rate relative to the system clock, in ppm, measured from the
+     * device play position since shortly after the stream started. Positive
+     * means the device plays faster than its nominal rate. Returns std::nullopt
+     * until enough time has passed, or in shared mode. Thread-safe.
+     */
+    std::optional<double> deviceRatePpm();
+
 private:
     void start();
 
@@ -120,6 +128,16 @@ private:
     // Frames handed to the endpoint so far. Play thread only.
     uint64_t _framesReleased = 0;
     UINT64 _clockFrequency = 0;
+
+    struct ClockSample {
+        double time;    // seconds, system clock
+        double frames;  // device play position
+    };
+    std::mutex _clockMutex;
+    // Guarded by _clockMutex.
+    std::optional<ClockSample> _clockFirst;
+    std::optional<ClockSample> _clockAnchor;
+    ClockSample _clockLatest{};
     std::vector<int32_t> _loadDataBuffer;
 
     HANDLE _stopEvent = nullptr;

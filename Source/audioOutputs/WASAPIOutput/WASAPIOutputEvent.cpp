@@ -34,6 +34,11 @@
 #include "spdlog/spdlog.h"
 #include "tracy/Tracy.hpp"
 
+namespace {
+constexpr double kClockSettleSec = 2;
+constexpr double kClockMinSpanSec = 5;
+} // namespace
+
 WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
                                      const UserPrefPtr &pref, int sampleRate,
                                      UINT32 inputBufferSize, WASAPIMode mode,
@@ -167,6 +172,18 @@ void WASAPIOutputEvent::pushSamples(
   }
 }
 
+std::optional<double> WASAPIOutputEvent::deviceRatePpm() {
+  std::lock_guard guard(_clockMutex);
+  if (!_clockAnchor)
+    return std::nullopt;
+  double elapsed = _clockLatest.time - _clockAnchor->time;
+  // One frame of position error is 1e6 / (sampleRate * elapsed) ppm.
+  if (elapsed < kClockMinSpanSec)
+    return std::nullopt;
+  double rate = (_clockLatest.frames - _clockAnchor->frames) / elapsed;
+  return (rate / _sampleRate - 1) * 1e6;
+}
+
 std::optional<WASAPIOutputEvent::BufferedBeforeLoad>
 WASAPIOutputEvent::takeBufferedBeforeLoad() {
   std::lock_guard guard(_ringBufferMutex);
@@ -223,6 +240,17 @@ HRESULT WASAPIOutputEvent::LoadData(
       auto played = (int64_t)(position * _sampleRate / _clockFrequency);
       auto m = (int64_t)_outputBufferSize;
       endpointQueued = (double)((((int64_t)_framesReleased - played) % m + m) % m);
+
+      // qpcPosition is in 100ns units of the performance counter.
+      ClockSample sample{(double)qpcPosition * 1e-7,
+                         (double)position * _sampleRate / _clockFrequency};
+      std::lock_guard guard(_clockMutex);
+      if (!_clockFirst)
+        _clockFirst = sample;
+      // Skip the stream start, where the position may not advance steadily yet.
+      if (!_clockAnchor && sample.time - _clockFirst->time >= kClockSettleSec)
+        _clockAnchor = sample;
+      _clockLatest = sample;
     }
   }
 

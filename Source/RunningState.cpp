@@ -51,8 +51,11 @@ extern HINSTANCE g_hInstDLL;
 
 namespace {
     // Drift correction. The poll interval runs on the system clock while the main output
-    // consumes on the device clock. A PI controller nudges the interval to hold the mean
-    // fill of the main output's ring buffer, taken right before each buffer event, at
+    // consumes on the device clock. When the main output measures its device clock rate,
+    // the interval follows that rate, and a proportional term on the ring buffer fill
+    // removes what skips and overflows left behind. Otherwise a PI controller on the fill
+    // does both. The controlled value is the mean fill of the main output's ring buffer,
+    // taken right before each buffer event, held at
     //   M + N + (N - gcd(N, M)) / 2 + margin
     // for buffer event size M and ASIO buffer size N. The fill right before an event
     // swings (N - gcd(N, M)) / 2 below its mean from the push/take phase alone, a poll
@@ -63,6 +66,7 @@ namespace {
     constexpr double kDriftMaxPpm = 500;
     constexpr double kDriftKp = 2;    // ppm per frame of error
     constexpr double kDriftKi = 0.2;  // ppm per frame of error, added every update
+    constexpr double kDriftLevelMaxPpm = 300;  // cap on the fill term next to the device rate
     constexpr double kDriftUpdateSec = 1;
 }
 
@@ -261,6 +265,7 @@ void RunningState::threadProc(RunningState *state) {
     WASAPIOutputEvent::BufferedBeforeLoad driftBuffered{};
     double driftTarget = 0;
     double latencyMaxSinceLog = 0;
+    std::optional<double> deviceRatePpm;
 
     IntervalBlock intervalLogBlock(10);
     EventPerSecondCounter mainLoopCounter{L"[RunningState::threadProc] main loop", 10};
@@ -295,8 +300,17 @@ void RunningState::threadProc(RunningState *state) {
                 driftTarget = m + n + (n - std::gcd(n, m)) / 2.0
                               + kDriftTargetMarginSec * state->_config.sampleRate;
                 double error = driftBuffered.mean - driftTarget;
-                driftIntegralPpm = std::clamp(driftIntegralPpm + kDriftKi * error, -kDriftMaxPpm, kDriftMaxPpm);
-                driftPpm = std::clamp(driftIntegralPpm + kDriftKp * error, -kDriftMaxPpm, kDriftMaxPpm);
+                deviceRatePpm = state->_mainOutput->deviceRatePpm();
+                if (deviceRatePpm) {
+                    // A faster device consumes faster: poll sooner.
+                    double levelPpm = std::clamp(kDriftKp * error, -kDriftLevelMaxPpm, kDriftLevelMaxPpm);
+                    driftPpm = std::clamp(-*deviceRatePpm + levelPpm, -kDriftMaxPpm, kDriftMaxPpm);
+                    // Continue smoothly if the measurement goes away.
+                    driftIntegralPpm = std::clamp(-*deviceRatePpm, -kDriftMaxPpm, kDriftMaxPpm);
+                } else {
+                    driftIntegralPpm = std::clamp(driftIntegralPpm + kDriftKi * error, -kDriftMaxPpm, kDriftMaxPpm);
+                    driftPpm = std::clamp(driftIntegralPpm + kDriftKp * error, -kDriftMaxPpm, kDriftMaxPpm);
+                }
                 // Too much buffered: poll a little slower.
                 pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
             }
@@ -312,8 +326,10 @@ void RunningState::threadProc(RunningState *state) {
             }
             latencyMaxSinceLog = 0;
             mainlog->info("[RunningState::threadProc] Main output ring buffer at buffer events: "
-                          "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.0f}ppm",
-                          driftBuffered.mean, driftTarget, driftBuffered.min, driftPpm);
+                          "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.1f}ppm, "
+                          "device clock {}",
+                          driftBuffered.mean, driftTarget, driftBuffered.min, driftPpm,
+                          deviceRatePpm ? fmt::format("{:+.1f}ppm", *deviceRatePpm) : "not measured");
         }
         mainLoopCounter.tick();
 
