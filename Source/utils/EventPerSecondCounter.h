@@ -24,6 +24,8 @@
 #define TRGKASIO_EVENTPERSECONDCOUNTER_H
 
 #include "accurateTime.h"
+#include <algorithm>
+#include <functional>
 #include <utility>
 #include <vector>
 #include <string>
@@ -48,24 +50,8 @@ public:
         if (_tickDurations.size() >= logMinimumCount && now - _tickStart >= _logInterval) {
             double avgTickDuration = (now - _tickStart) / _tickDurations.size();
 
-            auto last1PercentSize = _tickDurations.size() / 100.0;
-            auto last1PercentSizeInt = int(last1PercentSize);
-            double last1PercentSizeFractional = last1PercentSize - last1PercentSizeInt;
-            std::nth_element(_tickDurations.begin(), _tickDurations.begin() + last1PercentSizeInt, _tickDurations.end(),
-                             std::greater{});
-            auto last1PercentDuration =
-                    *(_tickDurations.begin() + last1PercentSizeInt) * (1 - last1PercentSizeFractional) +
-                    *(_tickDurations.begin() + last1PercentSizeInt + 1);
-
-            auto last01PercentSize = _tickDurations.size() / 1000.0;
-            auto last01PercentSizeInt = int(last01PercentSize);
-            double last01PercentSizeFractional = last01PercentSize - last01PercentSizeInt;
-            std::nth_element(_tickDurations.begin(), _tickDurations.begin() + last01PercentSizeInt,
-                             _tickDurations.end(),
-                             std::greater{});
-            auto last01PercentDuration =
-                    *(_tickDurations.begin() + last01PercentSizeInt) * (1 - last01PercentSizeFractional) +
-                    *(_tickDurations.begin() + last01PercentSizeInt + 1);
+            auto last1PercentDuration = largestFraction(0.01);
+            auto last01PercentDuration = largestFraction(0.001);
 
             mainlog->info(L"{} avg {:.1f}PS, low 1p {:.1f}PS 0.1p {:.1f}PS", _label, 1 / avgTickDuration,
                           1 / last1PercentDuration, 1 / last01PercentDuration);
@@ -76,6 +62,22 @@ public:
     }
 
 private:
+    /**
+     * Duration at the boundary of the longest `fraction` of ticks, interpolated
+     * between neighboring ranks. Reorders _tickDurations.
+     */
+    double largestFraction(double fraction) {
+        double rank = _tickDurations.size() * fraction;
+        auto k = std::min(size_t(rank), _tickDurations.size() - 1);
+        double frac = rank - double(k);
+        auto kth = _tickDurations.begin() + k;
+        std::nth_element(_tickDurations.begin(), kth, _tickDurations.end(), std::greater{});
+        if (kth + 1 == _tickDurations.end()) return *kth;
+        // Elements after kth are no larger, so the next rank is their maximum.
+        double next = *std::max_element(kth + 1, _tickDurations.end());
+        return *kth * (1 - frac) + next * frac;
+    }
+
     std::wstring _label;
     std::vector<double> _tickDurations;
     double _tickStart, _lastTickTime;
