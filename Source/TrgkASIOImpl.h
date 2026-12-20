@@ -34,6 +34,8 @@
 #include "asiosys.h"
 #include "asio.h"
 #include "utils/WASAPIUtils.h"
+#include "utils/logger.h"
+#include "spdlog/details/periodic_worker.h"
 
 
 struct PreparedState;
@@ -81,6 +83,10 @@ private:
     // keeps referring to it, even after the Windows default changes.
     std::wstring _defaultDeviceId;
     std::shared_ptr<PreparedState> _preparedState;
+    // Owned here rather than via spdlog::flush_every: mainlog isn't in spdlog's
+    // registry, and joining a thread from a global destructor at DLL unload
+    // would deadlock on the loader lock.
+    spdlog::details::periodic_worker _logFlusher{[] { mainlog->flush(); }, std::chrono::seconds(5)};
 };
 
 #endif //TRGKASIO_TRGKASIOIMPL_H
