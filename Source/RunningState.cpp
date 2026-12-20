@@ -241,14 +241,12 @@ void RunningState::threadProc(RunningState *state) {
     EventPerSecondCounter pollInputCounter{L"[RunningState::threadProc] ASIO input polling", 10};
     int64_t currentOutputFrame = 0;
 
-    auto timerID = timeTickClockTimer(tcaps.wPeriodMin, &state->_clock);
-
     // Wakes the loop at the poll deadline itself rather than on the next 1ms tick.
     auto pollTimer = make_autoclose(CreateWaitableTimerExW(
             nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS));
     if (!pollTimer) {
         mainlog->warn("[RunningState::threadProc] High resolution timer unavailable ({}), "
-                      "waking on 1ms ticks", GetLastError());
+                      "waking every 1ms", GetLastError());
     }
 
     // Frames pushed before the main output was (re)opened. Its played count starts from 0.
@@ -367,6 +365,5 @@ void RunningState::threadProc(RunningState *state) {
         Sleep(0);
     }
 
-    timeKillEvent(timerID);
     timeEndPeriod(tcaps.wPeriodMin);
 }

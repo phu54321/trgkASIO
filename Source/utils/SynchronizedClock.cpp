@@ -52,17 +52,3 @@ void SynchronizedClock::tick() {
 void SynchronizedClock::wait_for(int ms) {
     WaitForSingleObject(_event, ms);
 }
-
-static void CALLBACK _tickClockCallback(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2) {
-    auto clock = reinterpret_cast<SynchronizedClock *>(dwUser);
-    clock->tick();
-}
-
-MMRESULT timeTickClockTimer(UINT wPeriodMin, SynchronizedClock *clock) {
-    return timeSetEvent(
-            1, wPeriodMin,
-            _tickClockCallback,
-            reinterpret_cast<DWORD_PTR>(clock),
-            TIME_PERIODIC | TIME_KILL_SYNCHRONOUS);
-
-}

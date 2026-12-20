@@ -52,6 +52,4 @@ private:
     HANDLE _event;
 };
 
-MMRESULT timeTickClockTimer(UINT wPeriodMin, SynchronizedClock *clock);
-
 #endif //TRGKASIO_SYNCHRONIZEDCLOCK_H
