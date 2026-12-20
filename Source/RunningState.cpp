@@ -243,6 +243,14 @@ void RunningState::threadProc(RunningState *state) {
 
     auto timerID = timeTickClockTimer(tcaps.wPeriodMin, &state->_clock);
 
+    // Wakes the loop at the poll deadline itself rather than on the next 1ms tick.
+    auto pollTimer = make_autoclose(CreateWaitableTimerExW(
+            nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS));
+    if (!pollTimer) {
+        mainlog->warn("[RunningState::threadProc] High resolution timer unavailable ({}), "
+                      "waking on 1ms ticks", GetLastError());
+    }
+
     // Frames pushed before the main output was (re)opened. Its played count starts from 0.
     int64_t mainOutputBaseFrame = 0;
 
@@ -263,7 +271,17 @@ void RunningState::threadProc(RunningState *state) {
         std::unique_lock lock(state->_clockStateLock);
         if (!shouldPoll && !state->_pollStop) {
             lock.unlock();
-            state->_clock.wait_for(1);
+            // Relative due time in 100ns units; zero would mean an absolute time.
+            LARGE_INTEGER due;
+            due.QuadPart = -(LONGLONG) ((lastPollTime + pollInterval - accurateTime()) * 1e7);
+            if (due.QuadPart >= 0) {
+                // The deadline has passed.
+            } else if (pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE)) {
+                HANDLE handles[2] = {state->_clock.event(), pollTimer.get()};
+                WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+            } else {
+                state->_clock.wait_for(1);
+            }
             lock.lock();
         }
 
