@@ -51,13 +51,13 @@ PreparedState::PreparedState(
         const IMMDevicePtr &mainDevice,
         int sampleRate,
         int bufferSize,
-        UserPrefPtr pref,
+        int channelCount,
         ASIOCallbacks *callbacks
-) : _callbacks(callbacks), _bufferSize(bufferSize), _sampleRate(sampleRate), _pref(pref),
+) : _callbacks(callbacks), _bufferSize(bufferSize), _sampleRate(sampleRate), _channelCount(channelCount),
     _mainDevice(mainDevice) {
-    _buffers[0].resize(_pref->channelCount);
-    _buffers[1].resize(_pref->channelCount);
-    for (int i = 0; i < _pref->channelCount; i++) {
+    _buffers[0].resize(_channelCount);
+    _buffers[1].resize(_channelCount);
+    for (int i = 0; i < _channelCount; i++) {
         _buffers[0][i].assign(bufferSize, 0);
         _buffers[1][i].assign(bufferSize, 0);
     }
@@ -66,7 +66,7 @@ PreparedState::PreparedState(
 PreparedState::~PreparedState() = default;
 
 void PreparedState::InitASIOBufferInfo(ASIOBufferInfo *bufferInfos, int infoCount) {
-    _activeChannels.assign(_pref->channelCount, false);
+    _activeChannels.assign(_channelCount, false);
     for (int i = 0; i < infoCount; i++) {
         ASIOBufferInfo &info = bufferInfos[i];
         info.buffers[0] = _buffers[0].at(info.channelNum).data();
@@ -90,7 +90,7 @@ bool PreparedState::start() {
     }
     _bufferIndex = 0;
     try {
-        StreamConfig config{_sampleRate, _bufferSize, _pref->channelCount, _mainDevice};
+        StreamConfig config{_sampleRate, _bufferSize, _channelCount, _mainDevice};
         _runningState = std::make_shared<RunningState>(config, *this);
     } catch (AppException &e) {
         mainlog->error("Cannot create runningState: {}", e.what());

@@ -35,19 +35,22 @@ using json = nlohmann::json;
 
 static const ASIOSampleType sampleType = ASIOSTInt32LSB;
 
-TrgkASIOImpl::TrgkASIOImpl(void *sysRef)
-        : _pref(loadUserPref()) {
+TrgkASIOImpl::TrgkASIOImpl(void *sysRef) {
     ZoneScoped;
 
-    mainlog->set_level(_pref->logLevel);
+    auto pref = loadUserPref();
+    mainlog->set_level(pref->logLevel);
     mainlog->info("Starting trgkASIOImpl...");
 
     auto defaultDevice = getDefaultOutputDevice();
     auto defaultDeviceId = defaultDevice ? getDeviceId(defaultDevice) : L"";
-    _pDeviceList = resolveOutputDevices(_pref->deviceIdList, defaultDeviceId);
-    if (_pDeviceList.empty()) {
+    // The first target found becomes the main output.
+    auto devices = resolveOutputDevices(pref->deviceIdList, defaultDeviceId);
+    if (devices.empty()) {
         throw AppException("No target device(s) found...");
     }
+    _mainDevice = devices[0];
+    _channelCount = pref->channelCount;
 }
 
 TrgkASIOImpl::~TrgkASIOImpl() {
@@ -68,7 +71,7 @@ ASIOError TrgkASIOImpl::getChannels(long *numInputChannels, long *numOutputChann
     ZoneScoped;
 
     if (numInputChannels) *numInputChannels = 0;
-    if (numOutputChannels) *numOutputChannels = _pref->channelCount;
+    if (numOutputChannels) *numOutputChannels = _channelCount;
     return ASE_OK;
 }
 
@@ -86,7 +89,15 @@ ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     // Only the main output decides the sample rate. Other outputs that don't support it
     // are skipped when they are opened.
     int sampleRate = static_cast<int>(_sampleRate);
-    if (!FindOutputStreamFormat(_pDeviceList[0], _pref, sampleRate, WASAPIMode::Exclusive))
+    UserPrefPtr pref;
+    try {
+        pref = loadUserPref();
+    } catch (AppException &e) {
+        mainlog->error("canSampleRate: cannot load settings: {}. Using the defaults.", e.what());
+        pref = std::make_shared<UserPref>();
+    }
+    pref->channelCount = _channelCount;
+    if (!FindOutputStreamFormat(_mainDevice, pref, sampleRate, WASAPIMode::Exclusive))
         return ASE_NoClock;
     return ASE_OK;
 }
@@ -135,7 +146,7 @@ ASIOError TrgkASIOImpl::getChannelInfo(ASIOChannelInfo *info) {
     ZoneScoped;
 
     if (info->isInput) return ASE_InvalidParameter;
-    if (info->channel < 0 || info->channel >= _pref->channelCount) return ASE_InvalidParameter;
+    if (info->channel < 0 || info->channel >= _channelCount) return ASE_InvalidParameter;
 
     info->type = sampleType;
     info->channelGroup = 0;
@@ -161,10 +172,10 @@ ASIOError TrgkASIOImpl::createBuffers(
 
     // Check parameters
     if (!callbacks) return ASE_InvalidParameter;
-    if (numChannels < 0 || numChannels > _pref->channelCount) return ASE_InvalidParameter;
+    if (numChannels < 0 || numChannels > _channelCount) return ASE_InvalidParameter;
     for (int i = 0; i < numChannels; i++) {
         ASIOBufferInfo &info = bufferInfos[i];
-        if (info.isInput || info.channelNum < 0 || info.channelNum >= _pref->channelCount)
+        if (info.isInput || info.channelNum < 0 || info.channelNum >= _channelCount)
             return ASE_InvalidMode;
     }
 
@@ -173,7 +184,7 @@ ASIOError TrgkASIOImpl::createBuffers(
 
     // Allocate!
     _bufferSize = bufferSize;
-    _preparedState = std::make_shared<PreparedState>(_pDeviceList[0], _sampleRate, _bufferSize, _pref,
+    _preparedState = std::make_shared<PreparedState>(_mainDevice, _sampleRate, _bufferSize, _channelCount,
                                                      callbacks);
     _preparedState->InitASIOBufferInfo(bufferInfos, numChannels);
 

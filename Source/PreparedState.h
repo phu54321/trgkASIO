@@ -52,7 +52,7 @@ public:
             const IMMDevicePtr &mainDevice,
             int sampleRate,
             int bufferSize,
-            UserPrefPtr pref,
+            int channelCount,
             ASIOCallbacks *callbacks
     );
 
@@ -83,7 +83,7 @@ private:
 
     const int _bufferSize;
     const int _sampleRate;
-    UserPrefPtr _pref;
+    const int _channelCount;
     ASIOCallbacks *_callbacks;
     IMMDevicePtr _mainDevice;
 

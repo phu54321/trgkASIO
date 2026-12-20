@@ -76,10 +76,11 @@ private:
     // First, so it outlives everything that logs from audio threads.
     BackgroundLogging _backgroundLogging;
     ComInitializer _comInitializer;
-    UserPrefPtr _pref;
+    // Fixed for the driver's lifetime. Other settings are read when needed.
+    int _channelCount = 2;
+    IMMDevicePtr _mainDevice;
     int _sampleRate = 48000;
     int _bufferSize = 1024;
-    std::vector<IMMDevicePtr> _pDeviceList;
     std::shared_ptr<PreparedState> _preparedState;
 };
 
