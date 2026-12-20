@@ -27,6 +27,8 @@
 #include "utils/utf8convert.h"
 #include "utils/EventPerSecondCounter.h"
 #include <spdlog/spdlog.h>
+#include <algorithm>
+#include <numeric>
 #include <utility>
 #include <cassert>
 #include <avrt.h>
@@ -47,6 +49,22 @@ using namespace std::chrono_literals;
 
 extern HINSTANCE g_hInstDLL;
 
+namespace {
+    // Drift correction. The poll interval runs on the system clock while the main output
+    // consumes on the device clock. A PI controller nudges the interval to hold the mean
+    // fill of the main output's ring buffer, taken right before each buffer event, at
+    //   M + N + (N - gcd(N, M)) / 2 + margin
+    // for buffer event size M and ASIO buffer size N. The fill right before an event
+    // swings (N - gcd(N, M)) / 2 below its mean from the push/take phase alone, a poll
+    // landing just after the event instead of before it takes another N, and the event
+    // needs M. The mean is used because a single late poll barely moves it, while it
+    // moves the minimum by N.
+    constexpr double kDriftTargetMarginSec = 0.001;
+    constexpr double kDriftMaxPpm = 500;
+    constexpr double kDriftKp = 2;    // ppm per frame of error
+    constexpr double kDriftKi = 0.2;  // ppm per frame of error, added every update
+    constexpr double kDriftUpdateSec = 1;
+}
 
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
         : _config(config), _host(host) {
@@ -233,8 +251,12 @@ void RunningState::threadProc(RunningState *state) {
     mainlog->debug("timeBeginPeriod({})", tcaps.wPeriodMin);
 
     double lastPollTime = accurateTime();
-    double pollInterval = (double) state->_config.bufferSize / state->_config.sampleRate;
+    const double nominalPollInterval = (double) state->_config.bufferSize / state->_config.sampleRate;
+    double pollInterval = nominalPollInterval;
     bool shouldPoll = true;
+
+    IntervalBlock driftUpdateBlock(kDriftUpdateSec);
+    double driftIntegralPpm = 0;
 
     IntervalBlock intervalLogBlock(10);
     EventPerSecondCounter mainLoopCounter{L"[RunningState::threadProc] main loop", 10};
@@ -258,6 +280,20 @@ void RunningState::threadProc(RunningState *state) {
             mainOutputBaseFrame = currentOutputFrame;
             // Don't catch up on the periods missed while reopening.
             lastPollTime = accurateTime();
+        }
+
+        if (driftUpdateBlock.due() && state->_mainOutput) {
+            if (auto buffered = state->_mainOutput->takeBufferedBeforeLoad()) {
+                long n = bufferSize;
+                long m = (long) state->_mainOutput->getOutputBufferSize();
+                double target = m + n + (n - std::gcd(n, m)) / 2.0
+                                + kDriftTargetMarginSec * state->_config.sampleRate;
+                double error = buffered->mean - target;
+                driftIntegralPpm = std::clamp(driftIntegralPpm + kDriftKi * error, -kDriftMaxPpm, kDriftMaxPpm);
+                double driftPpm = std::clamp(driftIntegralPpm + kDriftKp * error, -kDriftMaxPpm, kDriftMaxPpm);
+                // Too much buffered: poll a little slower.
+                pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
+            }
         }
 
         if (intervalLogBlock.due() && state->_mainOutput) {
