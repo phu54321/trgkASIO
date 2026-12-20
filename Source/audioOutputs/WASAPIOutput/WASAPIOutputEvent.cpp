@@ -300,7 +300,17 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
   // Ask MMCSS to temporarily boost the runThread priority
   // to reduce the possibility of glitches while we play.
   DWORD taskIndex = 0;
-  AvSetMmThreadCharacteristics(TEXT("Pro Audio"), &taskIndex);
+  if (AvSetMmThreadCharacteristics(TEXT("Pro Audio"), &taskIndex)) {
+    mainlog->info(L"{} Play thread joined MMCSS Pro Audio (task index {}, "
+                  L"thread priority {})",
+                  pDriver->_pDeviceId, taskIndex,
+                  GetThreadPriority(GetCurrentThread()));
+  } else {
+    mainlog->error(L"{} AvSetMmThreadCharacteristics failed ({}), thread "
+                   L"priority {}",
+                   pDriver->_pDeviceId, GetLastError(),
+                   GetThreadPriority(GetCurrentThread()));
+  }
 
   // Pre-load the first buffer with data
   // from the audio source before starting the stream.
