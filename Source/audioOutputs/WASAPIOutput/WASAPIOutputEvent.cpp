@@ -167,6 +167,20 @@ void WASAPIOutputEvent::pushSamples(
   }
 }
 
+std::optional<WASAPIOutputEvent::BufferedBeforeLoad>
+WASAPIOutputEvent::takeBufferedBeforeLoad() {
+  std::lock_guard guard(_ringBufferMutex);
+  if (_bufferedBeforeLoadCount == 0)
+    return std::nullopt;
+  BufferedBeforeLoad result{
+      _bufferedBeforeLoadMin,
+      (double)_bufferedBeforeLoadSum / _bufferedBeforeLoadCount};
+  _bufferedBeforeLoadMin = SIZE_MAX;
+  _bufferedBeforeLoadSum = 0;
+  _bufferedBeforeLoadCount = 0;
+  return result;
+}
+
 HRESULT WASAPIOutputEvent::LoadData(
     const std::shared_ptr<IAudioRenderClient> &pRenderClient) {
   if (!pRenderClient) {
@@ -215,7 +229,12 @@ HRESULT WASAPIOutputEvent::LoadData(
 
     std::lock_guard guard(_ringBufferMutex);
 
-    if (_ringBufferList[0].size() < writeBufferSize) {
+    auto buffered = _ringBufferList[0].size();
+    _bufferedBeforeLoadMin = std::min(_bufferedBeforeLoadMin, buffered);
+    _bufferedBeforeLoadSum += buffered;
+    _bufferedBeforeLoadCount++;
+
+    if (buffered < writeBufferSize) {
       memset(pData, 0, sampleSize * _channelNum * writeBufferSize);
       skipped = true;
     } else {

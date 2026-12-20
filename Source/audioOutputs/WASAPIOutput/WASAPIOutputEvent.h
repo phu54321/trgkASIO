@@ -26,6 +26,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <memory>
 #include <vector>
 #include <functional>
@@ -65,6 +66,18 @@ public:
      */
     int64_t playedSampleCount() const { return _playedSampleCount; }
 
+    struct BufferedBeforeLoad {
+        size_t min;
+        double mean;
+    };
+
+    /**
+     * Ring buffer fill seen right before each buffer event took its frames,
+     * since the previous call. Returns std::nullopt if no event came.
+     * Thread-safe.
+     */
+    std::optional<BufferedBeforeLoad> takeBufferedBeforeLoad();
+
 private:
     void start();
 
@@ -91,6 +104,10 @@ private:
 
     std::vector<RingBuffer<int32_t>> _ringBufferList;
     std::mutex _ringBufferMutex;
+    // Guarded by _ringBufferMutex.
+    size_t _bufferedBeforeLoadMin = SIZE_MAX;
+    uint64_t _bufferedBeforeLoadSum = 0;
+    size_t _bufferedBeforeLoadCount = 0;
     std::vector<int32_t> _loadDataBuffer;
 
     HANDLE _stopEvent = nullptr;
