@@ -379,7 +379,8 @@ void RunningState::threadProc(RunningState *state) {
         if (intervalLogBlock.due() && state->_mainOutput) {
             double msPerFrame = 1000.0 / state->_config.sampleRate;
             if (driftBuffered.latencyMean) {
-                mainlog->info("[RunningState::threadProc] Main output latency excluding hardware: "
+                mainlog->info("[RunningState::threadProc] Main output latency from the host's buffer, "
+                              "excluding hardware: "
                               "mean {:.2f}ms ({:.0f} frames), max {:.2f}ms since the last report",
                               *driftBuffered.latencyMean * msPerFrame, *driftBuffered.latencyMean,
                               latencyMaxSinceLog * msPerFrame);
@@ -434,9 +435,10 @@ void RunningState::threadProc(RunningState *state) {
             lock.unlock();
 
             // Put asio main input.
+            double hostTime;
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
-                state->_host.pull(outputBuffer);
+                hostTime = state->_host.pull(outputBuffer);
                 for (auto &channel: outputBuffer) {
                     for (int32_t &sample: channel) {
                         sample >>= 8;  // Scale 32bit to 24bit (To prevent overflow in later steps)`
@@ -465,7 +467,7 @@ void RunningState::threadProc(RunningState *state) {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Pushing outputs");
                 // Outputs that haven't started (or have stopped) can't consume samples.
                 for (auto &output: state->_outputList) {
-                    if (output && output->started()) output->pushSamples(outputBuffer);
+                    if (output && output->started()) output->pushSamples(outputBuffer, hostTime);
                 }
             }
             currentOutputFrame += bufferSize;

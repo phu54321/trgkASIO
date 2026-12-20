@@ -33,8 +33,11 @@ public:
   /**
    * Push samples to ring central queue. This will be printed to asio.
    * @param buffer `sample = buffer[channel][sampleIndex]`
+   * @param hostTime the host's timestamp for the first sample, in
+   *        accurateTime() seconds
    */
-  virtual void pushSamples(const std::vector<std::vector<int32_t>> &buffer) = 0;
+  virtual void pushSamples(const std::vector<std::vector<int32_t>> &buffer,
+                           double hostTime) = 0;
 
   /**
    * Check if output sink has finished initializing and is ready to accept the

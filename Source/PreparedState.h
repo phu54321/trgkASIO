@@ -69,7 +69,7 @@ public:
 
     void requestReset();
 
-    void pull(std::vector<std::vector<int32_t>> &out) override;
+    double pull(std::vector<std::vector<int32_t>> &out) override;
 
     ASIOError getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp) const;
 
@@ -93,6 +93,8 @@ private:
 
     mutable std::mutex _positionLock;
     ASIOTimeStamp _theSystemTime = {0, 0};
+    // accurateTime() of the latest bufferSwitch. Poll thread only, once started.
+    double _lastSwitchTime = 0;
     uint64_t _samplePosition = 0;
     std::shared_ptr<RunningState> _runningState;
 

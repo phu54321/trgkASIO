@@ -25,6 +25,7 @@
 #include <Audioclient.h>
 
 #include <atomic>
+#include <deque>
 #include <mutex>
 #include <optional>
 #include <memory>
@@ -51,11 +52,8 @@ public:
 
     ~WASAPIOutputEvent();
 
-    /**
-     * Push samples to ring central queue. This will be printed to asio.
-     * @param buffer `sample = buffer[channel][sampleIndex]`
-     */
-    void pushSamples(const std::vector<std::vector<int32_t>> &buffer) override;
+    void pushSamples(const std::vector<std::vector<int32_t>> &buffer,
+                     double hostTime) override;
 
     bool started() override { return _started; }
 
@@ -69,9 +67,10 @@ public:
     struct BufferedBeforeLoad {
         size_t min;
         double mean;
-        // Frames between the newest pushed frame and the device play position:
-        // the ring buffer fill plus what the endpoint has not played yet.
-        // Excludes the hardware's own latency. Exclusive mode only.
+        // Frames from the host's timestamp for a frame to the device playing
+        // it, taken for the next frame at each buffer event that took frames.
+        // The mean smooths out when the host's callbacks ran. Excludes the
+        // hardware's own latency. Exclusive mode only.
         std::optional<double> latencyMean;
         std::optional<double> latencyMax;
     };
@@ -125,6 +124,13 @@ private:
     double _latencySum = 0;
     double _latencyMax = 0;
     size_t _latencyCount = 0;
+    struct PushedBlock {
+        int64_t start;    // index among the frames pushed so far
+        double hostTime;  // host timestamp of its first frame
+    };
+    // Blocks still in the ring buffer, oldest first.
+    std::deque<PushedBlock> _pushedBlocks;
+    int64_t _framesPushed = 0;
     // Frames handed to the endpoint so far. Play thread only.
     uint64_t _framesReleased = 0;
     UINT64 _clockFrequency = 0;

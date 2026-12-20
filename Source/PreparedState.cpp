@@ -89,6 +89,8 @@ bool PreparedState::start() {
         _samplePosition = 0;
     }
     _bufferIndex = 0;
+    // The first pulled buffer was filled before the stream started.
+    _lastSwitchTime = accurateTime();
     try {
         StreamConfig config{_sampleRate, _bufferSize, _channelCount, _mainDevice};
         _runningState = std::make_shared<RunningState>(config, *this);
@@ -113,23 +115,25 @@ void PreparedState::requestReset() {
     _callbacks->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
 }
 
-static void getNanoSeconds(ASIOTimeStamp *ts) {
-    double nanoSeconds = accurateTime() * 1'000'000'000.;
+static void toNanoSeconds(double seconds, ASIOTimeStamp *ts) {
+    double nanoSeconds = seconds * 1'000'000'000.;
     const double twoRaisedTo32 = 4294967296.;
     ts->hi = (unsigned long) (nanoSeconds / twoRaisedTo32);
     ts->lo = (unsigned long) (nanoSeconds - (ts->hi * twoRaisedTo32));
 }
 
 void PreparedState::bufferSwitch(long doubleBufferIndex, ASIOBool directProcess) {
+    _lastSwitchTime = accurateTime();
     {
         std::lock_guard lock(_positionLock);
-        getNanoSeconds(&_theSystemTime);
+        toNanoSeconds(_lastSwitchTime, &_theSystemTime);
     }
     // Not under _positionLock: hosts may call getSamplePosition from this callback.
     _callbacks->bufferSwitch(doubleBufferIndex, directProcess);
 }
 
-void PreparedState::pull(std::vector<std::vector<int32_t>> &out) {
+double PreparedState::pull(std::vector<std::vector<int32_t>> &out) {
+    double filledAt = _lastSwitchTime;
     mainlog->trace("[PreparedState::pull] Reading buffer {}", _bufferIndex);
     out = _buffers[_bufferIndex];
 
@@ -140,4 +144,5 @@ void PreparedState::pull(std::vector<std::vector<int32_t>> &out) {
 
     std::lock_guard lock(_positionLock);
     _samplePosition += _bufferSize;
+    return filledAt;
 }

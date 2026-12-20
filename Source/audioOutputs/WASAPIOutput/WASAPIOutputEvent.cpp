@@ -115,7 +115,7 @@ void WASAPIOutputEvent::stop() {
 }
 
 void WASAPIOutputEvent::pushSamples(
-    const std::vector<std::vector<int32_t>> &buffer) {
+    const std::vector<std::vector<int32_t>> &buffer, double hostTime) {
   ZoneScoped;
 
   assert(buffer.size() == _channelNum);
@@ -162,6 +162,8 @@ void WASAPIOutputEvent::pushSamples(
         auto res = _ringBufferList[ch].push(buffer[ch].data(), inputSize);
         assert(res);
       }
+      _pushedBlocks.push_back({_framesPushed, hostTime});
+      _framesPushed += (int64_t)inputSize;
     }
   }
 
@@ -234,6 +236,7 @@ HRESULT WASAPIOutputEvent::LoadData(
   // differ by whole buffers taken while the stream starts, so only the
   // position within the current buffer is meaningful.
   std::optional<double> endpointQueued;
+  double positionTime = 0;
   if (_mode == WASAPIMode::Exclusive && pAudioClock) {
     UINT64 position, qpcPosition;
     if (SUCCEEDED(pAudioClock->GetPosition(&position, &qpcPosition))) {
@@ -244,6 +247,7 @@ HRESULT WASAPIOutputEvent::LoadData(
       // qpcPosition is in 100ns units of the performance counter.
       ClockSample sample{(double)qpcPosition * 1e-7,
                          (double)position * _sampleRate / _clockFrequency};
+      positionTime = sample.time;
       std::lock_guard guard(_clockMutex);
       if (!_clockFirst)
         _clockFirst = sample;
@@ -283,8 +287,16 @@ HRESULT WASAPIOutputEvent::LoadData(
     _bufferedBeforeLoadMin = std::min(_bufferedBeforeLoadMin, buffered);
     _bufferedBeforeLoadSum += buffered;
     _bufferedBeforeLoadCount++;
-    if (endpointQueued) {
-      double latency = (double)buffered + *endpointQueued;
+    // The next frame taken plays once the endpoint has played what it holds,
+    // unless this event plays silence instead.
+    int64_t next = _framesPushed - (int64_t)buffered;
+    while (!_pushedBlocks.empty() &&
+           _pushedBlocks.front().start + (int64_t)_inputBufferSize <= next)
+      _pushedBlocks.pop_front();
+    if (endpointQueued && buffered >= writeBufferSize && !_pushedBlocks.empty()) {
+      auto &block = _pushedBlocks.front();
+      double hostTime = block.hostTime + (double)(next - block.start) / _sampleRate;
+      double latency = *endpointQueued + (positionTime - hostTime) * _sampleRate;
       _latencySum += latency;
       _latencyMax = std::max(_latencyMax, latency);
       _latencyCount++;
