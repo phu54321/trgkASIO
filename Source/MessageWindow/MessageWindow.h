@@ -38,6 +38,10 @@ public:
 
     ~MessageWindow();
 
+    /**
+     * Thread-safe and doesn't block; the tooltip changes shortly after.
+     * Longer text is cut at 127 characters.
+     */
     void setTrayTooltip(const tstring &msg);
 
     /**

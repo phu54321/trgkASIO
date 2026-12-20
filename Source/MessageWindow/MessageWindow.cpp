@@ -59,6 +59,7 @@ private:
     std::set<HWND> _hDlgSet;
     std::function<void()> _onReset;
     std::function<void()> _onResetHotkey;
+    tstring _tooltip;
 
 private:
     static void threadProc(HINSTANCE hInstDLL, HICON hIcon, MessageWindowImpl *p);
@@ -214,10 +215,16 @@ void MessageWindowImpl::threadProc(HINSTANCE hInstDLL, HICON hIcon, MessageWindo
     }
 }
 
-void MessageWindowImpl::setTrayTooltip(const tstring &str) {
-    std::lock_guard lock(_mutex);
+// Shell_NotifyIcon talks to Explorer and may block, so the tooltip is set on
+// the message window thread rather than on the caller's, which may be the poll thread.
+const UINT WM_USER_SET_TOOLTIP = WM_USER + 15;
 
-    setTooltip(_hWnd, str.c_str());
+void MessageWindowImpl::setTrayTooltip(const tstring &str) {
+    {
+        std::lock_guard lock(_mutex);
+        _tooltip = str;
+    }
+    PostMessage(_hWnd, WM_USER_SET_TOOLTIP, 0, 0);
 }
 
 void MessageWindowImpl::setResetHandler(std::function<void()> onReset) {
@@ -275,6 +282,17 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
 
         case WM_USER_SET_RESET_HOTKEY: {
             registerResetHotkey(hWnd, Hotkey{(UINT) wParam, (UINT) lParam});
+            return 0;
+        }
+
+        case WM_USER_SET_TOOLTIP: {
+            auto p = reinterpret_cast<MessageWindowImpl *>(GetWindowLongPtr(hWnd, 0));
+            tstring tooltip;
+            {
+                std::lock_guard lock(p->_mutex);
+                tooltip = p->_tooltip;
+            }
+            setTooltip(hWnd, tooltip.c_str());
             return 0;
         }
 
