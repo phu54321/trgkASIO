@@ -76,11 +76,19 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
     auto driverSettings = config.pref;
 
-    for (int i = 0; i < config.deviceList.size(); i++) {
+    // The stream can't start without the main output, but other outputs are skipped
+    // when they fail to open, as on hard reset.
+    _mainOutput = openOutput(0, config.deviceList[0], config.pref);
+    _outputList.push_back(_mainOutput);
+    for (int i = 1; i < config.deviceList.size(); i++) {
         auto &device = config.deviceList[i];
-        auto output = openOutput(i, device, config.pref);
-        if (i == 0) _mainOutput = output;
-        _outputList.push_back(std::move(output));
+        try {
+            _outputList.push_back(openOutput(i, device, config.pref));
+        } catch (AppException &e) {
+            mainlog->error(L"[RunningState] {} failed to open: {}. Skipping.", getDeviceId(device),
+                           utf8_to_wstring(e.what()));
+            _outputList.push_back(nullptr);
+        }
     }
 
     // Add additional sources
@@ -176,7 +184,11 @@ void RunningState::hardReset() {
     ZoneScoped;
     mainlog->info("[RunningState::hardReset] Reopening outputs");
     for (size_t i = 0; i < _outputList.size(); i++) {
-        mainlog->info("  - output #{} started: {}", i, _outputList[i]->started());
+        if (_outputList[i]) {
+            mainlog->info("  - output #{} started: {}", i, _outputList[i]->started());
+        } else {
+            mainlog->info("  - output #{} not open", i);
+        }
     }
 
     double startTime = accurateTime();
@@ -210,9 +222,7 @@ void RunningState::hardReset() {
 
     // The main output keeps the device it started with, looked up again by ID. Only the
     // other targets in the reloaded settings are resolved again.
-    size_t deviceCount = 0;
     auto tryOpen = [&](int index, const IMMDevicePtr &device) {
-        deviceCount++;
         try {
             auto output = openOutput(index, device, pref);
             if (index == 0) _mainOutput = output;
@@ -220,6 +230,7 @@ void RunningState::hardReset() {
         } catch (AppException &e) {
             mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", getDeviceId(device),
                            utf8_to_wstring(e.what()));
+            _outputList.push_back(nullptr);
         }
     };
 
@@ -228,6 +239,7 @@ void RunningState::hardReset() {
     if (mainDevices.empty()) {
         // Index 0 opens in exclusive mode; don't promote another device to it.
         mainlog->error(L"[RunningState::hardReset] Main output device {} not found. Skipping.", mainDeviceId);
+        _outputList.push_back(nullptr);
     } else {
         tryOpen(0, mainDevices[0]);
     }
@@ -246,7 +258,9 @@ void RunningState::hardReset() {
     }
 
     mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
-                  (accurateTime() - startTime) * 1000, _outputList.size(), deviceCount);
+                  (accurateTime() - startTime) * 1000,
+                  std::count_if(_outputList.begin(), _outputList.end(), [](auto &o) { return o != nullptr; }),
+                  _outputList.size());
 }
 
 void RunningState::signalOutputReady() {
@@ -439,7 +453,7 @@ void RunningState::threadProc(RunningState *state) {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Pushing outputs");
                 // Outputs that haven't started (or have stopped) can't consume samples.
                 for (auto &output: state->_outputList) {
-                    if (output->started()) output->pushSamples(outputBuffer);
+                    if (output && output->started()) output->pushSamples(outputBuffer);
                 }
             }
             currentOutputFrame += bufferSize;
