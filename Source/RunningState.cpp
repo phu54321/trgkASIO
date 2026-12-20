@@ -257,6 +257,9 @@ void RunningState::threadProc(RunningState *state) {
 
     IntervalBlock driftUpdateBlock(kDriftUpdateSec);
     double driftIntegralPpm = 0;
+    double driftPpm = 0;
+    WASAPIOutputEvent::BufferedBeforeLoad driftBuffered{};
+    double driftTarget = 0;
 
     IntervalBlock intervalLogBlock(10);
     EventPerSecondCounter mainLoopCounter{L"[RunningState::threadProc] main loop", 10};
@@ -284,21 +287,23 @@ void RunningState::threadProc(RunningState *state) {
 
         if (driftUpdateBlock.due() && state->_mainOutput) {
             if (auto buffered = state->_mainOutput->takeBufferedBeforeLoad()) {
+                driftBuffered = *buffered;
                 long n = bufferSize;
                 long m = (long) state->_mainOutput->getOutputBufferSize();
-                double target = m + n + (n - std::gcd(n, m)) / 2.0
-                                + kDriftTargetMarginSec * state->_config.sampleRate;
-                double error = buffered->mean - target;
+                driftTarget = m + n + (n - std::gcd(n, m)) / 2.0
+                              + kDriftTargetMarginSec * state->_config.sampleRate;
+                double error = driftBuffered.mean - driftTarget;
                 driftIntegralPpm = std::clamp(driftIntegralPpm + kDriftKi * error, -kDriftMaxPpm, kDriftMaxPpm);
-                double driftPpm = std::clamp(driftIntegralPpm + kDriftKp * error, -kDriftMaxPpm, kDriftMaxPpm);
+                driftPpm = std::clamp(driftIntegralPpm + kDriftKp * error, -kDriftMaxPpm, kDriftMaxPpm);
                 // Too much buffered: poll a little slower.
                 pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
             }
         }
 
         if (intervalLogBlock.due() && state->_mainOutput) {
-            auto ioLatency = currentOutputFrame - mainOutputBaseFrame - state->_mainOutput->playedSampleCount();
-            mainlog->info("[RunningState::threadProc] IO buffer latency: {} frames", ioLatency);
+            mainlog->info("[RunningState::threadProc] Main output ring buffer at buffer events: "
+                          "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.0f}ppm",
+                          driftBuffered.mean, driftTarget, driftBuffered.min, driftPpm);
         }
         mainLoopCounter.tick();
 
