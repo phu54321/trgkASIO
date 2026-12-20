@@ -50,7 +50,6 @@ class PreparedState : public AsioHost {
 public:
     PreparedState(
             const std::vector<IMMDevicePtr> &pDeviceList,
-            const std::wstring &defaultDeviceId,
             int sampleRate,
             int bufferSize,
             UserPrefPtr pref,
@@ -87,7 +86,6 @@ private:
     UserPrefPtr _pref;
     ASIOCallbacks *_callbacks;
     std::vector<IMMDevicePtr> _pDeviceList;
-    std::wstring _defaultDeviceId;
 
     int _bufferIndex = 0;
     std::vector<std::vector<int32_t>> _buffers[2];

@@ -49,13 +49,12 @@ ASIOError PreparedState::getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tSt
 
 PreparedState::PreparedState(
         const std::vector<IMMDevicePtr> &pDeviceList,
-        const std::wstring &defaultDeviceId,
         int sampleRate,
         int bufferSize,
         UserPrefPtr pref,
         ASIOCallbacks *callbacks
 ) : _callbacks(callbacks), _bufferSize(bufferSize), _sampleRate(sampleRate), _pref(pref),
-    _pDeviceList(pDeviceList), _defaultDeviceId(defaultDeviceId) {
+    _pDeviceList(pDeviceList) {
     _buffers[0].resize(_pref->channelCount);
     _buffers[1].resize(_pref->channelCount);
     for (int i = 0; i < _pref->channelCount; i++) {
@@ -91,7 +90,7 @@ bool PreparedState::start() {
     }
     _bufferIndex = 0;
     try {
-        StreamConfig config{_sampleRate, _bufferSize, _pref, _pDeviceList, _defaultDeviceId};
+        StreamConfig config{_sampleRate, _bufferSize, _pref, _pDeviceList};
         _runningState = std::make_shared<RunningState>(config, *this);
     } catch (AppException &e) {
         mainlog->error("Cannot create runningState: {}", e.what());

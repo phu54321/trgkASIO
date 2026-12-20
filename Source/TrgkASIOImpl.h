@@ -80,9 +80,6 @@ private:
     int _sampleRate = 48000;
     int _bufferSize = 1024;
     std::vector<IMMDevicePtr> _pDeviceList;
-    // The default output device when the driver started. "(default device)"
-    // keeps referring to it, even after the Windows default changes.
-    std::wstring _defaultDeviceId;
     std::shared_ptr<PreparedState> _preparedState;
 };
 

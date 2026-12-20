@@ -199,20 +199,48 @@ void RunningState::hardReset() {
     _mainOutput = nullptr;
     _outputList.clear();
 
-    auto devices = resolveOutputDevices(pref->deviceIdList, _config.defaultDeviceId);
-    for (int i = 0; i < devices.size(); i++) {
+    auto defaultDevice = getDefaultOutputDevice();
+    auto defaultDeviceId = defaultDevice ? getDeviceId(defaultDevice) : L"";
+
+    // The main output keeps the device it started with, looked up again by ID. Only the
+    // other targets in the reloaded settings are resolved again.
+    size_t deviceCount = 0;
+    auto tryOpen = [&](int index, const IMMDevicePtr &device) {
+        deviceCount++;
         try {
-            auto output = openOutput(i, devices[i], pref);
-            if (i == 0) _mainOutput = output;
+            auto output = openOutput(index, device, pref);
+            if (index == 0) _mainOutput = output;
             _outputList.push_back(std::move(output));
         } catch (AppException &e) {
-            mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", getDeviceId(devices[i]),
+            mainlog->error(L"[RunningState::hardReset] {} failed to open: {}. Skipping.", getDeviceId(device),
                            utf8_to_wstring(e.what()));
         }
+    };
+
+    auto mainDeviceId = getDeviceId(_config.deviceList[0]);
+    auto mainDevices = resolveOutputDevices({mainDeviceId}, defaultDeviceId);
+    if (mainDevices.empty()) {
+        // Index 0 opens in exclusive mode; don't promote another device to it.
+        mainlog->error(L"[RunningState::hardReset] Main output device {} not found. Skipping.", mainDeviceId);
+    } else {
+        tryOpen(0, mainDevices[0]);
+    }
+
+    std::vector<std::wstring> otherTargets;
+    if (pref->deviceIdList.size() > 1) {
+        otherTargets.assign(pref->deviceIdList.begin() + 1, pref->deviceIdList.end());
+    }
+    int index = 1;
+    for (auto &device: resolveOutputDevices(otherTargets, defaultDeviceId)) {
+        if (getDeviceId(device) == mainDeviceId) {
+            mainlog->warn(L"[RunningState::hardReset] {} is already the main output. Skipping.", mainDeviceId);
+            continue;
+        }
+        tryOpen(index++, device);
     }
 
     mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
-                  (accurateTime() - startTime) * 1000, _outputList.size(), devices.size());
+                  (accurateTime() - startTime) * 1000, _outputList.size(), deviceCount);
 }
 
 void RunningState::signalOutputReady() {

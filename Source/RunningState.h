@@ -43,10 +43,8 @@ struct StreamConfig {
     int sampleRate;
     int bufferSize;
     UserPrefPtr pref;
+    // The first device is the main output. Hard reset keeps it, by device ID.
     std::vector<IMMDevicePtr> deviceList;
-    // What "(default device)" resolves to on hard reset: the default output
-    // device when the driver started.
-    std::wstring defaultDeviceId;
 };
 
 /**
@@ -73,12 +71,11 @@ public:
 
     /**
      * Thread-safe. The poll thread closes every output, reloads the settings
-     * file, resolves the output devices again and opens them, so changes to
-     * the output list take effect. "(default device)" keeps referring to the
-     * default device when the driver started, so redirecting the Windows
-     * default output (e.g. by the loopback source) doesn't change the outputs.
-     * The channel count stays as it was. Devices that can't be opened are
-     * skipped. The host stops receiving bufferSwitch while this runs.
+     * file and opens the outputs again. The main output reopens the same
+     * device, by ID; the other targets are resolved again from the settings,
+     * so changes to them take effect. The channel count stays as it was.
+     * Devices that can't be opened are skipped. The host stops receiving
+     * bufferSwitch while this runs.
      */
     void requestHardReset();
 
