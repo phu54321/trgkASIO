@@ -71,6 +71,7 @@ trgkASIO는 가상 ASIO를 쉽게 만들어주는 프로그램입니다. 가상A
 - `bufferSize`: 일단 지금은 아무 의미 없습니다.
 - `logLevel`: `"trace" | "debug" | "info" | "warn" | "error"`. Trace를 하면 좀 많이 나옵니다. 기본값은 `"debug"`.
 - `deviceId`: 출력 디바이스 이름 배열. `(default device)` 는 그 시점의 Windows 기본 출력 디바이스를 뜻합니다.
+  `Redirect audio` 가 켜져 있으면 루프백 장치로 바꾸기 전의 기본 출력 디바이스를 뜻합니다.
   첫 번째 디바이스는 드라이버가 켜질 때 정해지고, 출력 리셋을 해도 같은 디바이스를 그대로 씁니다.
 - `clapGain`: 클랩사운드 음량 조절. 0.0 ~ 1.0 범위입니다.
 - `resetHotkey`: 출력 리셋 단축키. `Ctrl`, `Alt`, `Shift`, `Win` 과 키 이름을 `+` 로 잇습니다. 비워두면 단축키를 쓰지 않습니다.

@@ -23,6 +23,7 @@
 #ifndef TRGKASIO_WASAPIOUTPUTLOOPBACKSOURCE_H
 #define TRGKASIO_WASAPIOUTPUTLOOPBACKSOURCE_H
 
+#include <optional>
 #include "../AudioSource.h"
 #include "../../utils/WASAPIUtils.h"
 #include "../../utils/RingBuffer.h"
@@ -42,6 +43,12 @@ public:
     ~WASAPIOutputLoopbackSource() override;
 
     void render(int64_t currentFrame, std::vector<std::vector<int32_t>> *outputBuffer) override;
+
+    /**
+     * The Windows default output device before this source redirected it to
+     * the loopback device, or std::nullopt if it doesn't redirect.
+     */
+    std::optional<std::wstring> redirectedDefaultDeviceId() const;
 
 private:
     void _fetchThreadProc();

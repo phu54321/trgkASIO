@@ -101,10 +101,10 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
                 pDeviceFriendlyName == driverSettings->loopbackInputDevice) {
                 try {
                     mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
-                    _sources.push_back(
-                            std::make_shared<WASAPIOutputLoopbackSource>(pDevice, driverSettings->channelCount,
-                                                                         config.sampleRate,
-                                                                         driverSettings->autoChangeOutputToLoopback));
+                    _loopbackSource = std::make_shared<WASAPIOutputLoopbackSource>(
+                            pDevice, driverSettings->channelCount, config.sampleRate,
+                            driverSettings->autoChangeOutputToLoopback);
+                    _sources.push_back(_loopbackSource);
                 } catch (AppException &e) {
                     mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
                                    utf8_to_wstring(e.what()));
@@ -138,6 +138,7 @@ RunningState::~RunningState() {
 
     // Clear input devices
     _sources.clear();
+    _loopbackSource = nullptr;
 }
 
 
@@ -199,8 +200,14 @@ void RunningState::hardReset() {
     _mainOutput = nullptr;
     _outputList.clear();
 
-    auto defaultDevice = getDefaultOutputDevice();
-    auto defaultDeviceId = defaultDevice ? getDeviceId(defaultDevice) : L"";
+    // While Redirect audio is on, the Windows default is the loopback device; "(default
+    // device)" means the default it replaced.
+    std::wstring defaultDeviceId;
+    if (auto redirected = _loopbackSource ? _loopbackSource->redirectedDefaultDeviceId() : std::nullopt) {
+        defaultDeviceId = *redirected;
+    } else if (auto defaultDevice = getDefaultOutputDevice()) {
+        defaultDeviceId = getDeviceId(defaultDevice);
+    }
 
     // The main output keeps the device it started with, looked up again by ID. Only the
     // other targets in the reloaded settings are resolved again.

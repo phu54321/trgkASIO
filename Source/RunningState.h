@@ -39,6 +39,8 @@
 #include <condition_variable>
 #include <tracy/Tracy.hpp>
 
+class WASAPIOutputLoopbackSource;
+
 struct StreamConfig {
     int sampleRate;
     int bufferSize;
@@ -103,6 +105,8 @@ private:
     std::thread _pollThread;
 
     std::vector<std::shared_ptr<AudioSource>> _sources;
+    // Also in _sources.
+    std::shared_ptr<WASAPIOutputLoopbackSource> _loopbackSource;
 
     std::shared_ptr<WASAPIOutputEvent> _mainOutput;
     std::vector<AudioOutputPtr> _outputList;

@@ -148,6 +148,11 @@ WASAPIOutputLoopbackSource::~WASAPIOutputLoopbackSource() {
     }
 }
 
+std::optional<std::wstring> WASAPIOutputLoopbackSource::redirectedDefaultDeviceId() const {
+    if (!_interceptData) return std::nullopt;
+    return _interceptData->_prevOutputDeviceId;
+}
+
 void WASAPIOutputLoopbackSource::_fetchThreadProc() {
     ZoneScoped;
 
