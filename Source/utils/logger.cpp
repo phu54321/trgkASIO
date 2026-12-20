@@ -58,7 +58,7 @@ void initMainLog() {
         }
     }
 
-    backgroundSink = std::make_shared<BackgroundLogSink>(std::move(sinks), 8192, std::chrono::seconds(5));
+    backgroundSink = std::make_shared<BackgroundLogSink>(std::move(sinks), 8192, std::chrono::seconds(1));
     mainlog = std::make_unique<spdlog::logger>("main_logger", backgroundSink);
     mainlog->set_level(spdlog::level::info);
 

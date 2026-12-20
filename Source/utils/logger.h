@@ -11,7 +11,7 @@ void initMainLog();
 
 /**
  * While started, mainlog writes from a background thread instead of the
- * calling thread, and flushes every 5 seconds. Calls nest. Must be stopped
+ * calling thread, and flushes every second. Calls nest. Must be stopped
  * before DLL unload.
  */
 void startBackgroundLogging();
