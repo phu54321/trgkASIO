@@ -97,6 +97,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     _outputList.push_back(_mainOutput);
     openOtherOutputs();
     openSources();
+    updateTrayTooltip(std::nullopt);
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
@@ -137,17 +138,25 @@ RunningState::openOutput(int index, const IMMDevicePtr &device) {
             mode,
             2,
             _clock);  // (*)
-
-    if (index == 0) {
-        _msgWindow.setTrayTooltip(fmt::format(
-                TEXT("Sample rate {}, ASIO input buffer size {} ({:.2f}ms), WASAPI output buffer size {} ({:.2f}ms)"),
-                _config.sampleRate,
-                _config.bufferSize,
-                1000.0 * _config.bufferSize / _config.sampleRate,
-                output->getOutputBufferSize(),
-                1000.0 * output->getOutputBufferSize() / _config.sampleRate));
-    }
     return output;
+}
+
+void RunningState::updateTrayTooltip(std::optional<double> latencyFrames) {
+    double msPerFrame = 1000.0 / _config.sampleRate;
+    auto tooltip = fmt::format(TEXT("Sample rate {}Hz"), _config.sampleRate);
+    if (_mainOutput) {
+        auto outputBufferSize = _mainOutput->getOutputBufferSize();
+        tooltip += fmt::format(TEXT("\nASIO buffer {} ({:.2f}ms), WASAPI buffer {} ({:.2f}ms)"),
+                               _config.bufferSize, _config.bufferSize * msPerFrame,
+                               outputBufferSize, outputBufferSize * msPerFrame);
+        if (latencyFrames) {
+            tooltip += fmt::format(TEXT("\nOutput latency {:.0f} samples ({:.2f}ms)"),
+                                   *latencyFrames, *latencyFrames * msPerFrame);
+        }
+    } else {
+        tooltip += TEXT("\nMain output not open");
+    }
+    _msgWindow.setTrayTooltip(tooltip);
 }
 
 void RunningState::openOtherOutputs() {
@@ -268,6 +277,7 @@ void RunningState::hardReset() {
     _sources.clear();
     _loopbackSource = nullptr;
     openSources();
+    updateTrayTooltip(std::nullopt);
 
     mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
                   (accurateTime() - startTime) * 1000,
@@ -373,6 +383,7 @@ void RunningState::threadProc(RunningState *state) {
                 }
                 // Too much buffered: poll a little slower.
                 pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
+                if (driftBuffered.latencyMean) state->updateTrayTooltip(driftBuffered.latencyMean);
             }
         }
 

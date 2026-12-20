@@ -104,6 +104,12 @@ private:
      */
     void openSources();
 
+    /**
+     * Shows the stream format, and the main output latency once measured,
+     * in the tray tooltip.
+     */
+    void updateTrayTooltip(std::optional<double> latencyFrames);
+
     void hardReset();
 
     const StreamConfig _config;
