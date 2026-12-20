@@ -175,14 +175,22 @@ WASAPIOutputEvent::takeBufferedBeforeLoad() {
   BufferedBeforeLoad result{
       _bufferedBeforeLoadMin,
       (double)_bufferedBeforeLoadSum / _bufferedBeforeLoadCount};
+  if (_latencyCount > 0) {
+    result.latencyMean = _latencySum / _latencyCount;
+    result.latencyMax = _latencyMax;
+  }
   _bufferedBeforeLoadMin = SIZE_MAX;
   _bufferedBeforeLoadSum = 0;
   _bufferedBeforeLoadCount = 0;
+  _latencySum = 0;
+  _latencyMax = 0;
+  _latencyCount = 0;
   return result;
 }
 
 HRESULT WASAPIOutputEvent::LoadData(
-    const std::shared_ptr<IAudioRenderClient> &pRenderClient) {
+    const std::shared_ptr<IAudioRenderClient> &pRenderClient,
+    IAudioClock *pAudioClock) {
   if (!pRenderClient) {
     return E_INVALIDARG;
   }
@@ -202,6 +210,20 @@ HRESULT WASAPIOutputEvent::LoadData(
       return hr;
     }
     writeBufferSize -= paddingFrames;
+  }
+
+  // Frames the endpoint has not played yet. Every exclusive-mode release is
+  // one whole buffer, but the released count and the device position can
+  // differ by whole buffers taken while the stream starts, so only the
+  // position within the current buffer is meaningful.
+  std::optional<double> endpointQueued;
+  if (_mode == WASAPIMode::Exclusive && pAudioClock) {
+    UINT64 position, qpcPosition;
+    if (SUCCEEDED(pAudioClock->GetPosition(&position, &qpcPosition))) {
+      auto played = (int64_t)(position * _sampleRate / _clockFrequency);
+      auto m = (int64_t)_outputBufferSize;
+      endpointQueued = (double)((((int64_t)_framesReleased - played) % m + m) % m);
+    }
   }
 
   {
@@ -233,6 +255,12 @@ HRESULT WASAPIOutputEvent::LoadData(
     _bufferedBeforeLoadMin = std::min(_bufferedBeforeLoadMin, buffered);
     _bufferedBeforeLoadSum += buffered;
     _bufferedBeforeLoadCount++;
+    if (endpointQueued) {
+      double latency = (double)buffered + *endpointQueued;
+      _latencySum += latency;
+      _latencyMax = std::max(_latencyMax, latency);
+      _latencyCount++;
+    }
 
     if (buffered < writeBufferSize) {
       memset(pData, 0, sampleSize * _channelNum * writeBufferSize);
@@ -263,6 +291,9 @@ HRESULT WASAPIOutputEvent::LoadData(
     }
 
     hr = pRenderClient->ReleaseBuffer(writeBufferSize, 0);
+  }
+  if (SUCCEEDED(hr)) {
+    _framesReleased += writeBufferSize;
   }
 
   // mainlog->warn may take long, so this logging should be done outside
@@ -316,6 +347,19 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
     return fail(L"GetService", hr);
   auto pRenderClient = make_autorelease(pRenderClient_);
 
+  IAudioClock *pAudioClock_ = nullptr;
+  std::shared_ptr<IAudioClock> pAudioClock;
+  if (SUCCEEDED(pAudioClient->GetService(__uuidof(IAudioClock),
+                                         (void **)&pAudioClock_)) &&
+      SUCCEEDED(pAudioClock_->GetFrequency(&pDriver->_clockFrequency))) {
+    pAudioClock = make_autorelease(pAudioClock_);
+  } else {
+    if (pAudioClock_)
+      pAudioClock_->Release();
+    mainlog->warn(L"{} IAudioClock unavailable, latency is not measured",
+                  pDriver->_pDeviceId);
+  }
+
   // Ask MMCSS to temporarily boost the runThread priority
   // to reduce the possibility of glitches while we play.
   DWORD taskIndex = 0;
@@ -333,7 +377,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
 
   // Pre-load the first buffer with data
   // from the audio source before starting the stream.
-  hr = pDriver->LoadData(pRenderClient);
+  hr = pDriver->LoadData(pRenderClient, pAudioClock.get());
   if (FAILED(hr))
     return fail(L"LoadData", hr);
 
@@ -375,7 +419,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
       lastEventTime = eventTime;
 
       audioOutputCounter.tick();
-      hr = pDriver->LoadData(pRenderClient);
+      hr = pDriver->LoadData(pRenderClient, pAudioClock.get());
       pDriver->_clock.tick();
 
       if (pDriver->_mode == WASAPIMode::Exclusive && interval > 1.5 * period) {

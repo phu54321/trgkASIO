@@ -260,6 +260,7 @@ void RunningState::threadProc(RunningState *state) {
     double driftPpm = 0;
     WASAPIOutputEvent::BufferedBeforeLoad driftBuffered{};
     double driftTarget = 0;
+    double latencyMaxSinceLog = 0;
 
     IntervalBlock intervalLogBlock(10);
     EventPerSecondCounter mainLoopCounter{L"[RunningState::threadProc] main loop", 10};
@@ -288,6 +289,7 @@ void RunningState::threadProc(RunningState *state) {
         if (driftUpdateBlock.due() && state->_mainOutput) {
             if (auto buffered = state->_mainOutput->takeBufferedBeforeLoad()) {
                 driftBuffered = *buffered;
+                latencyMaxSinceLog = std::max(latencyMaxSinceLog, buffered->latencyMax.value_or(0));
                 long n = bufferSize;
                 long m = (long) state->_mainOutput->getOutputBufferSize();
                 driftTarget = m + n + (n - std::gcd(n, m)) / 2.0
@@ -301,6 +303,14 @@ void RunningState::threadProc(RunningState *state) {
         }
 
         if (intervalLogBlock.due() && state->_mainOutput) {
+            double msPerFrame = 1000.0 / state->_config.sampleRate;
+            if (driftBuffered.latencyMean) {
+                mainlog->info("[RunningState::threadProc] Main output latency excluding hardware: "
+                              "mean {:.2f}ms ({:.0f} frames), max {:.2f}ms since the last report",
+                              *driftBuffered.latencyMean * msPerFrame, *driftBuffered.latencyMean,
+                              latencyMaxSinceLog * msPerFrame);
+            }
+            latencyMaxSinceLog = 0;
             mainlog->info("[RunningState::threadProc] Main output ring buffer at buffer events: "
                           "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.0f}ppm",
                           driftBuffered.mean, driftTarget, driftBuffered.min, driftPpm);

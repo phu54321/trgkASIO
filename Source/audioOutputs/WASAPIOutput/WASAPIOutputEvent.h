@@ -69,11 +69,16 @@ public:
     struct BufferedBeforeLoad {
         size_t min;
         double mean;
+        // Frames between the newest pushed frame and the device play position:
+        // the ring buffer fill plus what the endpoint has not played yet.
+        // Excludes the hardware's own latency. Exclusive mode only.
+        std::optional<double> latencyMean;
+        std::optional<double> latencyMax;
     };
 
     /**
-     * Ring buffer fill seen right before each buffer event took its frames,
-     * since the previous call. Returns std::nullopt if no event came.
+     * Ring buffer fill and latency seen right before each buffer event took its
+     * frames, since the previous call. Returns std::nullopt if no event came.
      * Thread-safe.
      */
     std::optional<BufferedBeforeLoad> takeBufferedBeforeLoad();
@@ -88,7 +93,8 @@ private:
     static DWORD WINAPI playThread(LPVOID pThis);
 
 private:
-    HRESULT LoadData(const std::shared_ptr<IAudioRenderClient> &pRenderClient);
+    HRESULT LoadData(const std::shared_ptr<IAudioRenderClient> &pRenderClient,
+                     IAudioClock *pAudioClock);
 
 private:
     UINT32 _inputBufferSize;
@@ -108,6 +114,12 @@ private:
     size_t _bufferedBeforeLoadMin = SIZE_MAX;
     uint64_t _bufferedBeforeLoadSum = 0;
     size_t _bufferedBeforeLoadCount = 0;
+    double _latencySum = 0;
+    double _latencyMax = 0;
+    size_t _latencyCount = 0;
+    // Frames handed to the endpoint so far. Play thread only.
+    uint64_t _framesReleased = 0;
+    UINT64 _clockFrequency = 0;
     std::vector<int32_t> _loadDataBuffer;
 
     HANDLE _stopEvent = nullptr;
