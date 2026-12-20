@@ -90,48 +90,17 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     ZoneScoped;
 
     _pref = loadUserPrefWithChannelCount(config.channelCount);
-    auto driverSettings = _pref;
 
     // The stream can't start without the main output, but other outputs are skipped
     // when they fail to open, as on hard reset.
     _mainOutput = openOutput(0, config.mainDevice);
     _outputList.push_back(_mainOutput);
     openOtherOutputs();
-
-    // Add additional sources
-    if (driverSettings->clapGain > 0) {
-        _sources.push_back(std::make_shared<KeyboardClapSource>(config.sampleRate, driverSettings->clapGain));
-    }
-
-    // Note: `loopbackInputDevice` might be the same device with `mainOutput`.
-    // In this case, it's advisable to just ignore `loopbackInputDevice` rather than
-    // not outputing anything to `mainOutput`. For that, `mainOutput` variable should
-    // be initialized in prior to `WASAPIOutputLoopbackSource` initialization.
-    if (!driverSettings->loopbackInputDevice.empty()) {
-        auto pDevices = getIMMDeviceList();
-        for (auto &pDevice: pDevices) {
-            auto pDeviceId = getDeviceId(pDevice);
-            auto pDeviceFriendlyName = getDeviceFriendlyName(pDevice);
-            if (pDeviceId == driverSettings->loopbackInputDevice ||
-                pDeviceFriendlyName == driverSettings->loopbackInputDevice) {
-                try {
-                    mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
-                    _loopbackSource = std::make_shared<WASAPIOutputLoopbackSource>(
-                            pDevice, driverSettings->channelCount, config.sampleRate,
-                            driverSettings->autoChangeOutputToLoopback);
-                    _sources.push_back(_loopbackSource);
-                } catch (AppException &e) {
-                    mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
-                                   utf8_to_wstring(e.what()));
-                }
-                break;
-            }
-        }
-    }
+    openSources();
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
     // Set even when empty, so a hotkey added later in the preference dialog has a handler.
-    _msgWindow.setResetHotkey(driverSettings->resetHotkey, [this] { requestHardReset(); });
+    _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
 
     _pollThread = std::thread(RunningState::threadProc, this);
 }
@@ -213,6 +182,38 @@ void RunningState::openOtherOutputs() {
     }
 }
 
+void RunningState::openSources() {
+    if (_pref->clapGain > 0) {
+        _sources.push_back(std::make_shared<KeyboardClapSource>(_config.sampleRate, _pref->clapGain));
+    }
+
+    // Note: `loopbackInputDevice` might be the same device with `mainOutput`.
+    // In this case, it's advisable to just ignore `loopbackInputDevice` rather than
+    // not outputing anything to `mainOutput`. For that, `mainOutput` variable should
+    // be initialized in prior to `WASAPIOutputLoopbackSource` initialization.
+    if (!_pref->loopbackInputDevice.empty()) {
+        auto pDevices = getIMMDeviceList();
+        for (auto &pDevice: pDevices) {
+            auto pDeviceId = getDeviceId(pDevice);
+            auto pDeviceFriendlyName = getDeviceFriendlyName(pDevice);
+            if (pDeviceId == _pref->loopbackInputDevice ||
+                pDeviceFriendlyName == _pref->loopbackInputDevice) {
+                try {
+                    mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
+                    _loopbackSource = std::make_shared<WASAPIOutputLoopbackSource>(
+                            pDevice, _pref->channelCount, _config.sampleRate,
+                            _pref->autoChangeOutputToLoopback);
+                    _sources.push_back(_loopbackSource);
+                } catch (AppException &e) {
+                    mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
+                                   utf8_to_wstring(e.what()));
+                }
+                break;
+            }
+        }
+    }
+}
+
 void RunningState::requestHardReset() {
     _hardResetRequested = true;
     _clock.tick();
@@ -260,6 +261,12 @@ void RunningState::hardReset() {
     }
 
     openOtherOutputs();
+
+    // After the outputs, which resolve "(default device)" through the old loopback source.
+    // The old one goes first: it restores the Windows default that the new one records.
+    _sources.clear();
+    _loopbackSource = nullptr;
+    openSources();
 
     mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
                   (accurateTime() - startTime) * 1000,
