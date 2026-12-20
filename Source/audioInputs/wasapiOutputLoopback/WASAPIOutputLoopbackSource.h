@@ -29,6 +29,7 @@
 #include "../../lib/r8brain_free_src/CDSPResampler.h"
 #include "../../utils/volumeRAII.h"
 #include <string>
+#include <atomic>
 #include <memory>
 #include <thread>
 
@@ -49,7 +50,7 @@ private:
 
     std::unique_ptr<std::thread> _fetchThread;
     std::unique_ptr<std::thread> _volumeSyncThread;
-    volatile bool _stopThreads = false;
+    std::atomic<bool> _stopThreads = false;
 
     IMMDevicePtr _pSourceDevice;
     std::wstring _pSourceDeviceId;
