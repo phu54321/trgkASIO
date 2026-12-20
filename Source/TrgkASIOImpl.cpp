@@ -83,13 +83,11 @@ ASIOError TrgkASIOImpl::getSampleRate(ASIOSampleRate *sampleRate) {
 ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     ZoneScoped;
 
+    // Only the main output decides the sample rate. Other outputs that don't support it
+    // are skipped when they are opened.
     int sampleRate = static_cast<int>(_sampleRate);
-    for (int i = 0; i < _pDeviceList.size(); i++) {
-        auto &device = _pDeviceList[i];
-        auto mode = (i == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
-        if (!FindOutputStreamFormat(device, _pref, sampleRate, mode))
-            return ASE_NoClock;
-    }
+    if (!FindOutputStreamFormat(_pDeviceList[0], _pref, sampleRate, WASAPIMode::Exclusive))
+        return ASE_NoClock;
     return ASE_OK;
 }
 
