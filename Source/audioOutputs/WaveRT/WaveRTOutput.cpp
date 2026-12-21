@@ -100,6 +100,7 @@ void WaveRTOutput::openPin() {
     // Pins come in filter order, which puts the host pin before offload pins,
     // so a busy pin is preempted rather than skipped.
     for (auto &pin: pins) {
+        if (!pin.loopedStreaming) continue;
         DWORD error = _pin.create(pin.filterPath, pin.pinId, _waveFormat);
         if (error != ERROR_SUCCESS) {
             mainlog->info(L"{} WaveRT: pin {} busy ({}), preempting the audio engine", _deviceId, pin.pinId, error);

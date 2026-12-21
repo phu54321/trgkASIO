@@ -18,6 +18,7 @@
 
 // Plays a sine on the default render endpoint through a WaveRT pin.
 // Usage: test_wavert [buffer ms] [seconds] [guard ms] [pin id]
+//        test_wavert list
 
 // Only this file defines GUID storage (PKEY_*), so it comes first.
 #include <initguid.h>
@@ -92,6 +93,7 @@ namespace {
                  const WAVEFORMATEXTENSIBLE &format, long forcedPin) {
         for (auto &candidate: pins) {
             if (forcedPin >= 0 && candidate.pinId != (ULONG) forcedPin) continue;
+            if (!candidate.loopedStreaming) continue;
             DWORD error = pin.create(candidate.filterPath, candidate.pinId, format);
             wprintf(L"Open pin %lu: %hs error %lu\n", candidate.pinId, error ? pin.failedStep() : "", error);
             if (error == ERROR_SUCCESS) return true;
@@ -150,9 +152,35 @@ int wmain(int argc, wchar_t **argv) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     {
         ComPtr<IMMDeviceEnumerator> enumerator;
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
+            wprintf(L"No device enumerator\n");
+            return 1;
+        }
+
+        // test_wavert list: the streaming pins of every active render endpoint.
+        if (argc > 1 && wcscmp(argv[1], L"list") == 0) {
+            ComPtr<IMMDeviceCollection> endpoints;
+            UINT count = 0;
+            if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &endpoints))) return 1;
+            endpoints->GetCount(&count);
+            for (UINT i = 0; i < count; i++) {
+                ComPtr<IMMDevice> endpoint;
+                if (FAILED(endpoints->Item(i, &endpoint))) continue;
+                wprintf(L"%ls\n", friendlyName(endpoint.Get()).c_str());
+                auto pins = findRenderPins(endpoint.Get());
+                if (pins.empty()) wprintf(L"  no streaming render pin\n");
+                for (auto &pin: pins) {
+                    wprintf(L"  pin %lu \"%ls\": looped streaming %ls, standard streaming %ls\n",
+                            pin.pinId, pin.name.c_str(),
+                            pin.loopedStreaming ? L"yes" : L"no", pin.standardStreaming ? L"yes" : L"no");
+                }
+            }
+            CoUninitialize();
+            return 0;
+        }
+
         ComPtr<IMMDevice> endpoint;
-        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator))) ||
-            FAILED(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &endpoint))) {
+        if (FAILED(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &endpoint))) {
             wprintf(L"No default render endpoint\n");
             return 1;
         }
@@ -172,8 +200,10 @@ int wmain(int argc, wchar_t **argv) {
         auto pins = findRenderPins(endpoint.Get(), &filters);
         for (auto &filter: filters) wprintf(L"Filter %ls\n", filter.c_str());
         for (auto &pin: pins) {
-            wprintf(L"Render pin %lu \"%ls\" on %ls (instances %lu/%lu)\n", pin.pinId, pin.name.c_str(),
-                    pin.filterPath.c_str(), pin.instances.CurrentCount, pin.instances.PossibleCount);
+            wprintf(L"Render pin %lu \"%ls\" on %ls (instances %lu/%lu, looped streaming %ls, standard streaming %ls)\n",
+                    pin.pinId, pin.name.c_str(), pin.filterPath.c_str(),
+                    pin.instances.CurrentCount, pin.instances.PossibleCount,
+                    pin.loopedStreaming ? L"yes" : L"no", pin.standardStreaming ? L"yes" : L"no");
             for (auto &range: pin.ranges) {
                 wprintf(L"  range: %lu ch, %lu-%lu bit, %lu-%lu Hz\n", range.maximumChannels,
                         range.minimumBitsPerSample, range.maximumBitsPerSample,

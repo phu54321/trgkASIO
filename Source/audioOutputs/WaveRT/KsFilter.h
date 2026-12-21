@@ -49,11 +49,16 @@ struct KsRenderPin {
     std::wstring name;
     KSPIN_CINSTANCES instances;
     std::vector<KsAudioRange> ranges;
+    // KSINTERFACE_STANDARD_LOOPED_STREAMING: a WaveRT cyclic buffer.
+    bool loopedStreaming;
+    // KSINTERFACE_STANDARD_STREAMING: packets written with IOCTL_KS_WRITE_STREAM.
+    bool standardStreaming;
 };
 
 /**
  * Finds the streaming sink pins that can render to the endpoint, by walking
  * from the endpoint through the device topology to the KS filters behind it.
+ * A pin is listed if it supports looped or standard streaming.
  * Pins come in filter order. visitedFilters, if given, gets the filters walked.
  */
 std::vector<KsRenderPin> findRenderPins(IMMDevice *endpoint, std::vector<std::wstring> *visitedFilters = nullptr);

@@ -84,17 +84,17 @@ namespace {
         return data;
     }
 
-    bool supportsLoopedStreaming(HANDLE filter, ULONG pinId) {
+    void streamingInterfaces(HANDLE filter, ULONG pinId, bool *looped, bool *standard) {
+        *looped = *standard = false;
         auto data = getPinPropertyMultiple(filter, pinId, KSPROPERTY_PIN_INTERFACES);
-        if (data.empty()) return false;
+        if (data.empty()) return;
         auto item = reinterpret_cast<KSMULTIPLE_ITEM *>(data.data());
         auto ids = reinterpret_cast<KSIDENTIFIER *>(item + 1);
         for (ULONG i = 0; i < item->Count; i++) {
-            if (IsEqualGUID(ids[i].Set, KSINTERFACESETID_Standard) && ids[i].Id == KSINTERFACE_STANDARD_LOOPED_STREAMING) {
-                return true;
-            }
+            if (!IsEqualGUID(ids[i].Set, KSINTERFACESETID_Standard)) continue;
+            if (ids[i].Id == KSINTERFACE_STANDARD_LOOPED_STREAMING) *looped = true;
+            if (ids[i].Id == KSINTERFACE_STANDARD_STREAMING) *standard = true;
         }
-        return false;
     }
 
     std::vector<KsAudioRange> audioRanges(HANDLE filter, ULONG pinId) {
@@ -131,9 +131,11 @@ namespace {
             if (getPinProperty(filter, pinId, KSPROPERTY_PIN_COMMUNICATION, &communication, sizeof(communication), &returned) != ERROR_SUCCESS) continue;
             if (dataFlow != KSPIN_DATAFLOW_IN) continue;
             if (communication != KSPIN_COMMUNICATION_SINK && communication != KSPIN_COMMUNICATION_BOTH) continue;
-            if (!supportsLoopedStreaming(filter, pinId)) continue;
+            bool looped, standard;
+            streamingInterfaces(filter, pinId, &looped, &standard);
+            if (!looped && !standard) continue;
 
-            KsRenderPin pin{filterPath, pinId, {}, {}, audioRanges(filter, pinId)};
+            KsRenderPin pin{filterPath, pinId, {}, {}, audioRanges(filter, pinId), looped, standard};
             getPinProperty(filter, pinId, KSPROPERTY_PIN_CINSTANCES, &pin.instances, sizeof(pin.instances), &returned);
             wchar_t name[256]{};
             if (getPinProperty(filter, pinId, KSPROPERTY_PIN_NAME, name, sizeof(name) - sizeof(wchar_t), &returned) == ERROR_SUCCESS) {
