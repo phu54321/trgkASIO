@@ -70,6 +70,7 @@ add_library(trgkASIOCore STATIC
         Source/PreparedState.cpp
         Source/RunningState.cpp
         Source/DriftController.cpp
+        Source/MixLevel.cpp
         Source/audioInputs/keyboardClap/ClapRenderer.cpp
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioOutputs/WASAPIOutput/WASAPIOutputEvent.cpp

@@ -22,6 +22,7 @@
 
 #include "RunningState.h"
 #include "DriftController.h"
+#include "MixLevel.h"
 #include "utils/logger.h"
 #include "utils/intervalBlock.h"
 #include "utils/raiiUtils.h"
@@ -42,7 +43,6 @@
 
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
 #include "utils/accurateTime.h"
-#include "utils/clampSample.h"
 #include <tracy/Tracy.hpp>
 #include "res/resource.h"
 
@@ -446,12 +446,7 @@ void RunningState::threadProc(RunningState *state) {
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
                 hostTime = state->_host.pull(outputBuffer);
-                for (auto &channel: outputBuffer) {
-                    for (int32_t &sample: channel) {
-                        sample >>= 8;  // Scale 32bit to 24bit (To prevent overflow in later steps)`
-                        sample -= (sample >> 4);  // multiply 15/16 ( = 0.9375 ) for later compression
-                    }
-                }
+                hostToMixLevel(outputBuffer);
             }
 
             // Add additional sources
@@ -461,13 +456,7 @@ void RunningState::threadProc(RunningState *state) {
 
             // TODO: add additional processing
 
-            // Rescale & compress output
-            for (auto &channel: outputBuffer) {
-                for (int &sample: channel) {
-                    double normalizedSample = sample / (double) (1 << 23);
-                    sample = (int32_t) (0x7fffffff * clampSample(normalizedSample));
-                }
-            }
+            mixToOutputLevel(outputBuffer);
 
             // Output
             {
