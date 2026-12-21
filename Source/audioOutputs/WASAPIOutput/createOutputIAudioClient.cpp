@@ -24,6 +24,7 @@
 #include "../../utils/logger.h"
 #include <mmdeviceapi.h>
 #include <Audioclient.h>
+#include <vector>
 #include "tracy/Tracy.hpp"
 #include "../../pref/UserPref.h"
 
@@ -140,6 +141,31 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
     return pAudioClient;
 }
 
+// The formats tried, best first: 32-bit, 24-bit in 32, 16-bit.
+static std::vector<WAVEFORMATEXTENSIBLE> candidateFormats(int channelCount, int sampleRate) {
+    struct {
+        WORD bits;
+        WORD validBits;
+    } depths[] = {{32, 32}, {32, 24}, {16, 16}};
+
+    std::vector<WAVEFORMATEXTENSIBLE> formats;
+    for (auto &depth: depths) {
+        WAVEFORMATEXTENSIBLE waveFormat = {0};
+        waveFormat.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+        waveFormat.Format.nChannels = channelCount;
+        waveFormat.Format.nSamplesPerSec = sampleRate;
+        waveFormat.Format.wBitsPerSample = depth.bits;
+        waveFormat.Format.nBlockAlign = waveFormat.Format.wBitsPerSample * waveFormat.Format.nChannels / 8;
+        waveFormat.Format.nAvgBytesPerSec = waveFormat.Format.nSamplesPerSec * waveFormat.Format.nBlockAlign;
+        waveFormat.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
+        waveFormat.Samples.wValidBitsPerSample = depth.validBits;
+        waveFormat.dwChannelMask = (1 << channelCount) - 1;
+        waveFormat.SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
+        formats.push_back(waveFormat);
+    }
+    return formats;
+}
+
 bool FindOutputStreamFormat(
         const std::shared_ptr<IMMDevice> &pDevice,
         UserPrefSnapshot pref,
@@ -162,48 +188,49 @@ bool FindOutputStreamFormat(
                    sampleRate,
                    mode == WASAPIMode::Exclusive ? L"Exclusive" : L"Shared");
 
-    // create a reasonable channel mask
-    DWORD dwChannelMask = (1 << channelCount) - 1;
-    WAVEFORMATEXTENSIBLE waveFormat = {0};
-
-    //try 32-bit first
-    mainlog->debug(TEXT("{} triyng 32bit"), deviceId);
-    waveFormat.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
-    waveFormat.Format.nChannels = channelCount;
-    waveFormat.Format.nSamplesPerSec = sampleRate;
-    waveFormat.Format.wBitsPerSample = 32;
-    waveFormat.Format.nBlockAlign = waveFormat.Format.wBitsPerSample * waveFormat.Format.nChannels / 8;
-    waveFormat.Format.nAvgBytesPerSec = waveFormat.Format.nSamplesPerSec * waveFormat.Format.nBlockAlign;
-    waveFormat.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
-    waveFormat.Samples.wValidBitsPerSample = waveFormat.Format.wBitsPerSample;
-    waveFormat.dwChannelMask = dwChannelMask;
-    waveFormat.SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
-
-    auto pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat, exclusivePeriod);
-    if (pAudioClient) goto Finish;
-
-    //try 24-bit-in-32bit next
-    mainlog->debug(TEXT("{} triyng 24bit-in-32bit"), deviceId);
-    waveFormat.Samples.wValidBitsPerSample = 24;
-    pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat, exclusivePeriod);
-    if (pAudioClient) goto Finish;
-
-    //finally, try 16-bit
-    mainlog->debug(TEXT("{} triyng 16bit"), deviceId);
-    waveFormat.Format.wBitsPerSample = 16;
-    waveFormat.Format.nBlockAlign = waveFormat.Format.wBitsPerSample * waveFormat.Format.nChannels / 8;
-    waveFormat.Format.nAvgBytesPerSec = waveFormat.Format.nSamplesPerSec * waveFormat.Format.nBlockAlign;
-    waveFormat.Samples.wValidBitsPerSample = waveFormat.Format.wBitsPerSample;
-    pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat, exclusivePeriod);
-    if (pAudioClient) goto Finish;
-
-    Finish:
-    bool bSuccess = (pAudioClient != nullptr);
-    if (bSuccess) {
-        if (pwfxt)
-            memcpy_s(pwfxt, sizeof(WAVEFORMATEXTENSIBLE), &waveFormat, sizeof(WAVEFORMATEXTENSIBLE));
-        if (ppAudioClient)
-            *ppAudioClient = pAudioClient;
+    for (auto &waveFormat: candidateFormats(channelCount, sampleRate)) {
+        mainlog->debug(TEXT("{} trying {}-in-{} bit"), deviceId, waveFormat.Samples.wValidBitsPerSample,
+                       waveFormat.Format.wBitsPerSample);
+        auto pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat,
+                                                     exclusivePeriod);
+        if (pAudioClient) {
+            if (pwfxt) *pwfxt = waveFormat;
+            if (ppAudioClient) *ppAudioClient = pAudioClient;
+            return true;
+        }
     }
-    return bSuccess;
+    return false;
+}
+
+bool FindExclusiveFormat(
+        const std::shared_ptr<IMMDevice> &pDevice,
+        UserPrefSnapshot pref,
+        int sampleRate,
+        WAVEFORMATEXTENSIBLE *pwfxt) {
+
+    ZoneScoped;
+
+    if (!pDevice) return false;
+
+    auto deviceId = getDeviceId(pDevice);
+
+    IAudioClient *pAudioClient_ = nullptr;
+    HRESULT hr = pDevice->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void **) &pAudioClient_);
+    if (FAILED(hr) || !pAudioClient_) {
+        mainlog->error(L"{} pAudioClient->Activate failed: 0x{:08X}", deviceId, (uint32_t) hr);
+        return false;
+    }
+    auto pAudioClient = make_autorelease(pAudioClient_);
+
+    for (auto &waveFormat: candidateFormats(pref->channelCount, sampleRate)) {
+        hr = pAudioClient->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, (WAVEFORMATEX *) &waveFormat, nullptr);
+        mainlog->debug(L"{} exclusive format {}-in-{} bit, {}Hz, {} channels: 0x{:08X}", deviceId,
+                       waveFormat.Samples.wValidBitsPerSample, waveFormat.Format.wBitsPerSample, sampleRate,
+                       waveFormat.Format.nChannels, (uint32_t) hr);
+        if (hr == S_OK) {
+            if (pwfxt) *pwfxt = waveFormat;
+            return true;
+        }
+    }
+    return false;
 }

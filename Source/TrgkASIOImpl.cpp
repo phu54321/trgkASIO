@@ -99,9 +99,10 @@ ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     ZoneScoped;
 
     // Only the main output decides the sample rate. Other outputs that don't support it
-    // are skipped when they are opened.
+    // are skipped when they are opened. Whether the main output opens at the buffer size
+    // is only known when it is opened.
     int sampleRate = static_cast<int>(_sampleRate);
-    if (!FindOutputStreamFormat(_mainDevice, loadPrefForMainOutput(), sampleRate, WASAPIMode::Exclusive))
+    if (!FindExclusiveFormat(_mainDevice, loadPrefForMainOutput(), sampleRate))
         return ASE_NoClock;
     return ASE_OK;
 }

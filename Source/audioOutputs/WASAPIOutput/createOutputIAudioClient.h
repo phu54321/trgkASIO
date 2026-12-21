@@ -47,4 +47,15 @@ bool FindOutputStreamFormat(
         std::shared_ptr<IAudioClient> *ppAudioClient = nullptr,
         REFERENCE_TIME exclusivePeriod = 0);
 
+/**
+ * Finds the first format the driver takes in exclusive mode, 32-bit, 24-bit
+ * in 32 or 16-bit, without opening a stream, so buffer and period limits
+ * don't apply.
+ */
+bool FindExclusiveFormat(
+        const std::shared_ptr<IMMDevice> &pDevice,
+        UserPrefSnapshot pref,
+        int sampleRate,
+        WAVEFORMATEXTENSIBLE *pwfxt = nullptr);
+
 #endif //TRGKASIO_CREATEOUTPUTIAUDIOCLIENT_H
