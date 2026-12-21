@@ -97,8 +97,12 @@ bool WaveRTPin::allocateBuffer(ULONG requestedBytes) {
     registerRequest.Property.Flags = KSPROPERTY_TYPE_GET;
     registerRequest.BaseAddress = nullptr;
     KSRTAUDIO_HWREGISTER hwRegister{};
-    if (ksIoctl(_pin, IOCTL_KS_PROPERTY, &registerRequest, sizeof(registerRequest), &hwRegister, sizeof(hwRegister), &returned) == ERROR_SUCCESS
-        && hwRegister.Width == 32) {
+    error = ksIoctl(_pin, IOCTL_KS_PROPERTY, &registerRequest, sizeof(registerRequest), &hwRegister, sizeof(hwRegister), &returned);
+    if (error != ERROR_SUCCESS) {
+        wprintf(L"KSPROPERTY_RTAUDIO_POSITIONREGISTER failed: error %lu\n", error);
+    } else if (hwRegister.Width != 32) {
+        wprintf(L"Position register width %lu is not supported\n", hwRegister.Width);
+    } else {
         _positionRegister = static_cast<volatile ULONG *>(hwRegister.Register);
     }
 
