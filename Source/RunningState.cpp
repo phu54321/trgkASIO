@@ -91,6 +91,15 @@ double RunningState::mainRingFillTarget(long bufferSize, long outputBufferSize, 
     return m + n + (n - std::gcd(n, m)) / 2.0 + kDriftTargetMarginSec * sampleRate;
 }
 
+double RunningState::expectedOutputLatency(long bufferSize, long outputBufferSize, int sampleRate) {
+    // At a buffer event, the next frame taken was written (ring fill + time since
+    // the last poll) ago and plays after what the endpoint still holds, at most a
+    // whole buffer event. The time since the last poll averages (N - gcd(N, M)) / 2.
+    long n = bufferSize;
+    long m = outputBufferSize;
+    return mainRingFillTarget(n, m, sampleRate) + (n - std::gcd(n, m)) / 2.0 + m;
+}
+
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
         : _config(config), _host(host) {
     ZoneScoped;

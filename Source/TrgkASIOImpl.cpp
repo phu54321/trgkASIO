@@ -83,21 +83,25 @@ ASIOError TrgkASIOImpl::getSampleRate(ASIOSampleRate *sampleRate) {
     return ASE_OK;
 }
 
+UserPrefPtr TrgkASIOImpl::loadPrefForMainOutput() const {
+    UserPrefPtr pref;
+    try {
+        pref = loadUserPref();
+    } catch (AppException &e) {
+        mainlog->error("Cannot load settings: {}. Using the defaults.", e.what());
+        pref = std::make_shared<UserPref>();
+    }
+    pref->channelCount = _channelCount;
+    return pref;
+}
+
 ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     ZoneScoped;
 
     // Only the main output decides the sample rate. Other outputs that don't support it
     // are skipped when they are opened.
     int sampleRate = static_cast<int>(_sampleRate);
-    UserPrefPtr pref;
-    try {
-        pref = loadUserPref();
-    } catch (AppException &e) {
-        mainlog->error("canSampleRate: cannot load settings: {}. Using the defaults.", e.what());
-        pref = std::make_shared<UserPref>();
-    }
-    pref->channelCount = _channelCount;
-    if (!FindOutputStreamFormat(_mainDevice, pref, sampleRate, WASAPIMode::Exclusive))
+    if (!FindOutputStreamFormat(_mainDevice, loadPrefForMainOutput(), sampleRate, WASAPIMode::Exclusive))
         return ASE_NoClock;
     return ASE_OK;
 }
@@ -187,8 +191,24 @@ ASIOError TrgkASIOImpl::createBuffers(
     _preparedState = std::make_shared<PreparedState>(_mainDevice, _sampleRate, _bufferSize, _channelCount,
                                                      callbacks);
     _preparedState->InitASIOBufferInfo(bufferInfos, numChannels);
+    _predictedOutputLatency = predictOutputLatency();
 
     return ASE_OK;
+}
+
+long TrgkASIOImpl::predictOutputLatency() const {
+    // The main output opens only on start(), so open it once here for its buffer size.
+    std::shared_ptr<IAudioClient> client;
+    UINT32 outputBufferSize = 0;
+    if (!FindOutputStreamFormat(_mainDevice, loadPrefForMainOutput(), _sampleRate, WASAPIMode::Exclusive,
+                                nullptr, &client)
+        || FAILED(client->GetBufferSize(&outputBufferSize))) {
+        mainlog->warn("Cannot open the main output to predict its latency");
+        return 2 * _bufferSize;
+    }
+    auto latency = lround(RunningState::expectedOutputLatency(_bufferSize, (long) outputBufferSize, _sampleRate));
+    mainlog->info("Predicted output latency {} frames (main output buffer {})", latency, outputBufferSize);
+    return latency;
 }
 
 ASIOError TrgkASIOImpl::disposeBuffers() {
@@ -247,6 +267,6 @@ ASIOError TrgkASIOImpl::getLatencies(long *_inputLatency, long *_outputLatency) 
     if (_inputLatency)
         *_inputLatency = _bufferSize;
     if (_outputLatency)
-        *_outputLatency = 2 * _bufferSize;
+        *_outputLatency = _predictedOutputLatency;
     return ASE_OK;
 }

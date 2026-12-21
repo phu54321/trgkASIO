@@ -73,6 +73,12 @@ public:
     ASIOError outputReady();
 
 private:
+    // The settings file with the channel count fixed at driver start, or the defaults.
+    UserPrefPtr loadPrefForMainOutput() const;
+
+    // In frames. Falls back to 2 * buffer size if the main output can't be opened.
+    long predictOutputLatency() const;
+
     // First, so it outlives everything that logs from audio threads.
     BackgroundLogging _backgroundLogging;
     ComInitializer _comInitializer;
@@ -81,6 +87,7 @@ private:
     IMMDevicePtr _mainDevice;
     int _sampleRate = 48000;
     int _bufferSize = 1024;
+    long _predictedOutputLatency = 0;
     std::shared_ptr<PreparedState> _preparedState;
 };
 

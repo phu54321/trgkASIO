@@ -91,6 +91,13 @@ public:
      */
     static double mainRingFillTarget(long bufferSize, long outputBufferSize, int sampleRate);
 
+    /**
+     * Expected frames from a bufferSwitch to the main output playing the first
+     * frame the host wrote in it, once the ring buffer fill holds its target.
+     * Excludes the hardware's own latency.
+     */
+    static double expectedOutputLatency(long bufferSize, long outputBufferSize, int sampleRate);
+
 private:
     void signalStop();
 
