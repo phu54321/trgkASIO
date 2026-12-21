@@ -25,6 +25,7 @@
 #include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
 #include "utils/raiiUtils.h"
 #include "RunningState.h"
+#include "audioOutputs/WdmKs/WdmKsOutput.h"
 #include "PreparedState.h"
 #include "utils/logger.h"
 #include "utils/hexdump.h"
@@ -198,20 +199,21 @@ ASIOError TrgkASIOImpl::createBuffers(
 
 long TrgkASIOImpl::predictOutputLatency() const {
     auto pref = loadPrefForMainOutput();
-    auto main = OutputGraph::mainOutputBackend(*pref, _mainDevice, _bufferSize, _sampleRate);
-    if (main.backend == OutputBackend::WdmKsDirect) {
+    auto backend = OutputGraph::mainOutputBackend(*pref, _mainDevice);
+    if (backend == OutputBackend::WdmKsDirect) {
         // A block filled in one bufferSwitch is written into the device at the
         // next one, into the half that just played, and plays after the other half.
         mainlog->info("Predicted output latency {} frames (WDM-KS direct)", 2 * _bufferSize);
         return 2 * _bufferSize;
     }
-    if (main.backend == OutputBackend::WdmKs) {
+    if (backend == OutputBackend::WdmKs) {
         // Each notification takes what played since the previous one, half a buffer,
         // with the other half still to play. Uses the requested buffer size, which
         // the driver may adjust.
-        auto half = (long) main.wdmKsBufferFrames / 2;
+        auto bufferFrames = WdmKsOutput::requestedBufferFrames(*pref, _mainDevice, _bufferSize, _sampleRate, false);
+        auto half = (long) bufferFrames / 2;
         auto latency = lround(RunningState::expectedOutputLatency(_bufferSize, half, half, _sampleRate));
-        mainlog->info("Predicted output latency {} frames (WDM-KS buffer {})", latency, main.wdmKsBufferFrames);
+        mainlog->info("Predicted output latency {} frames (WDM-KS buffer {})", latency, bufferFrames);
         return latency;
     }
 

@@ -81,15 +81,8 @@ public:
     /** Pushes `buffer` to the outputs that have started. */
     void pushSamples(const std::vector<std::vector<int32_t>> &buffer, double hostTime);
 
-    struct MainOutputBackend {
-        OutputBackend backend;
-        // Requested WDM-KS buffer size, from durationOverride or the default.
-        size_t wdmKsBufferFrames;
-    };
-
     /** The backend the device uses as the main output, from its per-device settings. */
-    static MainOutputBackend mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device,
-                                               long bufferSize, int sampleRate);
+    static OutputBackend mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device);
 
 private:
     /**

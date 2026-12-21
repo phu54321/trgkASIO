@@ -49,18 +49,22 @@
 class WdmKsOutput : public AudioOutput {
 public:
     /**
-     * @param bufferFrames requested size of both halves together; the driver
-     *        may adjust it, except in direct mode, where it must be
-     *        2 * inputBufferSize
+     * Asks for requestedBufferFrames(), which the driver may adjust, except in direct mode.
      * @throws AppException if the device can't be opened through kernel streaming
      */
     WdmKsOutput(const std::shared_ptr<IMMDevice> &pDevice,
                 const UserPrefPtr &pref,
                 int sampleRate,
                 UINT32 inputBufferSize,
-                size_t bufferFrames,
                 bool direct,
                 SynchronizedClock &clock);
+
+    /**
+     * Size of both halves together that the device's settings ask for: its
+     * durationOverride, or a default without one. Twice the ASIO buffer in direct mode.
+     */
+    static size_t requestedBufferFrames(const UserPref &pref, const std::shared_ptr<IMMDevice> &pDevice,
+                                        UINT32 inputBufferSize, int sampleRate, bool direct);
 
     ~WdmKsOutput() override;
 

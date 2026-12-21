@@ -17,7 +17,6 @@
 //
 
 #include "OutputGraph.h"
-#include <cmath>
 #include <Audioclient.h>
 #include "MessageWindow/MessageWindow.h"
 #include "audioInputs/AudioSource.h"
@@ -29,11 +28,6 @@
 #include "utils/SynchronizedClock.h"
 #include "utils/logger.h"
 #include "utils/utf8convert.h"
-
-namespace {
-    // WDM-KS buffer for devices without a durationOverride.
-    constexpr double kDefaultWdmKsBufferSec = 0.006;
-}
 
 OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefPtr &pref, SynchronizedClock &clock,
                          MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous)
@@ -80,36 +74,20 @@ void OutputGraph::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
     }
 }
 
-OutputGraph::MainOutputBackend
-OutputGraph::mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device, long bufferSize, int sampleRate) {
-    auto deviceId = getDeviceId(device);
-    auto friendlyName = getDeviceFriendlyName(device);
-    MainOutputBackend result{OutputBackend::WASAPI, 0};
-    if (auto backend = findDeviceSetting(pref.outputBackend, deviceId, friendlyName)) {
-        result.backend = *backend;
-    }
-    if (result.backend == OutputBackend::WdmKs) {
-        auto duration = findDeviceSetting(pref.durationOverride, deviceId, friendlyName);
-        // durationOverride is in 100ns units.
-        result.wdmKsBufferFrames = duration
-                                    ? (size_t) std::lround((double) *duration * sampleRate / 1e7)
-                                    : (size_t) std::lround(kDefaultWdmKsBufferSec * sampleRate);
-    } else if (result.backend == OutputBackend::WdmKsDirect) {
-        result.wdmKsBufferFrames = 2 * (size_t) bufferSize;
-    }
-    return result;
+OutputBackend OutputGraph::mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device) {
+    auto backend = findDeviceSetting(pref.outputBackend, getDeviceId(device), getDeviceFriendlyName(device));
+    return backend ? *backend : OutputBackend::WASAPI;
 }
 
 AudioOutputPtr OutputGraph::openOutput(int index, const IMMDevicePtr &device) {
     if (index == 0) {
-        auto main = mainOutputBackend(*_pref, device, _config.bufferSize, _config.sampleRate);
-        if (main.backend != OutputBackend::WASAPI) {
-            bool direct = main.backend == OutputBackend::WdmKsDirect;
-            mainlog->info(L"[OutputGraph] Main output through WDM-KS{}, buffer {} frames",
-                          direct ? L" direct" : L"", main.wdmKsBufferFrames);
+        auto backend = mainOutputBackend(*_pref, device);
+        if (backend != OutputBackend::WASAPI) {
+            bool direct = backend == OutputBackend::WdmKsDirect;
+            mainlog->info(L"[OutputGraph] Main output through WDM-KS{}", direct ? L" direct" : L"");
             try {
                 return std::make_shared<WdmKsOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
-                                                      main.wdmKsBufferFrames, direct, _clock);
+                                                      direct, _clock);
             } catch (AppException &e) {
                 // Many devices don't support WDM-KS, and the user chose it, so
                 // tell them rather than falling back to WASAPI.

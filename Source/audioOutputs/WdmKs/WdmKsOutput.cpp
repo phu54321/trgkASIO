@@ -22,6 +22,7 @@
 #include "WaveRTStream.h"
 #include <Audioclient.h>
 #include <avrt.h>
+#include <cmath>
 #include <cstring>
 
 #include "../WASAPIOutput/createOutputIAudioClient.h"
@@ -39,6 +40,8 @@ namespace {
     // error of about 17ppm over a minute.
     constexpr double kClockMinSpanSec = 60;
     constexpr DWORD kStallTimeoutMs = 500;
+    // Buffer for devices without a durationOverride.
+    constexpr double kDefaultBufferSec = 0.006;
 
     // Opening the device in WASAPI exclusive mode makes the audio engine close
     // its pin, which stays free once the client is released.
@@ -53,11 +56,11 @@ WdmKsOutput::WdmKsOutput(const std::shared_ptr<IMMDevice> &pDevice,
                          const UserPrefPtr &pref,
                          int sampleRate,
                          UINT32 inputBufferSize,
-                         size_t bufferFrames,
                          bool direct,
                          SynchronizedClock &clock)
         : AudioOutput(pref->channelCount, sampleRate), _direct(direct), _pref(pref),
-          _requestedBufferFrames(bufferFrames), _pDevice(pDevice),
+          _requestedBufferFrames(requestedBufferFrames(*pref, pDevice, inputBufferSize, sampleRate, direct)),
+          _pDevice(pDevice),
           _inputBufferSize(inputBufferSize), _clock(clock) {
     ZoneScoped;
     _deviceId = getDeviceId(pDevice);
@@ -77,6 +80,15 @@ WdmKsOutput::WdmKsOutput(const std::shared_ptr<IMMDevice> &pDevice,
         _stopEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
         _playThread = std::thread(&WdmKsOutput::playThread, this);
     }
+}
+
+size_t WdmKsOutput::requestedBufferFrames(const UserPref &pref, const std::shared_ptr<IMMDevice> &pDevice,
+                                          UINT32 inputBufferSize, int sampleRate, bool direct) {
+    if (direct) return 2 * (size_t) inputBufferSize;
+    // durationOverride is in 100ns units.
+    auto duration = findDeviceSetting(pref.durationOverride, getDeviceId(pDevice), getDeviceFriendlyName(pDevice));
+    double seconds = duration ? *duration / 1e7 : kDefaultBufferSec;
+    return (size_t) std::lround(seconds * sampleRate);
 }
 
 WdmKsOutput::~WdmKsOutput() {
