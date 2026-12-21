@@ -273,26 +273,15 @@ void WASAPIOutputLoopbackSource::_volumeSyncThreadProc() {
 }
 
 void WASAPIOutputLoopbackSource::render(int64_t currentFrame, std::vector<std::vector<int32_t>> *outputBuffer) {
-    UINT32 numFramesAvailable;
-    UINT32 packetLength = 0;
-    BYTE *pData;
-    DWORD flags;
-
-    // Render
-    auto outputSize = outputBuffer->at(0).size();
-    if (_audioBuffer[0].size() < outputSize) {
-        mainlog->warn(
-                L"{} WASAPIOutputLoopbackSource::render: Capture not yet filled: audioBuffer.size({}), outputBuffer.size({})",
-                _pSourceDeviceId, _audioBuffer[0].size(), outputSize);
-    }
-
+    const auto outputSize = outputBuffer->at(0).size();
     if (outputSize != _tempBuffers[0].size()) return;
-
-    mainlog->debug(L"{} WASAPIOutputLoopbackSource::render: ringbuffer, size {}", _pSourceDeviceId,
-                   _audioBuffer[0].size());
 
     {
         std::lock_guard guard(_audioBufferLock);
+        // Keep channels aligned and leave the host mix untouched on underrun.
+        for (const auto &channel: _audioBuffer) {
+            if (channel.size() < outputSize) return;
+        }
         for (unsigned ch = 0; ch < _channelCount; ch++) {
             _audioBuffer[ch].get(_tempBuffers[ch].data(), outputSize);
             auto &outputBufferChannel = outputBuffer->at(ch);
