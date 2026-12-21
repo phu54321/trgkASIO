@@ -35,16 +35,27 @@ DWORD ksSetProperty(HANDLE handle, const GUID &set, ULONG id, void *in, ULONG in
 
 HANDLE openKsFilter(const std::wstring &path);
 
+struct KsAudioRange {
+    ULONG maximumChannels;
+    ULONG minimumBitsPerSample;
+    ULONG maximumBitsPerSample;
+    ULONG minimumSampleFrequency;
+    ULONG maximumSampleFrequency;
+};
+
 struct KsRenderPin {
     std::wstring filterPath;
     ULONG pinId;
+    std::wstring name;
     KSPIN_CINSTANCES instances;
+    std::vector<KsAudioRange> ranges;
 };
 
 /**
  * Finds the streaming sink pins that can render to the endpoint, by walking
  * from the endpoint through the device topology to the KS filters behind it.
+ * Pins come in filter order. visitedFilters, if given, gets the filters walked.
  */
-std::vector<KsRenderPin> findRenderPins(IMMDevice *endpoint);
+std::vector<KsRenderPin> findRenderPins(IMMDevice *endpoint, std::vector<std::wstring> *visitedFilters = nullptr);
 
 #endif //TRGKASIO_KSFILTER_H

@@ -21,8 +21,8 @@
 
 // Only this file defines GUID storage (PKEY_*), so it comes first.
 #include <initguid.h>
-#include "KsFilter.h"
-#include "WaveRTPin.h"
+#include "audioOutputs/WaveRT/KsFilter.h"
+#include "audioOutputs/WaveRT/WaveRTPin.h"
 #include <Audioclient.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
@@ -93,12 +93,12 @@ namespace {
         for (auto &candidate: pins) {
             if (forcedPin >= 0 && candidate.pinId != (ULONG) forcedPin) continue;
             DWORD error = pin.create(candidate.filterPath, candidate.pinId, format);
-            wprintf(L"KsCreatePin(pin %lu): error %lu\n", candidate.pinId, error);
+            wprintf(L"Open pin %lu: %hs error %lu\n", candidate.pinId, error ? pin.failedStep() : "", error);
             if (error == ERROR_SUCCESS) return true;
 
             preemptSharedMode(endpoint, format);
             error = pin.create(candidate.filterPath, candidate.pinId, format);
-            wprintf(L"KsCreatePin(pin %lu) after preemption: error %lu\n", candidate.pinId, error);
+            wprintf(L"Open pin %lu after preemption: %hs error %lu\n", candidate.pinId, error ? pin.failedStep() : "", error);
             if (error == ERROR_SUCCESS) return true;
         }
         return false;
@@ -168,10 +168,17 @@ int wmain(int argc, wchar_t **argv) {
                 format.Samples.wValidBitsPerSample,
                 IsEqualGUID(format.SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT) ? L"float" : L"PCM");
 
-        auto pins = findRenderPins(endpoint.Get());
+        std::vector<std::wstring> filters;
+        auto pins = findRenderPins(endpoint.Get(), &filters);
+        for (auto &filter: filters) wprintf(L"Filter %ls\n", filter.c_str());
         for (auto &pin: pins) {
-            wprintf(L"Render pin %lu on %ls (instances %lu/%lu)\n", pin.pinId, pin.filterPath.c_str(),
-                    pin.instances.CurrentCount, pin.instances.PossibleCount);
+            wprintf(L"Render pin %lu \"%ls\" on %ls (instances %lu/%lu)\n", pin.pinId, pin.name.c_str(),
+                    pin.filterPath.c_str(), pin.instances.CurrentCount, pin.instances.PossibleCount);
+            for (auto &range: pin.ranges) {
+                wprintf(L"  range: %lu ch, %lu-%lu bit, %lu-%lu Hz\n", range.maximumChannels,
+                        range.minimumBitsPerSample, range.maximumBitsPerSample,
+                        range.minimumSampleFrequency, range.maximumSampleFrequency);
+            }
         }
         if (pins.empty()) {
             wprintf(L"No looped streaming render pin found\n");
@@ -183,7 +190,13 @@ int wmain(int argc, wchar_t **argv) {
 
         const ULONG frameBytes = format.Format.nBlockAlign;
         const ULONG sampleRate = format.Format.nSamplesPerSec;
-        if (!pin.allocateBuffer(static_cast<ULONG>(bufferMs * sampleRate / 1000) * frameBytes)) return 1;
+        if (DWORD error = pin.allocateBuffer(static_cast<ULONG>(bufferMs * sampleRate / 1000) * frameBytes)) {
+            wprintf(L"%hs failed: error %lu\n", pin.failedStep(), error);
+            return 1;
+        }
+        if (!pin.hasPositionRegister()) {
+            wprintf(L"No position register: error %lu\n", pin.positionRegisterError());
+        }
 
         const uint64_t bufferFrames = pin.bufferBytes() / frameBytes;
         // Frames left unwritten right behind the reported play position. Only for
@@ -192,7 +205,7 @@ int wmain(int argc, wchar_t **argv) {
         wprintf(L"Guard: %llu frames\n", guardFrames);
         wprintf(L"Buffer: %llu frames (%.2f ms), memory barrier %ls, position from %ls, FIFO %lu bytes\n",
                 bufferFrames, 1000.0 * bufferFrames / sampleRate, pin.needsMemoryBarrier() ? L"yes" : L"no",
-                pin.positionSource(), pin.fifoBytes());
+                pin.hasPositionRegister() ? L"position register" : L"KSPROPERTY_AUDIO_POSITION", pin.fifoBytes());
 
         SineWriter sine(format, 440, 0.1);
         uint64_t written = 0;
@@ -203,7 +216,10 @@ int wmain(int argc, wchar_t **argv) {
         };
 
         fillTo(bufferFrames - guardFrames);
-        if (!pin.run()) return 1;
+        if (DWORD error = pin.run()) {
+            wprintf(L"%hs failed: error %lu\n", pin.failedStep(), error);
+            return 1;
+        }
 
         LARGE_INTEGER frequency, start, now, last;
         QueryPerformanceFrequency(&frequency);

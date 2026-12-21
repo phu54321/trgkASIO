@@ -74,7 +74,9 @@ add_library(trgkASIOCore STATIC
         Source/audioInputs/keyboardClap/ClapRenderer.cpp
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioOutputs/WASAPIOutput/WASAPIOutputEvent.cpp
-        Source/audioOutputs/WASAPIOutput/createOutputIAudioClient.cpp)
+        Source/audioOutputs/WASAPIOutput/createOutputIAudioClient.cpp
+        Source/audioOutputs/WaveRT/KsFilter.cpp
+        Source/audioOutputs/WaveRT/WaveRTPin.cpp)
 
 target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)
 target_include_directories(trgkASIOCore PUBLIC
@@ -83,7 +85,7 @@ target_include_directories(trgkASIOCore PUBLIC
         Source/include
         Source/tracy/public
         )
-target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib)
+target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib ksuser.lib)
 if (TRACY_ENABLE)
     target_link_libraries(trgkASIOCore PUBLIC Tracy::TracyClient)
 endif ()

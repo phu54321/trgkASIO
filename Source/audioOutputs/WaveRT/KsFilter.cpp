@@ -19,7 +19,6 @@
 #include "KsFilter.h"
 #include <devicetopology.h>
 #include <wrl/client.h>
-#include <cstdio>
 #include <deque>
 #include <set>
 
@@ -98,12 +97,30 @@ namespace {
         return false;
     }
 
+    std::vector<KsAudioRange> audioRanges(HANDLE filter, ULONG pinId) {
+        std::vector<KsAudioRange> result;
+        auto data = getPinPropertyMultiple(filter, pinId, KSPROPERTY_PIN_DATARANGES);
+        if (data.empty()) return result;
+        auto item = reinterpret_cast<KSMULTIPLE_ITEM *>(data.data());
+        auto p = reinterpret_cast<uint8_t *>(item + 1);
+        auto end = data.data() + data.size();
+        for (ULONG i = 0; i < item->Count && p + sizeof(KSDATARANGE) <= end; i++) {
+            auto range = reinterpret_cast<KSDATARANGE *>(p);
+            if (IsEqualGUID(range->MajorFormat, KSDATAFORMAT_TYPE_AUDIO) && range->FormatSize >= sizeof(KSDATARANGE_AUDIO)) {
+                auto audio = reinterpret_cast<KSDATARANGE_AUDIO *>(range);
+                result.push_back({audio->MaximumChannels, audio->MinimumBitsPerSample, audio->MaximumBitsPerSample,
+                                  audio->MinimumSampleFrequency, audio->MaximumSampleFrequency});
+            }
+            // Data ranges are 8-byte aligned.
+            p += (range->FormatSize + 7) & ~7u;
+        }
+        return result;
+    }
+
     void addRenderPins(const std::wstring &filterPath, std::vector<KsRenderPin> &pins) {
         HANDLE filter = openKsFilter(filterPath);
-        if (filter == INVALID_HANDLE_VALUE) {
-            wprintf(L"  cannot open filter %ls: error %lu\n", filterPath.c_str(), GetLastError());
-            return;
-        }
+        if (filter == INVALID_HANDLE_VALUE) return;
+
         ULONG pinCount = 0;
         ULONG returned;
         getPinProperty(filter, 0, KSPROPERTY_PIN_CTYPES, &pinCount, sizeof(pinCount), &returned);
@@ -116,32 +133,13 @@ namespace {
             if (communication != KSPIN_COMMUNICATION_SINK && communication != KSPIN_COMMUNICATION_BOTH) continue;
             if (!supportsLoopedStreaming(filter, pinId)) continue;
 
-            KsRenderPin pin{filterPath, pinId, {}};
+            KsRenderPin pin{filterPath, pinId, {}, {}, audioRanges(filter, pinId)};
             getPinProperty(filter, pinId, KSPROPERTY_PIN_CINSTANCES, &pin.instances, sizeof(pin.instances), &returned);
-            pins.push_back(pin);
-
             wchar_t name[256]{};
-            getPinProperty(filter, pinId, KSPROPERTY_PIN_NAME, name, sizeof(name) - sizeof(wchar_t), &returned);
-            GUID category{};
-            getPinProperty(filter, pinId, KSPROPERTY_PIN_CATEGORY, &category, sizeof(category), &returned);
-            wchar_t categoryString[64]{};
-            StringFromGUID2(category, categoryString, 64);
-            wprintf(L"  pin %lu \"%ls\" category %ls\n", pinId, name, categoryString);
-            auto ranges = getPinPropertyMultiple(filter, pinId, KSPROPERTY_PIN_DATARANGES);
-            if (!ranges.empty()) {
-                auto item = reinterpret_cast<KSMULTIPLE_ITEM *>(ranges.data());
-                auto p = reinterpret_cast<uint8_t *>(item + 1);
-                for (ULONG i = 0; i < item->Count; i++) {
-                    auto range = reinterpret_cast<KSDATARANGE *>(p);
-                    if (IsEqualGUID(range->MajorFormat, KSDATAFORMAT_TYPE_AUDIO) && range->FormatSize >= sizeof(KSDATARANGE_AUDIO)) {
-                        auto audio = reinterpret_cast<KSDATARANGE_AUDIO *>(range);
-                        wprintf(L"    range: %lu ch, %lu-%lu bit, %lu-%lu Hz\n", audio->MaximumChannels,
-                                audio->MinimumBitsPerSample, audio->MaximumBitsPerSample,
-                                audio->MinimumSampleFrequency, audio->MaximumSampleFrequency);
-                    }
-                    p += (range->FormatSize + 7) & ~7u;
-                }
+            if (getPinProperty(filter, pinId, KSPROPERTY_PIN_NAME, name, sizeof(name) - sizeof(wchar_t), &returned) == ERROR_SUCCESS) {
+                pin.name = name;
             }
+            pins.push_back(std::move(pin));
         }
         CloseHandle(filter);
     }
@@ -167,7 +165,7 @@ namespace {
     }
 }
 
-std::vector<KsRenderPin> findRenderPins(IMMDevice *endpoint) {
+std::vector<KsRenderPin> findRenderPins(IMMDevice *endpoint, std::vector<std::wstring> *visitedFilters) {
     std::vector<KsRenderPin> pins;
 
     ComPtr<IDeviceTopology> endpointTopology;
@@ -192,7 +190,7 @@ std::vector<KsRenderPin> findRenderPins(IMMDevice *endpoint) {
         CoTaskMemFree(id);
         if (path.empty() || !visited.insert(path).second) continue;
 
-        wprintf(L"  filter %ls\n", path.c_str());
+        if (visitedFilters) visitedFilters->push_back(path);
         size_t before = pins.size();
         addRenderPins(path, pins);
         if (pins.size() > before) continue;

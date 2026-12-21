@@ -18,7 +18,6 @@
 
 #include "WaveRTPin.h"
 #include "KsFilter.h"
-#include <cstdio>
 
 namespace {
     struct PinConnectRequest {
@@ -32,10 +31,15 @@ WaveRTPin::~WaveRTPin() {
     close();
 }
 
+DWORD WaveRTPin::fail(const char *step, DWORD error) {
+    _failedStep = step;
+    return error;
+}
+
 DWORD WaveRTPin::create(const std::wstring &filterPath, ULONG pinId, const WAVEFORMATEXTENSIBLE &format) {
     close();
     _filter = openKsFilter(filterPath);
-    if (_filter == INVALID_HANDLE_VALUE) return GetLastError();
+    if (_filter == INVALID_HANDLE_VALUE) return fail("CreateFile(filter)", GetLastError());
 
     PinConnectRequest request{};
     request.connect.Interface.Set = KSINTERFACESETID_Standard;
@@ -58,11 +62,12 @@ DWORD WaveRTPin::create(const std::wstring &filterPath, ULONG pinId, const WAVEF
     if (error != ERROR_SUCCESS) {
         _pin = nullptr;
         close();
+        return fail("KsCreatePin", error);
     }
-    return error;
+    return ERROR_SUCCESS;
 }
 
-bool WaveRTPin::allocateBuffer(ULONG requestedBytes) {
+DWORD WaveRTPin::allocateBuffer(ULONG requestedBytes) {
     KSRTAUDIO_BUFFER_PROPERTY_WITH_NOTIFICATION request{};
     request.Property.Set = KSPROPSETID_RtAudio;
     request.Property.Id = KSPROPERTY_RTAUDIO_BUFFER_WITH_NOTIFICATION;
@@ -72,22 +77,17 @@ bool WaveRTPin::allocateBuffer(ULONG requestedBytes) {
     request.NotificationCount = 2;
     ULONG returned;
     DWORD error = ksIoctl(_pin, IOCTL_KS_PROPERTY, &request, sizeof(request), &_buffer, sizeof(_buffer), &returned);
-    if (error != ERROR_SUCCESS) {
-        wprintf(L"KSPROPERTY_RTAUDIO_BUFFER_WITH_NOTIFICATION failed: error %lu\n", error);
-        return false;
-    }
+    if (error != ERROR_SUCCESS) return fail("KSPROPERTY_RTAUDIO_BUFFER_WITH_NOTIFICATION", error);
 
     _event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!_event) return fail("CreateEvent", GetLastError());
     KSRTAUDIO_NOTIFICATION_EVENT_PROPERTY eventRequest{};
     eventRequest.Property.Set = KSPROPSETID_RtAudio;
     eventRequest.Property.Id = KSPROPERTY_RTAUDIO_REGISTER_NOTIFICATION_EVENT;
     eventRequest.Property.Flags = KSPROPERTY_TYPE_GET;
     eventRequest.NotificationEvent = _event;
     error = ksIoctl(_pin, IOCTL_KS_PROPERTY, &eventRequest, sizeof(eventRequest), nullptr, 0, &returned);
-    if (error != ERROR_SUCCESS) {
-        wprintf(L"KSPROPERTY_RTAUDIO_REGISTER_NOTIFICATION_EVENT failed: error %lu\n", error);
-        return false;
-    }
+    if (error != ERROR_SUCCESS) return fail("KSPROPERTY_RTAUDIO_REGISTER_NOTIFICATION_EVENT", error);
     _eventRegistered = true;
 
     // The position register is optional; KSPROPERTY_AUDIO_POSITION is the fallback.
@@ -97,31 +97,33 @@ bool WaveRTPin::allocateBuffer(ULONG requestedBytes) {
     registerRequest.Property.Flags = KSPROPERTY_TYPE_GET;
     registerRequest.BaseAddress = nullptr;
     KSRTAUDIO_HWREGISTER hwRegister{};
-    error = ksIoctl(_pin, IOCTL_KS_PROPERTY, &registerRequest, sizeof(registerRequest), &hwRegister, sizeof(hwRegister), &returned);
-    if (error != ERROR_SUCCESS) {
-        wprintf(L"KSPROPERTY_RTAUDIO_POSITIONREGISTER failed: error %lu\n", error);
-    } else if (hwRegister.Width != 32) {
-        wprintf(L"Position register width %lu is not supported\n", hwRegister.Width);
-    } else {
-        _positionRegister = static_cast<volatile ULONG *>(hwRegister.Register);
+    _positionRegisterError = ksIoctl(_pin, IOCTL_KS_PROPERTY, &registerRequest, sizeof(registerRequest),
+                                     &hwRegister, sizeof(hwRegister), &returned);
+    if (_positionRegisterError == ERROR_SUCCESS) {
+        if (hwRegister.Width == 32) {
+            _positionRegister = static_cast<volatile ULONG *>(hwRegister.Register);
+        } else {
+            _positionRegisterError = ERROR_NOT_SUPPORTED;
+        }
     }
 
     ksGetProperty(_pin, KSPROPSETID_RtAudio, KSPROPERTY_RTAUDIO_HWLATENCY, &_hwLatency, sizeof(_hwLatency));
-    return true;
+    return ERROR_SUCCESS;
 }
 
-bool WaveRTPin::setState(KSSTATE state) {
+DWORD WaveRTPin::setState(KSSTATE state) {
     DWORD error = ksSetProperty(_pin, KSPROPSETID_Connection, KSPROPERTY_CONNECTION_STATE, &state, sizeof(state));
-    if (error != ERROR_SUCCESS) {
-        wprintf(L"KSPROPERTY_CONNECTION_STATE %d failed: error %lu\n", state, error);
-        return false;
-    }
+    if (error != ERROR_SUCCESS) return fail("KSPROPERTY_CONNECTION_STATE", error);
     _state = state;
-    return true;
+    return ERROR_SUCCESS;
 }
 
-bool WaveRTPin::run() {
-    return setState(KSSTATE_ACQUIRE) && setState(KSSTATE_PAUSE) && setState(KSSTATE_RUN);
+DWORD WaveRTPin::run() {
+    for (KSSTATE state: {KSSTATE_ACQUIRE, KSSTATE_PAUSE, KSSTATE_RUN}) {
+        DWORD error = setState(state);
+        if (error != ERROR_SUCCESS) return error;
+    }
+    return ERROR_SUCCESS;
 }
 
 void WaveRTPin::close() {
@@ -155,6 +157,7 @@ void WaveRTPin::close() {
     _buffer = {};
     _hwLatency = {};
     _positionRegister = nullptr;
+    _positionRegisterError = ERROR_SUCCESS;
     _state = KSSTATE_STOP;
 }
 
