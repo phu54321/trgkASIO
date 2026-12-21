@@ -174,8 +174,8 @@ IDI_MAINICON       ICON           "icon.ico"
 //
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 VS_VERSION_INFO VERSIONINFO
-    FILEVERSION     23,7,25,1017
-    PRODUCTVERSION  23,7,25,1017
+    FILEVERSION     26,12,21,1339
+    PRODUCTVERSION  26,12,21,1339
     FILEOS          VOS__WINDOWS32
     FILETYPE        VFT_DLL
     FILESUBTYPE     VFT2_UNKNOWN
@@ -187,10 +187,10 @@ VS_VERSION_INFO VERSIONINFO
         BLOCK "040904B0"
         {
             VALUE "FileDescription", "trgkASIO ASIO Driver"
-            VALUE "FileVersion", "24.10.27.1020"
+            VALUE "FileVersion", "26.12.21.1339"
             VALUE "LegalCopyright", "GPL v3, Hyunwoo Park, original by Lev Minkovsky"
             VALUE "ProductName", "trgkASIO Universal ASIO Driver"
-            VALUE "ProductVersion", "24.10.27.1020"
+            VALUE "ProductVersion", "26.12.21.1339"
         }
     }
     BLOCK "VarFileInfo"
