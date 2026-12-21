@@ -145,6 +145,9 @@ void OutputGraph::reopenMainOutput() {
     if (mainDevices.empty()) {
         // Index 0 opens in exclusive mode; don't promote another device to it.
         mainlog->error(L"[OutputGraph] Main output device {} not found. Skipping.", mainDeviceId);
+        _msgWindow.showTrayNotification(
+                TEXT("trgkASIO: main output is off"),
+                fmt::format(TEXT("{} is not connected."), getDeviceFriendlyName(_config.mainDevice)));
         _outputs.push_back(nullptr);
         return;
     }

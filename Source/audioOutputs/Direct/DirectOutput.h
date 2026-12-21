@@ -66,8 +66,7 @@ public:
 
     HANDLE hostClockEvent() override { return _started ? _stream->playedEvent(_next) : nullptr; }
 
-    // Leaves the output off if the stream doesn't start.
-    void startHostClock() override;
+    bool startHostClock() override;
 
     bool hostClockTick() override;
 

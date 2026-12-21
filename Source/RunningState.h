@@ -89,6 +89,8 @@ private:
     std::unique_ptr<OutputGraph> hardReset(std::unique_ptr<OutputGraph> previous);
 
     const StreamConfig _config;
+    // For notifications from the poll thread, which shouldn't query the device.
+    const std::wstring _mainDeviceName;
     // Loaded on construction and on hard reset, with the channel count from _config.
     UserPrefSnapshot _pref;
     AsioHost &_host;

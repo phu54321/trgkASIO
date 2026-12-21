@@ -80,8 +80,9 @@ public:
    * thread whenever it holds the graph, so the device doesn't play ahead of the
    * thread that answers its events; calls after the first do nothing. Other
    * outputs start when they open.
+   * @return false if this call failed to start the output, which stays off
    */
-  virtual void startHostClock() {}
+  virtual bool startHostClock() { return true; }
 
   /**
    * Called by the poll thread when hostClockEvent() signals. Returns whether

@@ -38,6 +38,7 @@
 #include "audioOutputs/OutputRing.h"
 #include "utils/AppException.h"
 #include "utils/accurateTime.h"
+#include "utils/WASAPIUtils.h"
 #include <tracy/Tracy.hpp>
 
 using namespace std::chrono_literals;
@@ -70,7 +71,7 @@ namespace {
 }
 
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
-        : _config(config), _host(host) {
+        : _config(config), _mainDeviceName(getDeviceFriendlyName(config.mainDevice)), _host(host) {
     ZoneScoped;
 
     _pref = loadUserPrefWithChannelCount(config.channelCount);
@@ -240,8 +241,20 @@ void RunningState::threadProc(RunningState *state) {
         // The main output's events pace the host while it runs; the poll timer
         // stands in otherwise.
         AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
-        if (mainOutput) mainOutput->startHostClock();
-        if (mainOutput && mainOutput->needsReopen()) state->requestHardReset();
+        if (mainOutput && !mainOutput->startHostClock()) {
+            state->_msgWindow.showTrayNotification(
+                    TEXT("trgkASIO: main output is off"),
+                    fmt::format(TEXT("{} can't start through {}. Details are in the log."),
+                                state->_mainDeviceName, mainOutput->backendName()));
+        }
+        if (mainOutput && mainOutput->needsReopen()) {
+            state->_msgWindow.showTrayNotification(
+                    TEXT("trgkASIO: main output stopped"),
+                    fmt::format(TEXT("{} stopped playing through {}, and is being reopened. "
+                                     "Details are in the log."),
+                                state->_mainDeviceName, mainOutput->backendName()));
+            state->requestHardReset();
+        }
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
         if (!hostClock) hostClockStalled = false;
 
