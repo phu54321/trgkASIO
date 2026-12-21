@@ -31,10 +31,10 @@ double clampSample(double sample) {
 
     if (sample > compressionThresholdHigh) {
         auto overflow = sample - compressionThresholdHigh;
-        return compressionThresholdHigh + compressionPadding * (2 / (1 + expf(-overflow / compressionPadding)) - 1);
+        return compressionThresholdHigh + compressionPadding * tanh(overflow / compressionPadding);
     } else if (sample < compressionThresholdLow) {
         auto overflow = sample - compressionThresholdLow;
-        return compressionThresholdLow + compressionPadding * (2 / (1 + expf(-overflow / compressionPadding)) - 1);
+        return compressionThresholdLow + compressionPadding * tanh(overflow / compressionPadding);
     } else {
         return sample;
     }
