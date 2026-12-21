@@ -155,7 +155,9 @@ ASIOError TrgkASIO::getBufferSize(long *minSize, long *maxSize,
     if (!_pImpl) return ASE_NotPresent;
     if (minSize) *minSize = 64;
     if (maxSize) *maxSize = 1024;
-    if (preferredSize) *preferredSize = 64;
+    // WASAPI exclusive needs an ASIO buffer of at least the device's minimum
+    // period, often 3ms, which 256 frames covers at 44.1kHz and 48kHz.
+    if (preferredSize) *preferredSize = 256;
     if (granularity) *granularity = -1;
     return ASE_OK;
 }
