@@ -59,14 +59,14 @@ public:
     void signalOutputReady();
 
     /**
-     * Thread-safe. The poll thread closes every output, reloads the settings
+     * Thread-safe. A reset thread closes every output, reloads the settings
      * file and opens the outputs again. The main output reopens the same
      * device, by ID; the other targets are resolved again from the settings,
      * so changes to them take effect. The additional sources are created again
      * from the settings too, and the reset hotkey and log level are applied.
      * The channel count stays as it was.
-     * Devices that can't be opened are skipped. The host stops receiving
-     * bufferSwitch while this runs.
+     * Devices that can't be opened are skipped. Meanwhile the poll thread keeps
+     * calling the host on its timer and drops what it pulls.
      */
     void requestHardReset();
 
@@ -92,15 +92,23 @@ private:
      * Shows the stream format, and the main output latency once measured,
      * in the tray tooltip.
      */
-    void updateTrayTooltip(std::optional<double> latencyFrames);
+    void updateTrayTooltip(const OutputGraph &graph, std::optional<double> latencyFrames);
 
-    void hardReset();
+    /**
+     * Runs on the reset thread, which owns `previous` and the settings until it returns.
+     * @return the graph that replaces `previous`
+     */
+    std::unique_ptr<OutputGraph> hardReset(std::unique_ptr<OutputGraph> previous);
 
     const StreamConfig _config;
     // Loaded on construction and on hard reset, with the channel count from _config.
     UserPrefPtr _pref;
     AsioHost &_host;
     std::atomic<bool> _hardResetRequested = false;
+    // Started and joined by the poll thread. Sets _resetGraph, then _resetDone.
+    std::thread _resetThread;
+    std::unique_ptr<OutputGraph> _resetGraph;
+    std::atomic<bool> _resetDone = false;
 
     // Clock-related variables
     SynchronizedClock _clock;
@@ -112,7 +120,8 @@ private:
     std::thread _pollThread;
 
     MessageWindow _msgWindow;
-    // Never null. Replaced as a whole on hard reset.
+    // Used by the poll thread once it runs. Null while the reset thread
+    // replaces it, and after the stream stops.
     std::unique_ptr<OutputGraph> _graph;
 
     static void threadProc(RunningState *state);

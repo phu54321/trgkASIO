@@ -96,7 +96,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
     _pref = loadUserPrefWithChannelCount(config.channelCount);
     _graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, nullptr);
-    updateTrayTooltip(std::nullopt);
+    updateTrayTooltip(*_graph, std::nullopt);
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
@@ -116,10 +116,10 @@ RunningState::~RunningState() {
 }
 
 
-void RunningState::updateTrayTooltip(std::optional<double> latencyFrames) {
+void RunningState::updateTrayTooltip(const OutputGraph &graph, std::optional<double> latencyFrames) {
     double msPerFrame = 1000.0 / _config.sampleRate;
     auto tooltip = fmt::format(TEXT("Sample rate {}Hz"), _config.sampleRate);
-    if (auto &mainOutput = _graph->mainOutput()) {
+    if (auto &mainOutput = graph.mainOutput()) {
         auto outputBufferSize = mainOutput->deviceBufferFrames();
         tooltip += fmt::format(TEXT("\nASIO buffer {} ({:.2f}ms), {} buffer {} ({:.2f}ms)"),
                                _config.bufferSize, _config.bufferSize * msPerFrame,
@@ -139,10 +139,10 @@ void RunningState::requestHardReset() {
     _clock.tick();
 }
 
-void RunningState::hardReset() {
+std::unique_ptr<OutputGraph> RunningState::hardReset(std::unique_ptr<OutputGraph> previous) {
     ZoneScoped;
     mainlog->info("[RunningState::hardReset] Reopening outputs");
-    const auto &outputs = _graph->outputs();
+    const auto &outputs = previous->outputs();
     for (size_t i = 0; i < outputs.size(); i++) {
         if (outputs[i]) {
             mainlog->info("  - output #{} started: {}", i, outputs[i]->started());
@@ -161,14 +161,15 @@ void RunningState::hardReset() {
     mainlog->set_level(_pref->logLevel);
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
 
-    _graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, std::move(_graph));
-    updateTrayTooltip(std::nullopt);
+    auto graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, std::move(previous));
+    updateTrayTooltip(*graph, std::nullopt);
 
-    const auto &opened = _graph->outputs();
+    const auto &opened = graph->outputs();
     mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
                   (accurateTime() - startTime) * 1000,
                   std::count_if(opened.begin(), opened.end(), [](auto &o) { return o != nullptr; }),
                   opened.size());
+    return graph;
 }
 
 void RunningState::signalOutputReady() {
@@ -190,7 +191,6 @@ void RunningState::signalStop() {
 }
 
 void RunningState::threadProc(RunningState *state) {
-    // hardReset looks up and opens devices on this thread.
     ComInitializer comInitializer;
 
     auto bufferSize = state->_config.bufferSize;
@@ -239,16 +239,28 @@ void RunningState::threadProc(RunningState *state) {
     int64_t mainOutputBaseFrame = 0;
 
     while (true) {
-        if (state->_hardResetRequested.exchange(false)) {
-            state->hardReset();
+        if (state->_resetThread.joinable() && state->_resetDone) {
+            state->_resetThread.join();
+            state->_graph = std::move(state->_resetGraph);
             mainOutputBaseFrame = currentOutputFrame;
-            // Don't catch up on the periods missed while reopening.
-            lastPollTime = accurateTime();
         }
+        if (!state->_resetThread.joinable() && state->_hardResetRequested.exchange(false)) {
+            // Reopening the devices takes up to hundreds of milliseconds, and some
+            // hosts close the stream when their callbacks stop for that long. The
+            // graph goes to the reset thread, and the host's blocks are dropped
+            // until it comes back.
+            state->_resetDone = false;
+            state->_resetThread = std::thread([state, previous = std::move(state->_graph)]() mutable {
+                ComInitializer comInitializer;
+                state->_resetGraph = state->hardReset(std::move(previous));
+                state->_resetDone = true;
+            });
+        }
+        OutputGraph *graph = state->_graph.get();
 
         // With a main output that drives the host's callbacks, the poll clock and
         // the drift control are not used.
-        AudioOutputPtr mainOutput = state->_graph->mainOutput();
+        AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
 
         if (driftUpdateBlock.due() && mainOutput) {
@@ -264,7 +276,7 @@ void RunningState::threadProc(RunningState *state) {
                     // Too much buffered: poll a little slower.
                     pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
                 }
-                if (driftBuffered.latencyMean) state->updateTrayTooltip(driftBuffered.latencyMean);
+                if (driftBuffered.latencyMean) state->updateTrayTooltip(*graph, driftBuffered.latencyMean);
             }
         }
 
@@ -348,7 +360,7 @@ void RunningState::threadProc(RunningState *state) {
             }
 
             // Add additional sources
-            state->_graph->renderSources(currentOutputFrame, &outputBuffer);
+            if (graph) graph->renderSources(currentOutputFrame, &outputBuffer);
 
             // TODO: add additional processing
 
@@ -357,7 +369,7 @@ void RunningState::threadProc(RunningState *state) {
             // Output
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Pushing outputs");
-                state->_graph->pushSamples(outputBuffer, hostTime);
+                if (graph) graph->pushSamples(outputBuffer, hostTime);
             }
             currentOutputFrame += bufferSize;
 
@@ -383,5 +395,9 @@ void RunningState::threadProc(RunningState *state) {
         Sleep(0);
     }
 
+    if (state->_resetThread.joinable()) {
+        state->_resetThread.join();
+        state->_graph = std::move(state->_resetGraph);
+    }
     timeEndPeriod(tcaps.wPeriodMin);
 }
