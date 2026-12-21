@@ -35,13 +35,9 @@ endif ()
 add_subdirectory(Source/tracy)
 
 
-# Main driver
-add_library(trgkASIO SHARED
+# Driver code without the DLL entry points, shared by the DLL and the tests.
+add_library(trgkASIOCore STATIC
         Source/lib/r8brain_free_src/r8bbase.cpp
-
-        Source/dllentry/dllmain.cpp
-        Source/dllentry/register.cpp
-        Source/dllentry/COMBaseClasses.cpp
 
         Source/utils/logger.cpp
         Source/utils/BackgroundLogSink.cpp
@@ -76,21 +72,29 @@ add_library(trgkASIO SHARED
         Source/audioInputs/keyboardClap/ClapRenderer.cpp
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioOutputs/WASAPIOutput/WASAPIOutputEvent.cpp
-        Source/audioOutputs/WASAPIOutput/createOutputIAudioClient.cpp
+        Source/audioOutputs/WASAPIOutput/createOutputIAudioClient.cpp)
 
-        Source/res/resource.rc
-        Source/TrgkASIO.def)
-
-target_compile_definitions(trgkASIO PRIVATE UNICODE _UNICODE)
-target_include_directories(trgkASIO PRIVATE
+target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)
+target_include_directories(trgkASIOCore PUBLIC
+        Source
         Source/lib/ASIOSDK/common
         Source/include
         Source/tracy/public
         )
-target_link_libraries(trgkASIO PUBLIC Avrt.lib winmm.lib comctl32.lib)
+target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib)
 if (TRACY_ENABLE)
-    target_link_libraries(trgkASIO PUBLIC Tracy::TracyClient)
+    target_link_libraries(trgkASIOCore PUBLIC Tracy::TracyClient)
 endif ()
+
+# Main driver
+add_library(trgkASIO SHARED
+        Source/dllentry/dllmain.cpp
+        Source/dllentry/register.cpp
+        Source/dllentry/COMBaseClasses.cpp
+
+        Source/res/resource.rc
+        Source/TrgkASIO.def)
+target_link_libraries(trgkASIO PRIVATE trgkASIOCore)
 
 add_custom_target(BuildAll)
 add_dependencies(BuildAll trgkASIO)
