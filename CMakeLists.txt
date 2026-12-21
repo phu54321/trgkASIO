@@ -69,6 +69,7 @@ add_library(trgkASIOCore STATIC
         Source/TrgkASIOImpl.cpp
         Source/PreparedState.cpp
         Source/RunningState.cpp
+        Source/OutputGraph.cpp
         Source/DriftController.cpp
         Source/MixLevel.cpp
         Source/audioInputs/keyboardClap/ClapRenderer.cpp

@@ -198,7 +198,7 @@ ASIOError TrgkASIOImpl::createBuffers(
 
 long TrgkASIOImpl::predictOutputLatency() const {
     auto pref = loadPrefForMainOutput();
-    auto main = RunningState::mainOutputBackend(*pref, _mainDevice, _bufferSize, _sampleRate);
+    auto main = OutputGraph::mainOutputBackend(*pref, _mainDevice, _bufferSize, _sampleRate);
     if (main.backend == OutputBackend::WdmKsDirect) {
         // A block filled in one bufferSwitch is written into the device at the
         // next one, into the half that just played, and plays after the other half.

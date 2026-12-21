@@ -30,8 +30,7 @@
 #include "utils/WASAPIUtils.h"
 #include "MessageWindow/MessageWindow.h"
 #include "MessageWindow/KeyDownListener.h"
-#include "audioInputs/AudioSource.h"
-#include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
+#include "OutputGraph.h"
 #include "utils/SynchronizedClock.h"
 #include <atomic>
 #include <thread>
@@ -39,22 +38,11 @@
 #include <condition_variable>
 #include <tracy/Tracy.hpp>
 
-class WASAPIOutputLoopbackSource;
-
-struct StreamConfig {
-    int sampleRate;
-    int bufferSize;
-    // Fixed for the driver's lifetime; the host sized its buffers for it.
-    int channelCount;
-    // Hard reset keeps it, by device ID. The other outputs come from the settings.
-    IMMDevicePtr mainDevice;
-};
-
 /**
  * Driver state between ASIO start() and stop().
  *
- * Owns the audio engine: output devices (opened on construction),
- * additional sources, the tray icon, and the poll thread. The poll thread
+ * Owns the OutputGraph (the output devices and additional sources, opened on
+ * construction and replaced on hard reset), the tray icon, and the poll thread. The poll thread
  * pulls one buffer from the host per ASIO buffer period, mixes in the
  * additional sources and pushes the result to the outputs that have started.
  *
@@ -99,36 +87,8 @@ public:
      */
     static double expectedOutputLatency(long bufferSize, long takeFrames, long queuedAtTake, int sampleRate);
 
-    struct MainOutputBackend {
-        OutputBackend backend;
-        // Requested WDM-KS buffer size, from durationOverride or the default.
-        size_t wdmKsBufferFrames;
-    };
-
-    /** The backend the device uses as the main output, from its per-device settings. */
-    static MainOutputBackend mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device,
-                                               long bufferSize, int sampleRate);
-
 private:
     void signalStop();
-
-    /**
-     * @return null if the main output fails to open through WDM-KS, after notifying the user
-     * @throws AppException if the device cannot be opened otherwise.
-     */
-    AudioOutputPtr openOutput(int index, const IMMDevicePtr &device);
-
-    /**
-     * Resolves the targets after the first in _pref and appends them to _outputList,
-     * null for those that fail to open.
-     */
-    void openOtherOutputs();
-
-    /**
-     * Creates the additional sources in _pref (keyboard clap, loopback input).
-     * Sources that fail to start are skipped.
-     */
-    void openSources();
 
     /**
      * Shows the stream format, and the main output latency once measured,
@@ -153,14 +113,9 @@ private:
 
     std::thread _pollThread;
 
-    std::vector<std::shared_ptr<AudioSource>> _sources;
-    // Also in _sources.
-    std::shared_ptr<WASAPIOutputLoopbackSource> _loopbackSource;
-
-    std::vector<AudioOutputPtr> _outputList;
-    // Always _outputList[0], both possibly null after a hard reset.
-    AudioOutputPtr _mainOutput;
     MessageWindow _msgWindow;
+    // Never null. Replaced as a whole on hard reset.
+    std::unique_ptr<OutputGraph> _graph;
     KeyDownListener _keyListener;
 
     static void threadProc(RunningState *state);
