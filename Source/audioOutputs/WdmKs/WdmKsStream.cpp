@@ -88,7 +88,8 @@ std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pD
                       deviceId, pin.pinId, pin.name, pin.filterPath, stream->name(), stream->halfFrames());
         if (stream->halfFrames() != halfFrames) {
             stream->close();
-            throw AppException("WDM-KS: the driver changed the buffer size");
+            throw AppException(fmt::format("WDM-KS: the driver made the halves {} frames, not {}",
+                                           stream->halfFrames(), halfFrames));
         }
         return stream;
     }
