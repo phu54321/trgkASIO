@@ -42,6 +42,8 @@
 #include "audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.h"
 
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
+#include "audioOutputs/WaveRT/WaveRTOutput.h"
+#include "utils/AppException.h"
 #include "utils/accurateTime.h"
 #include <tracy/Tracy.hpp>
 #include "res/resource.h"
@@ -61,6 +63,8 @@ namespace {
     // moves the minimum by N.
     constexpr double kDriftTargetMarginSec = 0.001;
     constexpr double kDriftUpdateSec = 1;
+    // WaveRT buffer for devices without a durationOverride.
+    constexpr double kDefaultWaveRTBufferSec = 0.006;
 
     /**
      * Loads the settings file, keeping `channelCount` whatever the file says.
@@ -133,8 +137,40 @@ RunningState::~RunningState() {
 }
 
 
-std::shared_ptr<WASAPIOutputEvent>
-RunningState::openOutput(int index, const IMMDevicePtr &device) {
+RunningState::MainOutputBackend
+RunningState::mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device, long bufferSize, int sampleRate) {
+    auto deviceId = getDeviceId(device);
+    auto friendlyName = getDeviceFriendlyName(device);
+    MainOutputBackend result{OutputBackend::WASAPI, 0};
+    if (auto backend = findDeviceSetting(pref.outputBackend, deviceId, friendlyName)) {
+        result.backend = *backend;
+    }
+    if (result.backend == OutputBackend::WaveRT) {
+        auto duration = findDeviceSetting(pref.durationOverride, deviceId, friendlyName);
+        // durationOverride is in 100ns units.
+        result.waveRTBufferFrames = duration
+                                    ? (size_t) std::lround((double) *duration * sampleRate / 1e7)
+                                    : (size_t) std::lround(kDefaultWaveRTBufferSec * sampleRate);
+    } else if (result.backend == OutputBackend::WaveRTDirect) {
+        result.waveRTBufferFrames = 2 * (size_t) bufferSize;
+    }
+    return result;
+}
+
+AudioOutputPtr RunningState::openOutput(int index, const IMMDevicePtr &device) {
+    if (index == 0) {
+        auto main = mainOutputBackend(*_pref, device, _config.bufferSize, _config.sampleRate);
+        if (main.backend == OutputBackend::WaveRT) {
+            mainlog->info(L"[RunningState] Main output through WaveRT, buffer {} frames", main.waveRTBufferFrames);
+            // (*) below
+            return std::make_shared<WaveRTOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
+                                                  main.waveRTBufferFrames, _clock);
+        }
+        if (main.backend == OutputBackend::WaveRTDirect) {
+            throw AppException("wavert-direct is not implemented yet");
+        }
+    }
+
     auto mode = (index == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
     // (*) Since we're passing a reference to _clock to all outputs,
     // they must be cleared explicitly on the destructor before _clock is destructed.

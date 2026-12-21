@@ -197,10 +197,22 @@ ASIOError TrgkASIOImpl::createBuffers(
 }
 
 long TrgkASIOImpl::predictOutputLatency() const {
+    auto pref = loadPrefForMainOutput();
+    auto main = RunningState::mainOutputBackend(*pref, _mainDevice, _bufferSize, _sampleRate);
+    if (main.backend == OutputBackend::WaveRT) {
+        // Each notification takes what played since the previous one, half a buffer,
+        // with the other half still to play. Uses the requested buffer size, which
+        // the driver may adjust.
+        auto half = (long) main.waveRTBufferFrames / 2;
+        auto latency = lround(RunningState::expectedOutputLatency(_bufferSize, half, half, _sampleRate));
+        mainlog->info("Predicted output latency {} frames (WaveRT buffer {})", latency, main.waveRTBufferFrames);
+        return latency;
+    }
+
     // The main output opens only on start(), so open it once here for its buffer size.
     std::shared_ptr<IAudioClient> client;
     UINT32 outputBufferSize = 0;
-    if (!FindOutputStreamFormat(_mainDevice, loadPrefForMainOutput(), _sampleRate, WASAPIMode::Exclusive,
+    if (!FindOutputStreamFormat(_mainDevice, pref, _sampleRate, WASAPIMode::Exclusive,
                                 nullptr, &client)
         || FAILED(client->GetBufferSize(&outputBufferSize))) {
         mainlog->warn("Cannot open the main output to predict its latency");

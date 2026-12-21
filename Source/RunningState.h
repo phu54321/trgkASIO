@@ -99,13 +99,23 @@ public:
      */
     static double expectedOutputLatency(long bufferSize, long takeFrames, long queuedAtTake, int sampleRate);
 
+    struct MainOutputBackend {
+        OutputBackend backend;
+        // Requested WaveRT buffer size, from durationOverride or the default.
+        size_t waveRTBufferFrames;
+    };
+
+    /** The backend the device uses as the main output, from its per-device settings. */
+    static MainOutputBackend mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device,
+                                               long bufferSize, int sampleRate);
+
 private:
     void signalStop();
 
     /**
      * @throws AppException if the device cannot be opened.
      */
-    std::shared_ptr<WASAPIOutputEvent> openOutput(int index, const IMMDevicePtr &device);
+    AudioOutputPtr openOutput(int index, const IMMDevicePtr &device);
 
     /**
      * Resolves the targets after the first in _pref and appends them to _outputList,
