@@ -97,6 +97,13 @@ public:
    */
   virtual bool hostClockTick() { return true; }
 
+  /**
+   * Whether the output has stopped and asks to be opened again, which a hard
+   * reset does. For outputs that can't reopen themselves without stalling the
+   * poll thread. Thread-safe.
+   */
+  virtual bool needsReopen() const { return false; }
+
 protected:
   const int _channelNum;
   const int _sampleRate;

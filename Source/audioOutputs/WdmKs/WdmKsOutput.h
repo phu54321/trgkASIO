@@ -44,7 +44,9 @@
  *
  * In direct mode each half is one ASIO buffer, the device events drive the
  * host's callbacks through hostClockEvent(), and pushSamples() writes each
- * block straight into the half that just played.
+ * block straight into the half that just played. As the poll thread handles
+ * the events, the output stops and asks to be reopened (needsReopen())
+ * instead of starting the pin over itself.
  */
 class WdmKsOutput : public AudioOutput {
 public:
@@ -96,6 +98,8 @@ public:
 
     bool hostClockTick() override;
 
+    bool needsReopen() const override { return _reopenRequested; }
+
 private:
     // Opens the first render pin that can be opened.
     void openStream();
@@ -103,6 +107,8 @@ private:
     void startStream();
     // Opens the pin afresh after the halves got out of step.
     void restartStream();
+    // Starts the pin over, or in direct mode stops and asks to be reopened.
+    void recover();
     /** Returns false if the stream restarted instead, or failed to. */
     bool onPlayed();
     // Fills the half that just played from the ring buffer, or with silence.
@@ -129,6 +135,7 @@ private:
     std::unique_ptr<OutputRing> _ring;
     std::atomic<int64_t> _playedSampleCount = 0;
     std::atomic<bool> _started = false;
+    std::atomic<bool> _reopenRequested = false;
 
     struct ClockSample {
         double time;    // seconds, system clock

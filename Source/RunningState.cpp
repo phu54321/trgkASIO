@@ -261,6 +261,7 @@ void RunningState::threadProc(RunningState *state) {
         // With a main output that drives the host's callbacks, the poll clock and
         // the drift control are not used.
         AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
+        if (mainOutput && mainOutput->needsReopen()) state->requestHardReset();
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
 
         if (driftUpdateBlock.due() && mainOutput) {

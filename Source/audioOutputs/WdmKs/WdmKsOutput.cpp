@@ -186,6 +186,17 @@ void WdmKsOutput::restartStream() {
     }
 }
 
+void WdmKsOutput::recover() {
+    if (!_direct) {
+        restartStream();
+        return;
+    }
+    // Reopening the pin here would hold up the host's callbacks.
+    mainlog->warn(L"{} WDM-KS direct: stopping, asking for the outputs to be reopened", _deviceId);
+    _started = false;
+    _reopenRequested = true;
+}
+
 bool WdmKsOutput::onPlayed() {
     double now = accurateTime();
     double interval = now - _lastPlayedTime;
@@ -195,9 +206,9 @@ bool WdmKsOutput::onPlayed() {
     // was missed. When both halves share an event, the halves are then out of
     // step, and only a fresh start brings them back.
     if (_stream->sharesOneEvent() && interval * _sampleRate > (double) (2 * _halfFrames)) {
-        mainlog->warn(L"{} WDM-KS: {:.2f}ms since the previous event (buffer {:.2f}ms), restarting the pin",
+        mainlog->warn(L"{} WDM-KS: {:.2f}ms since the previous event (buffer {:.2f}ms)",
                       _deviceId, interval * 1000, 1000.0 * 2 * _halfFrames / _sampleRate);
-        restartStream();
+        recover();
         return false;
     }
 
@@ -228,9 +239,9 @@ void WdmKsOutput::fillHalf() {
         mainlog->warn(L"{} [----------] Skipped pushing to WDM-KS", _deviceId);
     }
     if (error != ERROR_SUCCESS) {
-        mainlog->error(L"{} WDM-KS: {} failed ({}), restarting the pin", _deviceId,
+        mainlog->error(L"{} WDM-KS: {} failed ({})", _deviceId,
                        utf8_to_wstring(_stream->failedStep()), error);
-        restartStream();
+        recover();
     }
 }
 
