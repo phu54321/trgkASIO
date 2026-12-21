@@ -199,6 +199,12 @@ ASIOError TrgkASIOImpl::createBuffers(
 long TrgkASIOImpl::predictOutputLatency() const {
     auto pref = loadPrefForMainOutput();
     auto main = RunningState::mainOutputBackend(*pref, _mainDevice, _bufferSize, _sampleRate);
+    if (main.backend == OutputBackend::WaveRTDirect) {
+        // A block filled in one bufferSwitch is written into the device at the
+        // next one, into the half that just played, and plays after the other half.
+        mainlog->info("Predicted output latency {} frames (WaveRT direct)", 2 * _bufferSize);
+        return 2 * _bufferSize;
+    }
     if (main.backend == OutputBackend::WaveRT) {
         // Each notification takes what played since the previous one, half a buffer,
         // with the other half still to play. Uses the requested buffer size, which

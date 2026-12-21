@@ -40,12 +40,17 @@
  * alternating halves, so the buffer is always one half ahead. A whole buffer
  * without a notification means one was missed, and the pin starts over.
  *
- * A play thread fills each half from the ring buffer.
+ * Normally a play thread fills each half from the ring buffer.
+ *
+ * In direct mode the buffer is twice the ASIO buffer, the notifications drive
+ * the host's callbacks through hostClockEvent(), and pushSamples() writes each
+ * block straight into the half that just played.
  */
 class WaveRTOutput : public AudioOutput {
 public:
     /**
-     * @param bufferFrames requested cyclic buffer size; the driver may adjust it
+     * @param bufferFrames requested cyclic buffer size; the driver may adjust
+     *        it, except in direct mode, where it must be 2 * inputBufferSize
      * @throws AppException if the device can't be opened through WaveRT
      */
     WaveRTOutput(const std::shared_ptr<IMMDevice> &pDevice,
@@ -53,6 +58,7 @@ public:
                  int sampleRate,
                  UINT32 inputBufferSize,
                  size_t bufferFrames,
+                 bool direct,
                  SynchronizedClock &clock);
 
     ~WaveRTOutput() override;
@@ -61,7 +67,7 @@ public:
 
     bool started() override { return _started; }
 
-    const wchar_t *backendName() const override { return L"WaveRT"; }
+    const wchar_t *backendName() const override { return _direct ? L"WaveRT direct" : L"WaveRT"; }
 
     size_t deviceBufferFrames() const override { return _bufferFrames; }
 
@@ -81,6 +87,10 @@ public:
      */
     std::optional<double> deviceRatePpm() override;
 
+    HANDLE hostClockEvent() override { return _direct ? _pin.notificationEvent() : nullptr; }
+
+    bool hostClockTick() override;
+
 private:
     // Opens the first render pin that can be opened and allocates its buffer.
     void openPin();
@@ -96,9 +106,11 @@ private:
     // Fills the half that just played from the ring buffer, or with silence.
     void fillHalf();
 
+    const bool _direct;
     const UserPrefPtr _pref;
     const size_t _requestedBufferFrames;
-    // Play thread only.
+    // Used by the thread that handles notifications: the play thread, or the
+    // poll thread in direct mode.
     std::unique_ptr<WaveRTCursor> _cursor;
     double _lastNotificationTime = 0;
 

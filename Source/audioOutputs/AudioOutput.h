@@ -21,6 +21,7 @@
 #ifndef TRGKASIO_AUDIOOUTPUT_H
 #define TRGKASIO_AUDIOOUTPUT_H
 
+#include <Windows.h>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -82,6 +83,19 @@ public:
    * unknown. Thread-safe.
    */
   virtual std::optional<double> deviceRatePpm() = 0;
+
+  /**
+   * For an output whose device clock drives the host's callbacks directly:
+   * the event that signals when the host should run one. Null for outputs fed
+   * through the ring buffer, which follow the poll thread's own clock.
+   */
+  virtual HANDLE hostClockEvent() { return nullptr; }
+
+  /**
+   * Called by the poll thread when hostClockEvent() signals. Returns whether
+   * the host should run a callback now, false for a spurious signal.
+   */
+  virtual bool hostClockTick() { return true; }
 
 protected:
   const int _channelNum;

@@ -53,8 +53,9 @@ WaveRTOutput::WaveRTOutput(const std::shared_ptr<IMMDevice> &pDevice,
                            int sampleRate,
                            UINT32 inputBufferSize,
                            size_t bufferFrames,
+                           bool direct,
                            SynchronizedClock &clock)
-        : AudioOutput(pref->channelCount, sampleRate), _pref(pref),
+        : AudioOutput(pref->channelCount, sampleRate), _direct(direct), _pref(pref),
           _requestedBufferFrames(bufferFrames), _pDevice(pDevice),
           _inputBufferSize(inputBufferSize), _clock(clock) {
     ZoneScoped;
@@ -69,8 +70,12 @@ WaveRTOutput::WaveRTOutput(const std::shared_ptr<IMMDevice> &pDevice,
     _ring = std::make_unique<OutputRing>(_channelNum, sampleRate, _inputBufferSize,
                                          (_inputBufferSize + _bufferFrames) * 2);
 
-    _stopEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    _playThread = std::thread(&WaveRTOutput::playThread, this);
+    if (_direct) {
+        startStream();
+    } else {
+        _stopEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+        _playThread = std::thread(&WaveRTOutput::playThread, this);
+    }
 }
 
 WaveRTOutput::~WaveRTOutput() {
@@ -130,6 +135,10 @@ void WaveRTOutput::allocateBuffer() {
                   _pin.fifoBytes());
     if (_bufferFrames < 2 || _bufferFrames % 2) {
         throw AppException("WaveRT: the driver gave a buffer that doesn't split into halves");
+    }
+    // In direct mode each notification must come one ASIO buffer after the previous one.
+    if (_direct && _bufferFrames != 2 * (size_t) _inputBufferSize) {
+        throw AppException("WaveRT direct: the driver changed the buffer size");
     }
 }
 
@@ -230,7 +239,14 @@ void WaveRTOutput::pushSamples(const std::vector<std::vector<int32_t>> &buffer, 
     }
     if (!_ring->push(buffer, hostTime)) {
         mainlog->warn(L"{} [++++++++++] Write overflow!", _deviceId);
+        return;
     }
+    // The block just pushed is exactly the half that just played.
+    if (_direct) fillHalf();
+}
+
+bool WaveRTOutput::hostClockTick() {
+    return _started && onNotification();
 }
 
 std::optional<double> WaveRTOutput::deviceRatePpm() {

@@ -65,6 +65,8 @@ namespace {
     constexpr double kDriftUpdateSec = 1;
     // WaveRT buffer for devices without a durationOverride.
     constexpr double kDefaultWaveRTBufferSec = 0.006;
+    // Wakes up to check for stop and reset requests when the host clock stalls.
+    constexpr DWORD kHostClockWaitMs = 100;
 
     /**
      * Loads the settings file, keeping `channelCount` whatever the file says.
@@ -160,14 +162,13 @@ RunningState::mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device
 AudioOutputPtr RunningState::openOutput(int index, const IMMDevicePtr &device) {
     if (index == 0) {
         auto main = mainOutputBackend(*_pref, device, _config.bufferSize, _config.sampleRate);
-        if (main.backend == OutputBackend::WaveRT) {
-            mainlog->info(L"[RunningState] Main output through WaveRT, buffer {} frames", main.waveRTBufferFrames);
+        if (main.backend != OutputBackend::WASAPI) {
+            bool direct = main.backend == OutputBackend::WaveRTDirect;
+            mainlog->info(L"[RunningState] Main output through WaveRT{}, buffer {} frames",
+                          direct ? L" direct" : L"", main.waveRTBufferFrames);
             // (*) below
             return std::make_shared<WaveRTOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
-                                                  main.waveRTBufferFrames, _clock);
-        }
-        if (main.backend == OutputBackend::WaveRTDirect) {
-            throw AppException("wavert-direct is not implemented yet");
+                                                  main.waveRTBufferFrames, direct, _clock);
         }
     }
 
@@ -404,17 +405,23 @@ void RunningState::threadProc(RunningState *state) {
             lastPollTime = accurateTime();
         }
 
+        // With a main output that drives the host's callbacks, the poll clock and
+        // the drift control are not used.
+        HANDLE hostClock = state->_mainOutput ? state->_mainOutput->hostClockEvent() : nullptr;
+
         if (driftUpdateBlock.due() && state->_mainOutput) {
             if (auto buffered = state->_mainOutput->takeBufferedBeforeLoad()) {
                 driftBuffered = *buffered;
                 latencyMaxSinceLog = std::max(latencyMaxSinceLog, buffered->latencyMax.value_or(0));
-                driftTarget = mainRingFillTarget(bufferSize,
-                                                 (long) state->_mainOutput->takeFrames(),
-                                                 state->_config.sampleRate);
-                deviceRatePpm = state->_mainOutput->deviceRatePpm();
-                double driftPpm = drift.update(driftBuffered.mean, driftTarget, deviceRatePpm);
-                // Too much buffered: poll a little slower.
-                pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
+                if (!hostClock) {
+                    driftTarget = mainRingFillTarget(bufferSize,
+                                                     (long) state->_mainOutput->takeFrames(),
+                                                     state->_config.sampleRate);
+                    deviceRatePpm = state->_mainOutput->deviceRatePpm();
+                    double driftPpm = drift.update(driftBuffered.mean, driftTarget, deviceRatePpm);
+                    // Too much buffered: poll a little slower.
+                    pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
+                }
                 if (driftBuffered.latencyMean) state->updateTrayTooltip(driftBuffered.latencyMean);
             }
         }
@@ -429,27 +436,40 @@ void RunningState::threadProc(RunningState *state) {
                               latencyMaxSinceLog * msPerFrame);
             }
             latencyMaxSinceLog = 0;
-            mainlog->info("[RunningState::threadProc] Main output ring buffer at buffer events: "
-                          "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.1f}ppm, "
-                          "device clock {}",
-                          driftBuffered.mean, driftTarget, driftBuffered.min, drift.ppm(),
-                          deviceRatePpm ? fmt::format("{:+.1f}ppm", *deviceRatePpm) : "not measured");
+            if (!hostClock) {
+                mainlog->info("[RunningState::threadProc] Main output ring buffer at buffer events: "
+                              "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.1f}ppm, "
+                              "device clock {}",
+                              driftBuffered.mean, driftTarget, driftBuffered.min, drift.ppm(),
+                              deviceRatePpm ? fmt::format("{:+.1f}ppm", *deviceRatePpm) : "not measured");
+            }
         }
         mainLoopCounter.tick();
 
         std::unique_lock lock(state->_clockStateLock);
         if (!shouldPoll && !state->_pollStop) {
             lock.unlock();
-            // Relative due time in 100ns units; zero would mean an absolute time.
-            LARGE_INTEGER due;
-            due.QuadPart = -(LONGLONG) ((lastPollTime + pollInterval - accurateTime()) * 1e7);
-            if (due.QuadPart >= 0) {
-                // The deadline has passed.
-            } else if (pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE)) {
-                HANDLE handles[2] = {state->_clock.event(), pollTimer.get()};
-                WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+            if (hostClock) {
+                // Other outputs tick _clock too, which only wakes the loop.
+                HANDLE handles[2] = {hostClock, state->_clock.event()};
+                if (WaitForMultipleObjects(2, handles, FALSE, kHostClockWaitMs) == WAIT_OBJECT_0) {
+                    shouldPoll = state->_mainOutput->hostClockTick();
+                }
+                // If the output stops, the poll clock takes over from now
+                // instead of catching up on every period since it started.
+                lastPollTime = accurateTime();
             } else {
-                state->_clock.wait_for(1);
+                // Relative due time in 100ns units; zero would mean an absolute time.
+                LARGE_INTEGER due;
+                due.QuadPart = -(LONGLONG) ((lastPollTime + pollInterval - accurateTime()) * 1e7);
+                if (due.QuadPart >= 0) {
+                    // The deadline has passed.
+                } else if (pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE)) {
+                    HANDLE handles[2] = {state->_clock.event(), pollTimer.get()};
+                    WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+                } else {
+                    state->_clock.wait_for(1);
+                }
             }
             lock.lock();
         }
@@ -510,8 +530,8 @@ void RunningState::threadProc(RunningState *state) {
             }
         }
 
-        // Timekeeping
-        {
+        // Timekeeping for the poll clock
+        if (!hostClock) {
             auto currentTime = accurateTime();
             auto targetTime = lastPollTime + pollInterval;
             mainlog->trace("checkPollTimer: current {:.6f} last {:.6f} interval {:.6f}",
