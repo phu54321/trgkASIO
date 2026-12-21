@@ -24,6 +24,7 @@
 #include "../res/resource.h"
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <spdlog/fmt/fmt.h>
@@ -33,18 +34,53 @@
 #include "../utils/WASAPIUtils.h"
 #include "../utils/logger.h"
 #include "../utils/dpiRaii.h"
+#include "../utils/utf8convert.h"
+
+// One device's entries in UserPref::durationOverride and UserPref::outputBackend.
+struct DeviceOutputSetting {
+    std::wstring deviceId;
+    std::optional<int> duration;
+    OutputBackend backend = OutputBackend::WASAPI;
+};
+
+// Table lines look like "device: 30000", "device: 40000 [wavert]" or "device: [wavert-direct]".
+static std::wstring formatSettingLine(const std::wstring &deviceName, const DeviceOutputSetting &setting) {
+    auto line = deviceName + L":";
+    if (setting.duration) line += fmt::format(L" {}", *setting.duration);
+    if (setting.backend != OutputBackend::WASAPI) {
+        line += fmt::format(L" [{}]", utf8_to_wstring(outputBackendName(setting.backend)));
+    }
+    return line;
+}
 
 ////////////////////
 
 struct OutputLatencyEntry {
-    std::wstring deviceId;
-    int duration;
+    DeviceOutputSetting setting;
     int minimumBufferDuration = 0;
     int defaultBufferDuration = 0;
+    std::string durationText;
     std::vector<IMMDevicePtr> deviceList;
     std::vector<std::wstring> deviceIdList;
     std::vector<std::wstring> friendlyNameList;
 };
+
+// Shows the controls and the hint that apply to the selected backend.
+static void updateBackendControls(HWND hWnd) {
+    auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    auto backend = (OutputBackend) ComboBox_GetCurSel(GetDlgItem(hWnd, IDC_OUTPUT_BACKEND));
+    bool wasapi = backend == OutputBackend::WASAPI;
+    EnableWindow(GetDlgItem(hWnd, IDC_EDIT_DURATION), backend != OutputBackend::WaveRTDirect);
+    EnableWindow(GetDlgItem(hWnd, IDB_USE_MINIMUM_DURATION), wasapi);
+    EnableWindow(GetDlgItem(hWnd, IDB_USE_DEFAULT_DURATION), wasapi);
+    if (backend == OutputBackend::WaveRT) {
+        SetDlgItemTextW(hWnd, IDC_DEVICE_DURATION, L"WaveRT buffer. 0 for the default, 60000");
+    } else if (backend == OutputBackend::WaveRTDirect) {
+        SetDlgItemTextW(hWnd, IDC_DEVICE_DURATION, L"Buffer is twice the ASIO buffer");
+    } else {
+        SetDlgItemTextA(hWnd, IDC_DEVICE_DURATION, entryPtr->durationText.c_str());
+    }
+}
 
 static LPCWSTR listSeparator = L"----------------";
 
@@ -87,14 +123,22 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                 SendMessageW(hDeviceList, CB_ADDSTRING, 0, (LPARAM) deviceFriendlyName.c_str());
             }
 
-            // A connected device shows by its name.
-            auto known = std::find(entryPtr->deviceIdList.begin(), entryPtr->deviceIdList.end(), entryPtr->deviceId);
-            if (known != entryPtr->deviceIdList.end()) {
-                ComboBox_SetCurSel(hDeviceList, known - entryPtr->deviceIdList.begin());
-            } else {
-                SetDlgItemTextW(hWnd, IDC_DEVICE, entryPtr->deviceId.c_str());
+            // In OutputBackend order.
+            auto hBackend = GetDlgItem(hWnd, IDC_OUTPUT_BACKEND);
+            for (auto name: {L"WASAPI exclusive", L"WaveRT (experimental)", L"WaveRT direct (experimental)"}) {
+                SendMessageW(hBackend, CB_ADDSTRING, 0, (LPARAM) name);
             }
-            SetDlgItemInt(hWnd, IDC_EDIT_DURATION, entryPtr->duration, TRUE);
+            ComboBox_SetCurSel(hBackend, (int) entryPtr->setting.backend);
+
+            // A connected device shows by its name.
+            const auto &ids = entryPtr->deviceIdList;
+            auto known = std::find(ids.begin(), ids.end(), entryPtr->setting.deviceId);
+            if (known != ids.end()) {
+                ComboBox_SetCurSel(hDeviceList, known - ids.begin());
+            } else {
+                SetDlgItemTextW(hWnd, IDC_DEVICE, entryPtr->setting.deviceId.c_str());
+            }
+            SetDlgItemInt(hWnd, IDC_EDIT_DURATION, entryPtr->setting.duration.value_or(0), TRUE);
 
             SendMessageW(hWnd, WM_COMMAND, MAKEWPARAM(IDC_DEVICE, CBN_EDITUPDATE), (LPARAM) hDeviceList);
 
@@ -171,9 +215,14 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                         entryPtr->defaultBufferDuration = 0;
                     }
 
-                    SetDlgItemTextA(hWnd, IDC_DEVICE_DURATION, durationText.c_str());
+                    entryPtr->durationText = durationText;
+                    updateBackendControls(hWnd);
                     return TRUE;
                 }
+
+                case IDC_OUTPUT_BACKEND:
+                    if (HIWORD(wParam) == CBN_SELCHANGE) updateBackendControls(hWnd);
+                    return TRUE;
 
                 case IDB_USE_MINIMUM_DURATION: {
                     auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
@@ -198,8 +247,18 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                 case IDOK: {
                     auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
-                    entryPtr->deviceId = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
-                    entryPtr->duration = (int) GetDlgItemInt(hWnd, IDC_EDIT_DURATION, nullptr, TRUE);
+                    auto &setting = entryPtr->setting;
+                    setting.deviceId = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
+                    setting.backend = (OutputBackend) ComboBox_GetCurSel(GetDlgItem(hWnd, IDC_OUTPUT_BACKEND));
+                    auto duration = (int) GetDlgItemInt(hWnd, IDC_EDIT_DURATION, nullptr, TRUE);
+                    // WASAPI entries always carry a duration, as before. WaveRT uses its
+                    // default for 0, and direct mode has none.
+                    if (setting.backend == OutputBackend::WASAPI ||
+                        (setting.backend == OutputBackend::WaveRT && duration > 0)) {
+                        setting.duration = duration;
+                    } else {
+                        setting.duration = std::nullopt;
+                    }
                     entryPtr->deviceList.clear();
 
                     EndDialog(hWnd, TRUE);
@@ -224,8 +283,8 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
 }
 
 
-static BOOL PromptOutputOverrideEntry(HINSTANCE hInstance, HWND hWndParent, std::wstring *deviceName, int *duration) {
-    OutputLatencyEntry entry{*deviceName, *duration};
+static BOOL PromptOutputOverrideEntry(HINSTANCE hInstance, HWND hWndParent, DeviceOutputSetting *setting) {
+    OutputLatencyEntry entry{*setting};
     DpiRAII dpiRaii;
     auto ret = DialogBoxParam(
             hInstance,
@@ -235,8 +294,7 @@ static BOOL PromptOutputOverrideEntry(HINSTANCE hInstance, HWND hWndParent, std:
             (LPARAM) &entry);
 
     if (ret) {
-        *deviceName = entry.deviceId;
-        *duration = entry.duration;
+        *setting = entry.setting;
     }
 
     return ret;
@@ -245,26 +303,21 @@ static BOOL PromptOutputOverrideEntry(HINSTANCE hInstance, HWND hWndParent, std:
 ////////////////////
 
 namespace {
-    struct OverrideRow {
-        std::wstring deviceKey;
-        int duration;
-    };
-
     struct OverrideTable {
         UserPrefPtr pref;
         // Each list item's data indexes this, as the list sorts its items.
-        std::vector<OverrideRow> rows;
+        std::vector<DeviceOutputSetting> rows;
         std::map<std::wstring, std::wstring> connectedIdToName;
         std::set<std::wstring> connectedNames;
 
-        std::wstring rowText(const OverrideRow &row) const {
-            auto it = connectedIdToName.find(row.deviceKey);
-            if (it != connectedIdToName.end()) return fmt::format(L"{}: {}", it->second, row.duration);
-            if (connectedNames.count(row.deviceKey)) return fmt::format(L"{}: {}", row.deviceKey, row.duration);
-            return fmt::format(L"(not connected) {}: {}", row.deviceKey, row.duration);
+        std::wstring rowText(const DeviceOutputSetting &row) const {
+            auto it = connectedIdToName.find(row.deviceId);
+            if (it != connectedIdToName.end()) return formatSettingLine(it->second, row);
+            if (connectedNames.count(row.deviceId)) return formatSettingLine(row.deviceId, row);
+            return formatSettingLine(L"(not connected) " + row.deviceId, row);
         }
 
-        void addRow(HWND hTable, OverrideRow row) {
+        void addRow(HWND hTable, DeviceOutputSetting row) {
             auto text = rowText(row);
             auto index = SendMessageW(hTable, LB_ADDSTRING, 0, (LPARAM) text.c_str());
             if (index < 0) return;
@@ -272,7 +325,7 @@ namespace {
             rows.push_back(std::move(row));
         }
 
-        OverrideRow &rowAt(HWND hTable, int index) {
+        DeviceOutputSetting &rowAt(HWND hTable, int index) {
             return rows[(size_t) SendMessageW(hTable, LB_GETITEMDATA, index, 0)];
         }
     };
@@ -290,9 +343,19 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
                 table->connectedNames.insert(name);
             }
 
+            const auto &pref = table->pref;
+            std::map<std::wstring, DeviceOutputSetting> settings;
+            for (const auto &it: pref->durationOverride) {
+                settings[it.first].deviceId = it.first;
+                settings[it.first].duration = it.second;
+            }
+            for (const auto &it: pref->outputBackend) {
+                settings[it.first].deviceId = it.first;
+                settings[it.first].backend = it.second;
+            }
             auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
-            for (const auto &it: table->pref->durationOverride) {
-                table->addRow(hTable, {it.first, it.second});
+            for (const auto &it: settings) {
+                table->addRow(hTable, it.second);
             }
 
             return TRUE;
@@ -312,22 +375,25 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
                     return TRUE;
 
                 case IDOK: {
-                    std::map<std::wstring, int> durationOverride;
+                    std::map<std::wstring, int> durations;
+                    std::map<std::wstring, OutputBackend> backends;
                     auto count = ListBox_GetCount(hTable);
                     for (int i = 0; i < count; i++) {
                         const auto &row = table->rowAt(hTable, i);
-                        durationOverride[row.deviceKey] = row.duration;
+                        if (row.duration) durations[row.deviceId] = *row.duration;
+                        if (row.backend != OutputBackend::WASAPI) backends[row.deviceId] = row.backend;
                     }
 
-                    table->pref->durationOverride = durationOverride;
+                    table->pref->durationOverride = durations;
+                    table->pref->outputBackend = backends;
                     EndDialog(hWnd, TRUE);
                     return TRUE;
                 }
 
                 case IDB_ADD: {
                     auto hInstance = (HINSTANCE) GetWindowLongPtr(hWnd, GWLP_HINSTANCE);
-                    OverrideRow row{L"", 0};
-                    if (PromptOutputOverrideEntry(hInstance, hWnd, &row.deviceKey, &row.duration)) {
+                    DeviceOutputSetting row;
+                    if (PromptOutputOverrideEntry(hInstance, hWnd, &row)) {
                         table->addRow(hTable, row);
                     }
                     break;
@@ -347,7 +413,7 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
                         if (curSel != LB_ERR) {
                             auto hInstance = (HINSTANCE) GetWindowLongPtr(hWnd, GWLP_HINSTANCE);
                             auto row = table->rowAt(hTable, curSel);
-                            if (PromptOutputOverrideEntry(hInstance, hWnd, &row.deviceKey, &row.duration)) {
+                            if (PromptOutputOverrideEntry(hInstance, hWnd, &row)) {
                                 SendMessageW(hTable, LB_DELETESTRING, curSel, 0);
                                 table->addRow(hTable, row);
                             }
