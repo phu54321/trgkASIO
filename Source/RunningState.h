@@ -84,6 +84,13 @@ public:
      */
     void requestHardReset();
 
+    /**
+     * Mean fill, in frames, that the poll thread holds the main output's ring
+     * buffer at right before each buffer event. `outputBufferSize` is the main
+     * output's buffer event size.
+     */
+    static double mainRingFillTarget(long bufferSize, long outputBufferSize, int sampleRate);
+
 private:
     void signalStop();
 

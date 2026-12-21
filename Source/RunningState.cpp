@@ -85,6 +85,12 @@ namespace {
     }
 }
 
+double RunningState::mainRingFillTarget(long bufferSize, long outputBufferSize, int sampleRate) {
+    long n = bufferSize;
+    long m = outputBufferSize;
+    return m + n + (n - std::gcd(n, m)) / 2.0 + kDriftTargetMarginSec * sampleRate;
+}
+
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
         : _config(config), _host(host) {
     ZoneScoped;
@@ -365,10 +371,9 @@ void RunningState::threadProc(RunningState *state) {
             if (auto buffered = state->_mainOutput->takeBufferedBeforeLoad()) {
                 driftBuffered = *buffered;
                 latencyMaxSinceLog = std::max(latencyMaxSinceLog, buffered->latencyMax.value_or(0));
-                long n = bufferSize;
-                long m = (long) state->_mainOutput->getOutputBufferSize();
-                driftTarget = m + n + (n - std::gcd(n, m)) / 2.0
-                              + kDriftTargetMarginSec * state->_config.sampleRate;
+                driftTarget = mainRingFillTarget(bufferSize,
+                                                 (long) state->_mainOutput->getOutputBufferSize(),
+                                                 state->_config.sampleRate);
                 double error = driftBuffered.mean - driftTarget;
                 deviceRatePpm = state->_mainOutput->deviceRatePpm();
                 if (deviceRatePpm) {
