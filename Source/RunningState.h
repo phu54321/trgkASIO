@@ -29,13 +29,11 @@
 #include "pref/UserPref.h"
 #include "utils/WASAPIUtils.h"
 #include "MessageWindow/MessageWindow.h"
-#include "MessageWindow/KeyDownListener.h"
 #include "OutputGraph.h"
 #include "utils/SynchronizedClock.h"
 #include <atomic>
 #include <thread>
 #include <mutex>
-#include <condition_variable>
 #include <tracy/Tracy.hpp>
 
 /**
@@ -116,7 +114,6 @@ private:
     MessageWindow _msgWindow;
     // Never null. Replaced as a whole on hard reset.
     std::unique_ptr<OutputGraph> _graph;
-    KeyDownListener _keyListener;
 
     static void threadProc(RunningState *state);
 };

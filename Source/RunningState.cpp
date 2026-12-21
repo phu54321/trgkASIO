@@ -26,24 +26,20 @@
 #include "utils/logger.h"
 #include "utils/intervalBlock.h"
 #include "utils/raiiUtils.h"
-#include "utils/utf8convert.h"
 #include "utils/EventPerSecondCounter.h"
 #include <spdlog/spdlog.h>
 #include <algorithm>
 #include <numeric>
 #include <utility>
-#include <cassert>
 #include <avrt.h>
 #include <timeapi.h>
 #include <mmsystem.h>
-#include <deque>
 
 
 #include "audioOutputs/OutputRing.h"
 #include "utils/AppException.h"
 #include "utils/accurateTime.h"
 #include <tracy/Tracy.hpp>
-#include "res/resource.h"
 
 using namespace std::chrono_literals;
 
