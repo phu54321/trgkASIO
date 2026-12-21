@@ -25,6 +25,7 @@
 
 #include <Windows.h>
 #include <thread>
+#include <mutex>
 #include <atomic>
 #include "utils/AppException.h"
 #include "utils/raiiUtils.h"
@@ -88,7 +89,8 @@ private:
     int _sampleRate = 48000;
     int _bufferSize = 1024;
     long _predictedOutputLatency = 0;
-    std::shared_ptr<PreparedState> _preparedState;
+    std::mutex _bufferLock;
+    std::unique_ptr<PreparedState> _preparedState;
 };
 
 #endif //TRGKASIO_TRGKASIOIMPL_H

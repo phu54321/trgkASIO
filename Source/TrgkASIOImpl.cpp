@@ -188,9 +188,11 @@ ASIOError TrgkASIOImpl::createBuffers(
 
     // Allocate!
     _bufferSize = bufferSize;
-    _preparedState = std::make_shared<PreparedState>(_mainDevice, _sampleRate, _bufferSize, _channelCount,
-                                                     callbacks);
-    _preparedState->InitASIOBufferInfo(bufferInfos, numChannels);
+    auto prepared = std::make_unique<PreparedState>(_mainDevice, _sampleRate, _bufferSize, _channelCount,
+                                                    callbacks);
+    prepared->InitASIOBufferInfo(bufferInfos, numChannels);
+    std::lock_guard lock(_bufferLock);
+    _preparedState = std::move(prepared);
     _predictedOutputLatency = predictOutputLatency();
 
     return ASE_OK;
@@ -207,7 +209,8 @@ ASIOError TrgkASIOImpl::disposeBuffers() {
     ZoneScoped;
     stop();
 
-    // wait for the play thread to finish
+    // Stop joins the poll thread before we take the callback lock.
+    std::lock_guard lock(_bufferLock);
     _preparedState = nullptr;
     return ASE_OK;
 }
@@ -225,6 +228,7 @@ ASIOError TrgkASIOImpl::start() {
 
 ASIOError TrgkASIOImpl::outputReady() {
     ZoneScoped;
+    std::lock_guard lock(_bufferLock);
     if (_preparedState) {
         _preparedState->outputReady();
     }
