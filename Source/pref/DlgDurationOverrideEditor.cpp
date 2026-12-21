@@ -43,7 +43,7 @@ struct DeviceOutputSetting {
     OutputBackend backend = OutputBackend::WASAPI;
 };
 
-// Table lines look like "device: 30000", "device: 40000 [wdmks]" or "device: [wdmks-direct]".
+// Table lines look like "device: 30000" or "device: [wdmks]".
 static std::wstring formatSettingLine(const std::wstring &deviceName, const DeviceOutputSetting &setting) {
     auto line = deviceName + L":";
     if (setting.duration) line += fmt::format(L" {}", *setting.duration);
@@ -70,12 +70,10 @@ static void updateBackendControls(HWND hWnd) {
     auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
     auto backend = (OutputBackend) ComboBox_GetCurSel(GetDlgItem(hWnd, IDC_OUTPUT_BACKEND));
     bool wasapi = backend == OutputBackend::WASAPI;
-    EnableWindow(GetDlgItem(hWnd, IDC_EDIT_DURATION), backend != OutputBackend::WdmKsDirect);
+    EnableWindow(GetDlgItem(hWnd, IDC_EDIT_DURATION), backend != OutputBackend::WdmKs);
     EnableWindow(GetDlgItem(hWnd, IDB_USE_MINIMUM_DURATION), wasapi);
     EnableWindow(GetDlgItem(hWnd, IDB_USE_DEFAULT_DURATION), wasapi);
     if (backend == OutputBackend::WdmKs) {
-        SetDlgItemTextW(hWnd, IDC_DEVICE_DURATION, L"WDM-KS buffer. 0 for the default, 60000");
-    } else if (backend == OutputBackend::WdmKsDirect) {
         SetDlgItemTextW(hWnd, IDC_DEVICE_DURATION, L"Buffer is twice the ASIO buffer");
     } else {
         SetDlgItemTextA(hWnd, IDC_DEVICE_DURATION, entryPtr->durationText.c_str());
@@ -125,7 +123,7 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
 
             // In OutputBackend order.
             auto hBackend = GetDlgItem(hWnd, IDC_OUTPUT_BACKEND);
-            for (auto name: {L"WASAPI exclusive", L"WDM-KS (experimental)", L"WDM-KS direct (experimental)"}) {
+            for (auto name: {L"WASAPI exclusive", L"WDM-KS (experimental)"}) {
                 SendMessageW(hBackend, CB_ADDSTRING, 0, (LPARAM) name);
             }
             ComboBox_SetCurSel(hBackend, (int) entryPtr->setting.backend);
@@ -251,10 +249,8 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                     setting.deviceId = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
                     setting.backend = (OutputBackend) ComboBox_GetCurSel(GetDlgItem(hWnd, IDC_OUTPUT_BACKEND));
                     auto duration = (int) GetDlgItemInt(hWnd, IDC_EDIT_DURATION, nullptr, TRUE);
-                    // WASAPI entries always carry a duration, as before. WDM-KS uses its
-                    // default for 0, and direct mode has none.
-                    if (setting.backend == OutputBackend::WASAPI ||
-                        (setting.backend == OutputBackend::WdmKs && duration > 0)) {
+                    // WASAPI entries always carry a duration, as before; WDM-KS has none.
+                    if (setting.backend == OutputBackend::WASAPI) {
                         setting.duration = duration;
                     } else {
                         setting.duration = std::nullopt;

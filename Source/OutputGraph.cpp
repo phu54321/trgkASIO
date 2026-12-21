@@ -81,13 +81,10 @@ OutputBackend OutputGraph::mainOutputBackend(const UserPref &pref, const IMMDevi
 
 AudioOutputPtr OutputGraph::openOutput(int index, const IMMDevicePtr &device) {
     if (index == 0) {
-        auto backend = mainOutputBackend(*_pref, device);
-        if (backend != OutputBackend::WASAPI) {
-            bool direct = backend == OutputBackend::WdmKsDirect;
-            mainlog->info(L"[OutputGraph] Main output through WDM-KS{}", direct ? L" direct" : L"");
+        if (mainOutputBackend(*_pref, device) == OutputBackend::WdmKs) {
+            mainlog->info(L"[OutputGraph] Main output through WDM-KS");
             try {
-                return std::make_shared<WdmKsOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
-                                                      direct, _clock);
+                return std::make_shared<WdmKsOutput>(device, _pref, _config.sampleRate, _config.bufferSize);
             } catch (AppException &e) {
                 // Many devices don't support WDM-KS, and the user chose it, so
                 // tell them rather than falling back to WASAPI.

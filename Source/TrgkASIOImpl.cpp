@@ -25,7 +25,6 @@
 #include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
 #include "utils/raiiUtils.h"
 #include "RunningState.h"
-#include "audioOutputs/WdmKs/WdmKsOutput.h"
 #include "PreparedState.h"
 #include "utils/logger.h"
 #include "utils/hexdump.h"
@@ -200,23 +199,12 @@ ASIOError TrgkASIOImpl::createBuffers(
 long TrgkASIOImpl::predictOutputLatency() const {
     auto pref = loadPrefForMainOutput();
     auto backend = OutputGraph::mainOutputBackend(*pref, _mainDevice);
-    if (backend == OutputBackend::WdmKsDirect) {
+    if (backend == OutputBackend::WdmKs) {
         // A block filled in one bufferSwitch is written into the device at the
         // next one, into the half that just played, and plays after the other half.
-        mainlog->info("Predicted output latency {} frames (WDM-KS direct)", 2 * _bufferSize);
+        mainlog->info("Predicted output latency {} frames (WDM-KS)", 2 * _bufferSize);
         return 2 * _bufferSize;
     }
-    if (backend == OutputBackend::WdmKs) {
-        // Each notification takes what played since the previous one, half a buffer,
-        // with the other half still to play. Uses the requested buffer size, which
-        // the driver may adjust.
-        auto bufferFrames = WdmKsOutput::requestedBufferFrames(*pref, _mainDevice, _bufferSize, _sampleRate, false);
-        auto half = (long) bufferFrames / 2;
-        auto latency = lround(RunningState::expectedOutputLatency(_bufferSize, half, half, _sampleRate));
-        mainlog->info("Predicted output latency {} frames (WDM-KS buffer {})", latency, bufferFrames);
-        return latency;
-    }
-
     // The main output opens only on start(), so open it once here for its buffer size.
     std::shared_ptr<IAudioClient> client;
     UINT32 outputBufferSize = 0;
