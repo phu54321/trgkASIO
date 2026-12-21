@@ -44,6 +44,18 @@ void setTooltip(HWND hWnd, const TCHAR* szTip) {
     Shell_NotifyIcon(NIM_MODIFY, &nid);
 }
 
+void showTrayNotification(HWND hWnd, const TCHAR *title, const TCHAR *message) {
+    NOTIFYICONDATA nid = {0};
+    nid.cbSize = sizeof(nid);
+    nid.uID = trayIconID;
+    nid.hWnd = hWnd;
+    nid.uFlags = NIF_INFO;
+    nid.dwInfoFlags = NIIF_WARNING;
+    lstrcpyn(nid.szInfoTitle, title, ARRAYSIZE(nid.szInfoTitle));
+    lstrcpyn(nid.szInfo, message, ARRAYSIZE(nid.szInfo));
+    Shell_NotifyIcon(NIM_MODIFY, &nid);
+}
+
 void removeTrayIcon(HWND hWnd) {
     NOTIFYICONDATA nid = {0};
 

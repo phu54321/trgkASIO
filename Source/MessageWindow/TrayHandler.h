@@ -24,6 +24,8 @@ static const int WM_TRAYICON_MSG = WM_USER + 1143;
 
 void createTrayIcon(HWND hWnd, HICON hIcon, const TCHAR* szTip);
 void setTooltip(HWND hWnd, const TCHAR* szTip);
+// A Windows notification from the tray icon, with a warning icon.
+void showTrayNotification(HWND hWnd, const TCHAR *title, const TCHAR *message);
 
 void removeTrayIcon(HWND hWnd);
 

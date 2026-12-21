@@ -113,7 +113,8 @@ private:
     void signalStop();
 
     /**
-     * @throws AppException if the device cannot be opened.
+     * @return null if the main output fails to open through WaveRT, after notifying the user
+     * @throws AppException if the device cannot be opened otherwise.
      */
     AudioOutputPtr openOutput(int index, const IMMDevicePtr &device);
 

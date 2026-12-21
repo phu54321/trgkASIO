@@ -43,6 +43,8 @@ public:
 
     void setTrayTooltip(const tstring &str);
 
+    void showTrayNotification(const tstring &title, const tstring &message);
+
     void setResetHandler(std::function<void()> onReset);
 
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
@@ -60,6 +62,8 @@ private:
     std::function<void()> _onReset;
     std::function<void()> _onResetHotkey;
     tstring _tooltip;
+    tstring _notificationTitle;
+    tstring _notificationMessage;
 
 private:
     static void threadProc(HINSTANCE hInstDLL, HICON hIcon, MessageWindowImpl *p);
@@ -88,6 +92,10 @@ MessageWindow::~MessageWindow() = default;
 
 void MessageWindow::setTrayTooltip(const tstring &msg) {
     _pImpl->setTrayTooltip(msg);
+}
+
+void MessageWindow::showTrayNotification(const tstring &title, const tstring &message) {
+    _pImpl->showTrayNotification(title, message);
 }
 
 void MessageWindow::setResetHandler(std::function<void()> onReset) {
@@ -227,6 +235,18 @@ void MessageWindowImpl::setTrayTooltip(const tstring &str) {
     PostMessage(_hWnd, WM_USER_SET_TOOLTIP, 0, 0);
 }
 
+// Set on the message window thread, like the tooltip.
+const UINT WM_USER_SHOW_NOTIFICATION = WM_USER + 16;
+
+void MessageWindowImpl::showTrayNotification(const tstring &title, const tstring &message) {
+    {
+        std::lock_guard lock(_mutex);
+        _notificationTitle = title;
+        _notificationMessage = message;
+    }
+    PostMessage(_hWnd, WM_USER_SHOW_NOTIFICATION, 0, 0);
+}
+
 void MessageWindowImpl::setResetHandler(std::function<void()> onReset) {
     std::lock_guard lock(_mutex);
     _onReset = std::move(onReset);
@@ -293,6 +313,18 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                 tooltip = p->_tooltip;
             }
             setTooltip(hWnd, tooltip.c_str());
+            return 0;
+        }
+
+        case WM_USER_SHOW_NOTIFICATION: {
+            auto p = reinterpret_cast<MessageWindowImpl *>(GetWindowLongPtr(hWnd, 0));
+            tstring title, message;
+            {
+                std::lock_guard lock(p->_mutex);
+                title = p->_notificationTitle;
+                message = p->_notificationMessage;
+            }
+            ::showTrayNotification(hWnd, title.c_str(), message.c_str());
             return 0;
         }
 

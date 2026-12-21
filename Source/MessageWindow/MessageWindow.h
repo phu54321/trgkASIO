@@ -45,6 +45,12 @@ public:
     void setTrayTooltip(const tstring &msg);
 
     /**
+     * Shows a Windows notification from the tray icon. Thread-safe and doesn't
+     * block. The message is cut at 255 characters.
+     */
+    void showTrayNotification(const tstring &title, const tstring &message);
+
+    /**
      * Handler for the tray menu reset item, also called after the preference
      * dialog saves. Called on the message window thread.
      */

@@ -106,7 +106,8 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     _pref = loadUserPrefWithChannelCount(config.channelCount);
 
     // The stream can't start without the main output, but other outputs are skipped
-    // when they fail to open, as on hard reset.
+    // when they fail to open, as on hard reset. A main output that fails to open
+    // through WaveRT is off instead, with a notification, as on hard reset.
     _mainOutput = openOutput(0, config.mainDevice);
     _outputList.push_back(_mainOutput);
     openOtherOutputs();
@@ -166,9 +167,22 @@ AudioOutputPtr RunningState::openOutput(int index, const IMMDevicePtr &device) {
             bool direct = main.backend == OutputBackend::WaveRTDirect;
             mainlog->info(L"[RunningState] Main output through WaveRT{}, buffer {} frames",
                           direct ? L" direct" : L"", main.waveRTBufferFrames);
-            // (*) below
-            return std::make_shared<WaveRTOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
-                                                  main.waveRTBufferFrames, direct, _clock);
+            try {
+                // (*) below
+                return std::make_shared<WaveRTOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
+                                                      main.waveRTBufferFrames, direct, _clock);
+            } catch (AppException &e) {
+                // Many devices don't support WaveRT, and the user chose it, so
+                // tell them rather than falling back to WASAPI.
+                mainlog->error(L"[RunningState] Cannot open the main output through WaveRT: {}",
+                               utf8_to_wstring(e.what()));
+                _msgWindow.showTrayNotification(
+                        TEXT("trgkASIO: main output is off"),
+                        fmt::format(TEXT("{} can't be opened through WaveRT. Choose another backend "
+                                         "for it in the settings. Details are in the log."),
+                                    getDeviceFriendlyName(device)));
+                return nullptr;
+            }
         }
     }
 
