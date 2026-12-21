@@ -106,6 +106,12 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
                 std::make_unique<r8b::CDSPResampler24>(waveFormat.Format.nSamplesPerSec, _sampleRate,
                                                        (int) _bufferSize));
     }
+    // render() takes whole blocks only, so a block the ring can't hold never plays.
+    if (_audioBuffer[0].capacity() < (size_t) blockFrames) {
+        mainlog->warn(L"{} WASAPIOutputLoopbackSource: the ASIO buffer of {} frames is larger than the "
+                      L"capture ring of {} frames, so the loopback stays silent",
+                      _pSourceDeviceId, blockFrames, _audioBuffer[0].capacity());
+    }
 
     if (interceptDefaultOutput) {
         auto pPrevOutputDevice = getDefaultOutputDevice();
