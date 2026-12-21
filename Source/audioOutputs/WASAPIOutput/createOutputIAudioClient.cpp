@@ -78,14 +78,8 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
 
     REFERENCE_TIME bufferDuration;
     if (mode == WASAPIMode::Exclusive) {
-        const auto &durationOverride = pref->durationOverride;
-
-        auto it = durationOverride.find(deviceId);
-        if (it == durationOverride.end()) {
-            it = durationOverride.find(deviceFriendlyName);
-        }
-        if (it != durationOverride.end()) {
-            bufferDuration = it->second;
+        if (auto override = findDeviceSetting(pref->durationOverride, deviceId, deviceFriendlyName)) {
+            bufferDuration = *override;
         } else {
             REFERENCE_TIME minBufferDuration, defaultDuration;
             hr = pAudioClient->GetDevicePeriod(&defaultDuration, &minBufferDuration);

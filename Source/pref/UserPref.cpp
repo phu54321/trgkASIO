@@ -31,6 +31,24 @@ const wchar_t *defaultDevices[] = {
         L"(default device)"
 };
 
+const char *outputBackendName(OutputBackend backend) {
+    switch (backend) {
+        case OutputBackend::WaveRT:
+            return "wavert";
+        case OutputBackend::WaveRTDirect:
+            return "wavert-direct";
+        default:
+            return "wasapi";
+    }
+}
+
+std::optional<OutputBackend> outputBackendFromName(const std::string &name) {
+    for (auto backend: {OutputBackend::WASAPI, OutputBackend::WaveRT, OutputBackend::WaveRTDirect}) {
+        if (name == outputBackendName(backend)) return backend;
+    }
+    return std::nullopt;
+}
+
 UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
     FILE *fp = homeDirFOpen(loadRelPath, TEXT("r"));
     auto ret = std::make_shared<UserPref>();
@@ -100,6 +118,23 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
             }
         }
 
+        if (j.contains("outputBackend")) {
+            auto &outputBackend = j["outputBackend"];
+            if (!outputBackend.is_object()) {
+                throw AppException("outputBackend must be an object");
+            }
+
+            for (auto it = outputBackend.begin(); it != outputBackend.end(); ++it) {
+                std::string name = it.value();
+                auto backend = outputBackendFromName(name);
+                if (!backend) {
+                    mainlog->warn("Unknown output backend \"{}\" for {}, using wasapi", name, it.key());
+                    continue;
+                }
+                ret->outputBackend.insert(std::make_pair(utf8_to_wstring(it.key()), *backend));
+            }
+        }
+
         return ret;
     } catch (json::exception &e) {
         mainlog->error("JSON parse failed: {}", e.what());
@@ -158,6 +193,12 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
             jDurationOverride[wstring_to_utf8(p.first)] = p.second;
         }
         j["durationOverride"] = jDurationOverride;
+
+        json jOutputBackend = json::object();
+        for (const auto &p: pref->outputBackend) {
+            jOutputBackend[wstring_to_utf8(p.first)] = outputBackendName(p.second);
+        }
+        j["outputBackend"] = jOutputBackend;
     }
 
     fputs(j.dump(2).c_str(), fp);

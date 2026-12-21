@@ -24,6 +24,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <optional>
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include "../utils/Hotkey.h"
@@ -37,6 +38,19 @@ inline bool isValidChannelCount(int channelCount) {
     return kMinChannelCount <= channelCount && channelCount <= kMaxChannelCount;
 }
 
+enum class OutputBackend {
+    WASAPI,
+    // WaveRT cyclic buffer, fed from the ring buffer at each notification.
+    WaveRT,
+    // WaveRT cyclic buffer of twice the ASIO buffer, whose notifications drive
+    // the host's callbacks with no ring buffer in between.
+    WaveRTDirect,
+};
+
+const char *outputBackendName(OutputBackend backend);
+
+std::optional<OutputBackend> outputBackendFromName(const std::string &name);
+
 struct UserPref {
     int channelCount = 2;
     spdlog::level::level_enum logLevel = spdlog::level::info;
@@ -48,11 +62,25 @@ struct UserPref {
 
     // audio outputs
     std::vector<std::wstring> deviceIdList;
+    // Per-device settings, keyed by device ID or friendly name; see findDeviceSetting().
+    // Buffer length in 100ns units: the buffer event period for WASAPI exclusive,
+    // the cyclic buffer for WaveRT. Unused for WaveRTDirect.
     std::map<std::wstring, int> durationOverride;
+    // Devices not listed use WASAPI. Only the main output uses it.
+    std::map<std::wstring, OutputBackend> outputBackend;
 
     // Reopens the output devices.
     Hotkey resetHotkey;
 };
+
+/** Looks up a per-device setting by the device ID, then by its friendly name. */
+template<typename T>
+const T *findDeviceSetting(const std::map<std::wstring, T> &settings,
+                           const std::wstring &deviceId, const std::wstring &friendlyName) {
+    auto it = settings.find(deviceId);
+    if (it == settings.end()) it = settings.find(friendlyName);
+    return it == settings.end() ? nullptr : &it->second;
+}
 
 using UserPrefPtr = std::shared_ptr<UserPref>;
 
