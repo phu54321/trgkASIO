@@ -151,3 +151,6 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 8)
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/x64"
     )
 endif ()
+
+# WaveRT probe
+add_subdirectory(Tools/wavert)
