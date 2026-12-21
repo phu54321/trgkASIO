@@ -19,7 +19,6 @@
 #include "DirectOutput.h"
 #include <cstring>
 
-#include "../../utils/AppException.h"
 #include "../../utils/accurateTime.h"
 #include "../../utils/logger.h"
 #include "../../utils/utf8convert.h"
@@ -31,12 +30,17 @@ DirectOutput::DirectOutput(std::wstring deviceId, std::unique_ptr<HalfStream> st
           _halfFrames(_stream->halfFrames()) {
     ZoneScoped;
     _ring = std::make_unique<OutputRing>(_channelNum, sampleRate, (UINT32) _halfFrames, 6 * _halfFrames);
+}
 
+void DirectOutput::startHostClock() {
+    ZoneScoped;
+    if (_startCalled) return;
+    _startCalled = true;
+    // Reopening wouldn't help a stream that doesn't start, so it stays off.
     if (DWORD error = _stream->start()) {
         mainlog->error(L"{} {}: {} failed ({})", _deviceId, _stream->name(),
                        utf8_to_wstring(_stream->failedStep()), error);
-        _stream->close();
-        throw AppException("cannot start the stream");
+        return;
     }
     _lastPlayedTime = accurateTime();
     _started = true;

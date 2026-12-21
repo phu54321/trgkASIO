@@ -76,6 +76,14 @@ public:
   virtual HANDLE hostClockEvent() { return nullptr; }
 
   /**
+   * Starts an output that drives the host's callbacks. Called by the poll
+   * thread whenever it holds the graph, so the device doesn't play ahead of the
+   * thread that answers its events; calls after the first do nothing. Other
+   * outputs start when they open.
+   */
+  virtual void startHostClock() {}
+
+  /**
    * Called by the poll thread when hostClockEvent() signals. Returns whether
    * the host should run a callback now, false for a spurious signal.
    */

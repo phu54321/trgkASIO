@@ -42,9 +42,9 @@
 class DirectOutput : public AudioOutput {
 public:
     /**
-     * Starts `stream`, whose halves must be one ASIO buffer each.
+     * Takes `stream`, whose halves must be one ASIO buffer each, stopped until
+     * startHostClock().
      * @param deviceId for logs
-     * @throws AppException if the stream doesn't start
      */
     DirectOutput(std::wstring deviceId, std::unique_ptr<HalfStream> stream, int channelCount, int sampleRate);
 
@@ -65,6 +65,9 @@ public:
     }
 
     HANDLE hostClockEvent() override { return _started ? _stream->playedEvent(_next) : nullptr; }
+
+    // Leaves the output off if the stream doesn't start.
+    void startHostClock() override;
 
     bool hostClockTick() override;
 
@@ -87,6 +90,7 @@ private:
     // An event came since the last block, so the half it played is free.
     bool _halfPlayed = false;
     double _lastPlayedTime = 0;
+    bool _startCalled = false;
 
     std::unique_ptr<OutputRing> _ring;
     std::atomic<int64_t> _playedSampleCount = 0;

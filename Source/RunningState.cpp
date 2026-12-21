@@ -240,6 +240,7 @@ void RunningState::threadProc(RunningState *state) {
         // The main output's events pace the host while it runs; the poll timer
         // stands in otherwise.
         AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
+        if (mainOutput) mainOutput->startHostClock();
         if (mainOutput && mainOutput->needsReopen()) state->requestHardReset();
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
         if (!hostClock) hostClockStalled = false;
