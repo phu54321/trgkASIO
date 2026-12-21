@@ -46,7 +46,9 @@ public:
 
     /**
      * Shows a Windows notification from the tray icon. Thread-safe and doesn't
-     * block. The message is cut at 255 characters.
+     * block. The message is cut at 255 characters. A notification whose title
+     * was shown in the last 30 seconds is dropped, so a failure that repeats
+     * on every reset shows once.
      */
     void showTrayNotification(const tstring &title, const tstring &message);
 

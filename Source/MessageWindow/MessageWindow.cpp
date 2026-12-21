@@ -17,6 +17,7 @@
 //
 
 #include <Windows.h>
+#include <map>
 #include <queue>
 #include <set>
 #include <shellapi.h>
@@ -64,6 +65,8 @@ private:
     tstring _tooltip;
     tstring _notificationTitle;
     tstring _notificationMessage;
+    // GetTickCount64() at which each title was last shown.
+    std::map<tstring, ULONGLONG> _notificationShownAt;
 
 private:
     static void threadProc(HINSTANCE hInstDLL, HICON hIcon, MessageWindowImpl *p);
@@ -239,8 +242,16 @@ void MessageWindowImpl::setTrayTooltip(const tstring &str) {
 const UINT WM_USER_SHOW_NOTIFICATION = WM_USER + 16;
 
 void MessageWindowImpl::showTrayNotification(const tstring &title, const tstring &message) {
+    const ULONGLONG kThrottleMs = 30'000;
     {
         std::lock_guard lock(_mutex);
+        auto now = GetTickCount64();
+        auto shown = _notificationShownAt.find(title);
+        if (shown != _notificationShownAt.end() && now - shown->second < kThrottleMs) {
+            mainlog->info(L"Notification throttled: {}", message);
+            return;
+        }
+        _notificationShownAt[title] = now;
         _notificationTitle = title;
         _notificationMessage = message;
     }
