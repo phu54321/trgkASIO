@@ -81,9 +81,6 @@ public:
     /** Pushes `buffer` to the outputs that have started. */
     void pushSamples(const std::vector<std::vector<int32_t>> &buffer, double hostTime);
 
-    /** The backend the device uses as the main output, from its per-device settings. */
-    static OutputBackend mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device);
-
 private:
     /**
      * Opens the device as a DirectOutput through its backend, with halves of

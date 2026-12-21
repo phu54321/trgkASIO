@@ -73,21 +73,34 @@ void OutputGraph::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
     }
 }
 
-OutputBackend OutputGraph::mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device) {
-    auto backend = findDeviceSetting(pref.outputBackend, getDeviceId(device), getDeviceFriendlyName(device));
-    return backend ? *backend : OutputBackend::WASAPI;
-}
-
 AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
-    bool wdmKs = mainOutputBackend(*_pref, device) == OutputBackend::WdmKs;
-    const wchar_t *backendName = wdmKs ? L"WDM-KS" : L"WASAPI exclusive";
-    mainlog->info(L"[OutputGraph] Main output through {}", backendName);
-    try {
-        auto stream = wdmKs
+    auto open = [&](OutputBackend backend) -> AudioOutputPtr {
+        auto stream = backend == OutputBackend::WdmKs
                       ? openWdmKsStream(device, _pref, _config.sampleRate, _config.bufferSize)
                       : WasapiExclusiveStream::open(device, _pref, _config.sampleRate, _config.bufferSize);
         return std::make_shared<DirectOutput>(getDeviceId(device), std::move(stream),
                                               _pref->channelCount, _config.sampleRate);
+    };
+
+    auto setting = findDeviceSetting(_pref->outputBackend, getDeviceId(device), getDeviceFriendlyName(device));
+    bool wdmKs = (setting ? *setting : kDefaultOutputBackend) == OutputBackend::WdmKs;
+    // A backend the user chose for the device is the only one tried.
+    bool fallBack = !setting;
+    const wchar_t *backendName = wdmKs ? L"WDM-KS" : L"WASAPI exclusive";
+    mainlog->info(L"[OutputGraph] Main output through {}", backendName);
+    try {
+        if (wdmKs) {
+            try {
+                return open(OutputBackend::WdmKs);
+            } catch (AppException &e) {
+                if (!fallBack) throw;
+                // Many devices, such as USB Audio 1.0 ones, have no pin WDM-KS can stream with.
+                mainlog->warn(L"[OutputGraph] Cannot open the main output through WDM-KS: {}. "
+                              L"Falling back to WASAPI exclusive.", utf8_to_wstring(e.what()));
+                backendName = L"WASAPI exclusive";
+            }
+        }
+        return open(OutputBackend::WASAPI);
     } catch (AppException &e) {
         // There's no fallback that keeps the latency, so tell the user.
         auto reason = utf8_to_wstring(e.what());

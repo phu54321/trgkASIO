@@ -39,12 +39,15 @@ inline bool isValidChannelCount(int channelCount) {
 }
 
 enum class OutputBackend {
+    // WASAPI exclusive mode.
     WASAPI,
-    // Kernel streaming fed from the ring buffer at each device event.
     // Kernel streaming whose device events drive the host's callbacks with no
     // ring buffer in between, buffering twice the ASIO buffer.
     WdmKs,
 };
+
+// For devices with no entry in UserPref::outputBackend.
+constexpr OutputBackend kDefaultOutputBackend = OutputBackend::WdmKs;
 
 const char *outputBackendName(OutputBackend backend);
 

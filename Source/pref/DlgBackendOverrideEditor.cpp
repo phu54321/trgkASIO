@@ -37,7 +37,7 @@
 // One device's entry in UserPref::outputBackend.
 struct DeviceOutputSetting {
     std::wstring deviceId;
-    OutputBackend backend = OutputBackend::WASAPI;
+    OutputBackend backend = kDefaultOutputBackend;
 };
 
 // Table lines look like "device: wdmks".
@@ -282,8 +282,8 @@ static INT_PTR CALLBACK DlgUserPrefBackendOverrideEditProc(HWND hWnd, UINT uMsg,
                     auto count = ListBox_GetCount(hTable);
                     for (int i = 0; i < count; i++) {
                         const auto &row = table->rowAt(hTable, i);
-                        // Devices not listed use WASAPI.
-                        if (row.backend != OutputBackend::WASAPI) backends[row.deviceId] = row.backend;
+                        // Kept even when it's the default, as a listed backend has no fallback.
+                        backends[row.deviceId] = row.backend;
                     }
 
                     table->pref->outputBackend = backends;
