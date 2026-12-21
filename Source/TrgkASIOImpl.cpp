@@ -200,10 +200,10 @@ long TrgkASIOImpl::predictOutputLatency() const {
     auto pref = loadPrefForMainOutput();
     auto backend = OutputGraph::mainOutputBackend(*pref, _mainDevice);
     if (backend == OutputBackend::WdmKs) {
-        // A block filled in one bufferSwitch is written into the device at the
-        // next one, into the half that just played, and plays after the other half.
-        mainlog->info("Predicted output latency {} frames (WDM-KS)", 2 * _bufferSize);
-        return 2 * _bufferSize;
+        // A block is written into the half that just played as soon as the host
+        // signals outputReady, and plays after the other half.
+        mainlog->info("Predicted output latency {} frames (WDM-KS)", _bufferSize);
+        return _bufferSize;
     }
     // The main output opens only on start(), so open it once here for its buffer size.
     std::shared_ptr<IAudioClient> client;

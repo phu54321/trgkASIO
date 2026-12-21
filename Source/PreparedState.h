@@ -69,7 +69,9 @@ public:
 
     void requestReset();
 
-    double pull(std::vector<std::vector<int32_t>> &out) override;
+    double readBuffer(std::vector<std::vector<int32_t>> &out) override;
+
+    void switchBuffer() override;
 
     ASIOError getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp) const;
 
@@ -87,6 +89,7 @@ private:
     ASIOCallbacks *_callbacks;
     IMMDevicePtr _mainDevice;
 
+    // The half handed to the host in the latest bufferSwitch.
     int _bufferIndex = 0;
     std::vector<std::vector<int32_t>> _buffers[2];
     std::vector<bool> _activeChannels;

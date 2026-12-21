@@ -359,28 +359,38 @@ void RunningState::threadProc(RunningState *state) {
             ZoneScopedN("[RunningState::threadProc] _shouldPoll");
             pollInputCounter.tick();
 
-            // Wait for output
-            if (!state->_isOutputReady) {
-                mainlog->trace("[RunningState::threadProc] unlock _mutex d/t notifier wait");
+            // Returns with `lock` held: false if the stream is stopping.
+            auto waitOutputReady = [&] {
                 // Invariant: `lock` is held whenever this loop condition is evaluated.
                 while (!state->_isOutputReady && !state->_pollStop) {
                     lock.unlock();
                     state->_clock.wait_for(1);
                     lock.lock();
                 }
-                mainlog->trace("[RunningState::threadProc] re-lock _mutex after notifier wait");
-            }
-            if (state->_pollStop) break;
-            state->_isOutputReady = false;
-            shouldPoll = false;
-            mainlog->trace("[RunningState::threadProc] unlock _mutex after flag set");
-            lock.unlock();
+                return !state->_pollStop;
+            };
 
-            // Put asio main input.
-            double hostTime;
+            // A main output that paces the host takes the block the host fills
+            // in this bufferSwitch, as soon as it signals outputReady, which saves
+            // a period over taking the one from the previous bufferSwitch.
+            bool sameBlock = hostClock != nullptr;
+            double hostTime = 0;
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
-                hostTime = state->_host.pull(outputBuffer);
+                if (!sameBlock) {
+                    if (!waitOutputReady()) break;
+                    hostTime = state->_host.readBuffer(outputBuffer);
+                }
+                state->_isOutputReady = false;
+                shouldPoll = false;
+                lock.unlock();
+                state->_host.switchBuffer();
+                if (sameBlock) {
+                    lock.lock();
+                    if (!waitOutputReady()) break;
+                    lock.unlock();
+                    hostTime = state->_host.readBuffer(outputBuffer);
+                }
                 hostToMixLevel(outputBuffer);
             }
 

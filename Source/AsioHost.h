@@ -30,12 +30,19 @@ public:
     virtual ~AsioHost() = default;
 
     /**
-     * Copies the host-filled ASIO buffer into `out`, asks the host to fill
-     * the other half of the double buffer, and advances the sample position.
-     * Returns the time, in accurateTime() seconds, of the bufferSwitch in which
-     * the host filled `out`: the host's timestamp for its first frame.
+     * Copies the half of the double buffer that the latest switchBuffer() handed
+     * to the host, silence before the first, into `out`. Returns the time, in
+     * accurateTime() seconds, of that bufferSwitch: the host's timestamp for the
+     * first frame of `out`. The host may still be writing it until it signals
+     * outputReady.
      */
-    virtual double pull(std::vector<std::vector<int32_t>> &out) = 0;
+    virtual double readBuffer(std::vector<std::vector<int32_t>> &out) = 0;
+
+    /**
+     * Asks the host to fill the other half of the double buffer, and advances
+     * the sample position.
+     */
+    virtual void switchBuffer() = 0;
 };
 
 #endif //TRGKASIO_ASIOHOST_H

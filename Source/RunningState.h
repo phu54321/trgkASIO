@@ -113,6 +113,7 @@ private:
     // Clock-related variables
     SynchronizedClock _clock;
     std::mutex _clockStateLock;
+    // Set by the host's outputReady for the latest bufferSwitch, and before the first.
     bool _isOutputReady = true;
     bool _pollStop = false;
 

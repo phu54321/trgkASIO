@@ -108,7 +108,7 @@ TEST_CASE("PreparedState hands out buffers only for the requested channels", "[p
     REQUIRE_FALSE(state.isChannelActive(4));
 }
 
-TEST_CASE("PreparedState pull returns what the host wrote in the previous bufferSwitch", "[preparedstate]") {
+TEST_CASE("PreparedState reads what the host wrote in the latest bufferSwitch", "[preparedstate]") {
     resetFakeHost();
     const int bufferSize = 4;
     PreparedState state(nullptr, 48000, bufferSize, 2, &g_callbacks);
@@ -124,20 +124,26 @@ TEST_CASE("PreparedState pull returns what the host wrote in the previous buffer
     std::vector<std::vector<int32_t>> out;
 
     // Before any bufferSwitch the host hasn't written anything.
-    state.pull(out);
+    state.readBuffer(out);
     REQUIRE(out == std::vector<std::vector<int32_t>>{{0, 0, 0, 0}, {0, 0, 0, 0}});
 
-    double filledAt = state.pull(out);
+    state.switchBuffer();
+    double filledAt = state.readBuffer(out);
     REQUIRE(out == std::vector<std::vector<int32_t>>{{100, 100, 100, 100}, {101, 101, 101, 101}});
     // The returned time is the bufferSwitch the host filled this buffer in.
     auto stampNs = (double) toUInt64(g_host.timeStamps[0].hi, g_host.timeStamps[0].lo);
     REQUIRE(std::abs(filledAt * 1e9 - stampNs) < 10);
 
-    state.pull(out);
+    // Reading again before the next bufferSwitch gives the same block.
+    state.readBuffer(out);
+    REQUIRE(out == std::vector<std::vector<int32_t>>{{100, 100, 100, 100}, {101, 101, 101, 101}});
+
+    state.switchBuffer();
+    state.readBuffer(out);
     REQUIRE(out == std::vector<std::vector<int32_t>>{{200, 200, 200, 200}, {201, 201, 201, 201}});
 
     // The halves alternate, starting with the one the driver didn't read first.
-    REQUIRE(g_host.switchIndices == std::vector<long>{1, 0, 1});
+    REQUIRE(g_host.switchIndices == std::vector<long>{1, 0});
 }
 
 TEST_CASE("PreparedState sample position splits into hi and lo past 2^32", "[preparedstate]") {
@@ -157,15 +163,15 @@ TEST_CASE("PreparedState sample position splits into hi and lo past 2^32", "[pre
 
     REQUIRE(toUInt64(position().hi, position().lo) == 0);
 
-    for (int i = 0; i < 3; i++) state.pull(out);
+    for (int i = 0; i < 3; i++) state.switchBuffer();
     REQUIRE(position().hi == 0);
     REQUIRE(position().lo == 3ul << 30);
 
-    for (int i = 0; i < 2; i++) state.pull(out);
+    for (int i = 0; i < 2; i++) state.switchBuffer();
     REQUIRE(position().hi == 1);
     REQUIRE(position().lo == 1ul << 30);
 
-    for (int i = 0; i < 3; i++) state.pull(out);
+    for (int i = 0; i < 3; i++) state.switchBuffer();
     REQUIRE(position().hi == 2);
     REQUIRE(position().lo == 0);
 

@@ -89,7 +89,7 @@ bool PreparedState::start() {
         _samplePosition = 0;
     }
     _bufferIndex = 0;
-    // The first pulled buffer was filled before the stream started.
+    // The silent half read before the first bufferSwitch.
     _lastSwitchTime = accurateTime();
     try {
         StreamConfig config{_sampleRate, _bufferSize, _channelCount, _mainDevice};
@@ -132,17 +132,18 @@ void PreparedState::bufferSwitch(long doubleBufferIndex, ASIOBool directProcess)
     _callbacks->bufferSwitch(doubleBufferIndex, directProcess);
 }
 
-double PreparedState::pull(std::vector<std::vector<int32_t>> &out) {
-    double filledAt = _lastSwitchTime;
-    mainlog->trace("[PreparedState::pull] Reading buffer {}", _bufferIndex);
+double PreparedState::readBuffer(std::vector<std::vector<int32_t>> &out) {
+    mainlog->trace("[PreparedState::readBuffer] Reading buffer {}", _bufferIndex);
     out = _buffers[_bufferIndex];
+    return _lastSwitchTime;
+}
 
+void PreparedState::switchBuffer() {
     int nextIndex = 1 - _bufferIndex;
-    mainlog->trace("[PreparedState::pull] Switching to buffer {}", nextIndex);
+    mainlog->trace("[PreparedState::switchBuffer] Switching to buffer {}", nextIndex);
     bufferSwitch(nextIndex, ASIOTrue);
     _bufferIndex = nextIndex;
 
     std::lock_guard lock(_positionLock);
     _samplePosition += _bufferSize;
-    return filledAt;
 }
