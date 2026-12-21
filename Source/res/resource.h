@@ -9,8 +9,8 @@
 #define IDD_ABOUT                               112
 #define IDD_USERPREF_EDIT                       116
 #define IDD_USERPREF_OUTPUT_DEVICE              118
-#define IDD_OUTPUT_LATENCY_OVERRIDE_EDIT        123
-#define IDD_OUTPUT_LATENCY_OVERRIDE_ENTRY_EDIT  126
+#define IDD_BACKEND_OVERRIDE_EDIT        123
+#define IDD_BACKEND_OVERRIDE_ENTRY_EDIT  126
 #define IDR_CLAP_K70_KEYDOWN                    1101
 #define IDR_CLAP_K70_KEYUP                      1102
 #define IDC_LOGLEVEL                            40000
@@ -24,7 +24,7 @@
 #define IDS_RESET_OUTPUT                        40003
 #define IDC_LOOPBACK_INPUT_TOGGLE               40003
 #define IDC_LOOPBACK_INPUT_DEVICE               40004
-#define IDC_OUTPUT_LATENCY_TABLE                40004
+#define IDC_BACKEND_OVERRIDE_TABLE                40004
 #define IDB_OUTPUT_DEVICE_MOVE_UP               40005
 #define IDB_REMOVE                              40005
 #define IDC_REDIRECT_AUDIO                      40006
@@ -36,6 +36,6 @@
 #define IDC_CHANNEL_COUNT                       40010
 #define IDC_DEVICE                              40012
 #define IDC_OUTPUT_DEVICE_LIST                  40013
-#define IDB_OUTPUT_LATENCY_OVERRIDE             40018
+#define IDB_BACKEND_OVERRIDE             40018
 #define IDC_RESET_HOTKEY                        40019
 #define IDC_OUTPUT_BACKEND                      40020

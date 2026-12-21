@@ -25,7 +25,7 @@
 #include "../utils/w32StringGetter.h"
 
 #include "DlgOutputDevice.h"
-#include "DlgDurationOverrideEditor.h"
+#include "DlgBackendOverrideEditor.h"
 
 #include "../res/resource.h"
 #include "../MessageWindow/MessageWindow.h"
@@ -277,9 +277,9 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                     break;
                 }
 
-                case IDB_OUTPUT_LATENCY_OVERRIDE: {
+                case IDB_BACKEND_OVERRIDE: {
                     auto prefPtr = reinterpret_cast<UserPrefPtr *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
-                    DialogDurationOverrideEditor(hInstance, hWnd, *prefPtr);
+                    DialogBackendOverrideEditor(hInstance, hWnd, *prefPtr);
                 }
             }
             return TRUE;

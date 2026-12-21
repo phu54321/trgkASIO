@@ -60,7 +60,7 @@ add_library(trgkASIOCore STATIC
 
         Source/pref/UserPref.cpp
         Source/pref/UserPrefGUI.cpp
-        Source/pref/DlgDurationOverrideEditor.cpp
+        Source/pref/DlgBackendOverrideEditor.cpp
         Source/pref/DlgOutputDevice.cpp
 
         Source/audioInputs/keyboardClap/KeyboardClapSource.cpp
@@ -137,8 +137,8 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/utils/WASAPIUtils.cpp
             Source/pref/DlgOutputDevice.cpp
             Source/pref/DlgOutputDevice.h
-            Source/pref/DlgDurationOverrideEditor.cpp
-            Source/pref/DlgDurationOverrideEditor.h
+            Source/pref/DlgBackendOverrideEditor.cpp
+            Source/pref/DlgBackendOverrideEditor.h
     )
     target_link_libraries(Configurator PRIVATE comctl32.lib)
     target_include_directories(Configurator PRIVATE

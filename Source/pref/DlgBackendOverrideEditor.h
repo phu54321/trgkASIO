@@ -20,12 +20,12 @@
 // Created by whyask37 on 2023-12-24.
 //
 
-#ifndef TRGKASIO_DLGDURATIONOVERRIDEEDITOR_H
-#define TRGKASIO_DLGDURATIONOVERRIDEEDITOR_H
+#ifndef TRGKASIO_DLGBACKENDOVERRIDEEDITOR_H
+#define TRGKASIO_DLGBACKENDOVERRIDEEDITOR_H
 
 #include <Windows.h>
 #include "UserPref.h"
 
-BOOL DialogDurationOverrideEditor(HINSTANCE hInstance, HWND hWndParent, UserPrefPtr pref);
+BOOL DialogBackendOverrideEditor(HINSTANCE hInstance, HWND hWndParent, UserPrefPtr pref);
 
-#endif //TRGKASIO_DLGDURATIONOVERRIDEEDITOR_H
+#endif //TRGKASIO_DLGBACKENDOVERRIDEEDITOR_H

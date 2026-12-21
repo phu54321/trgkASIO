@@ -20,7 +20,7 @@
 // Created by whyask37 on 2023-12-24.
 //
 
-#include "DlgDurationOverrideEditor.h"
+#include "DlgBackendOverrideEditor.h"
 #include "../res/resource.h"
 #include <algorithm>
 #include <map>
@@ -47,7 +47,7 @@ static std::wstring formatSettingLine(const std::wstring &deviceName, const Devi
 
 ////////////////////
 
-struct OutputLatencyEntry {
+struct BackendOverrideEntry {
     DeviceOutputSetting setting;
     std::vector<IMMDevicePtr> deviceList;
     std::vector<std::wstring> deviceIdList;
@@ -58,7 +58,7 @@ static LPCWSTR listSeparator = L"----------------";
 
 // Settings are saved by device ID, as two devices can share a name and a name
 // can change. Text that matches no connected device is kept as typed.
-static std::wstring resolveDeviceKey(const OutputLatencyEntry *entry, HWND hDeviceList) {
+static std::wstring resolveDeviceKey(const BackendOverrideEntry *entry, HWND hDeviceList) {
     auto text = getWndText(hDeviceList);
     auto curSel = ComboBox_GetCurSel(hDeviceList);
     if (curSel != CB_ERR && (size_t) curSel < entry->deviceIdList.size() &&
@@ -74,7 +74,7 @@ static std::wstring resolveDeviceKey(const OutputLatencyEntry *entry, HWND hDevi
 static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_INITDIALOG: {
-            auto entryPtr = reinterpret_cast<OutputLatencyEntry *>(lParam);
+            auto entryPtr = reinterpret_cast<BackendOverrideEntry *>(lParam);
             SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR) entryPtr);
 
             auto hDeviceList = GetDlgItem(hWnd, IDC_DEVICE);
@@ -147,7 +147,7 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                             return FALSE;
                     }
 
-                    auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
+                    auto entryPtr = (BackendOverrideEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
                     auto &deviceList = entryPtr->deviceList;
 
                     bool found = false;
@@ -166,7 +166,7 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                 }
 
                 case IDOK: {
-                    auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
+                    auto entryPtr = (BackendOverrideEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
                     auto &setting = entryPtr->setting;
                     setting.deviceId = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
@@ -178,7 +178,7 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                 }
 
                 case IDCANCEL: {
-                    auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
+                    auto entryPtr = (BackendOverrideEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
                     entryPtr->deviceList.clear();
                     EndDialog(hWnd, FALSE);
                     return TRUE;
@@ -196,11 +196,11 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
 
 
 static BOOL PromptOutputOverrideEntry(HINSTANCE hInstance, HWND hWndParent, DeviceOutputSetting *setting) {
-    OutputLatencyEntry entry{*setting};
+    BackendOverrideEntry entry{*setting};
     DpiRAII dpiRaii;
     auto ret = DialogBoxParam(
             hInstance,
-            MAKEINTRESOURCE(IDD_OUTPUT_LATENCY_OVERRIDE_ENTRY_EDIT),
+            MAKEINTRESOURCE(IDD_BACKEND_OVERRIDE_ENTRY_EDIT),
             hWndParent,
             DlgPromptOutputOverrideEntry,
             (LPARAM) &entry);
@@ -243,7 +243,7 @@ namespace {
     };
 }
 
-static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+static INT_PTR CALLBACK DlgUserPrefBackendOverrideEditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_INITDIALOG: {
             auto table = reinterpret_cast<OverrideTable *>(lParam);
@@ -256,7 +256,7 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
             }
 
             const auto &pref = table->pref;
-            auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
+            auto hTable = GetDlgItem(hWnd, IDC_BACKEND_OVERRIDE_TABLE);
             for (const auto &it: pref->outputBackend) {
                 table->addRow(hTable, {it.first, it.second});
             }
@@ -271,7 +271,7 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
         case WM_COMMAND: {
             WORD id = LOWORD(wParam);
             auto table = reinterpret_cast<OverrideTable *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
-            auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
+            auto hTable = GetDlgItem(hWnd, IDC_BACKEND_OVERRIDE_TABLE);
             switch (id) {
                 case IDCANCEL:
                     EndDialog(hWnd, FALSE);
@@ -308,7 +308,7 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
                     break;
                 }
 
-                case IDC_OUTPUT_LATENCY_TABLE: {
+                case IDC_BACKEND_OVERRIDE_TABLE: {
                     if (HIWORD(wParam) == LBN_DBLCLK) {
                         auto curSel = ListBox_GetCurSel(hTable);
                         if (curSel != LB_ERR) {
@@ -333,9 +333,9 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
     }
 }
 
-BOOL DialogDurationOverrideEditor(HINSTANCE hInstance, HWND hWndParent, UserPrefPtr pref) {
+BOOL DialogBackendOverrideEditor(HINSTANCE hInstance, HWND hWndParent, UserPrefPtr pref) {
     DpiRAII dpiRaii;
     OverrideTable table{pref};
-    return DialogBoxParam(hInstance, MAKEINTRESOURCE(IDD_OUTPUT_LATENCY_OVERRIDE_EDIT), hWndParent,
-                          DlgUserPrefDurationOverrideEditProc, (LPARAM) &table);
+    return DialogBoxParam(hInstance, MAKEINTRESOURCE(IDD_BACKEND_OVERRIDE_EDIT), hWndParent,
+                          DlgUserPrefBackendOverrideEditProc, (LPARAM) &table);
 }
