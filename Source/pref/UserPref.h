@@ -40,11 +40,11 @@ inline bool isValidChannelCount(int channelCount) {
 
 enum class OutputBackend {
     WASAPI,
-    // WaveRT cyclic buffer, fed from the ring buffer at each notification.
-    WaveRT,
-    // WaveRT cyclic buffer of twice the ASIO buffer, whose notifications drive
-    // the host's callbacks with no ring buffer in between.
-    WaveRTDirect,
+    // Kernel streaming fed from the ring buffer at each device event.
+    WdmKs,
+    // Kernel streaming whose device events drive the host's callbacks with no
+    // ring buffer in between, buffering twice the ASIO buffer.
+    WdmKsDirect,
 };
 
 const char *outputBackendName(OutputBackend backend);
@@ -64,7 +64,7 @@ struct UserPref {
     std::vector<std::wstring> deviceIdList;
     // Per-device settings, keyed by device ID or friendly name; see findDeviceSetting().
     // Buffer length in 100ns units: the buffer event period for WASAPI exclusive,
-    // the cyclic buffer for WaveRT. Unused for WaveRTDirect.
+    // the buffer for WdmKs. Unused for WdmKsDirect.
     std::map<std::wstring, int> durationOverride;
     // Devices not listed use WASAPI. Only the main output uses it.
     std::map<std::wstring, OutputBackend> outputBackend;

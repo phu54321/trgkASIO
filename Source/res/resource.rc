@@ -94,7 +94,7 @@ FONT 8, "Ms Shell Dlg"
     LTEXT           "- trgkASIO uses minimum latency by default.", 0, 13, 125, 138, 9, SS_LEFT, WS_EX_LEFT
     LTEXT           "- A value less than the minimum usually doesn't work.", 0, 13, 139, 208, 17, SS_LEFT, WS_EX_LEFT
     LTEXT           "- Some devices won't work even on the minimum value. Default latency generally works.", 0, 13, 153, 202, 17, SS_LEFT, WS_EX_LEFT
-    LTEXT           "- WaveRT writes to the device directly. Its latency is the WaveRT buffer. WaveRT direct uses twice the ASIO buffer. Other outputs always use WASAPI shared mode.", 0, 13, 173, 202, 33, SS_LEFT, WS_EX_LEFT
+    LTEXT           "- WDM-KS writes to the device directly, through WaveRT if the driver supports it. Its latency is its buffer. WDM-KS direct uses twice the ASIO buffer. Other outputs always use WASAPI shared mode.", 0, 13, 173, 202, 33, SS_LEFT, WS_EX_LEFT
     DEFPUSHBUTTON   "OK", IDOK, 121, 213, 50, 14, 0, WS_EX_LEFT
     PUSHBUTTON      "Cancel", IDCANCEL, 173, 213, 50, 14, 0, WS_EX_LEFT
 }

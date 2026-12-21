@@ -33,17 +33,17 @@ const wchar_t *defaultDevices[] = {
 
 const char *outputBackendName(OutputBackend backend) {
     switch (backend) {
-        case OutputBackend::WaveRT:
-            return "wavert";
-        case OutputBackend::WaveRTDirect:
-            return "wavert-direct";
+        case OutputBackend::WdmKs:
+            return "wdmks";
+        case OutputBackend::WdmKsDirect:
+            return "wdmks-direct";
         default:
             return "wasapi";
     }
 }
 
 std::optional<OutputBackend> outputBackendFromName(const std::string &name) {
-    for (auto backend: {OutputBackend::WASAPI, OutputBackend::WaveRT, OutputBackend::WaveRTDirect}) {
+    for (auto backend: {OutputBackend::WASAPI, OutputBackend::WdmKs, OutputBackend::WdmKsDirect}) {
         if (name == outputBackendName(backend)) return backend;
     }
     return std::nullopt;

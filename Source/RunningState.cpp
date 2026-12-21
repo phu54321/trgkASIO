@@ -63,8 +63,8 @@ namespace {
     // moves the minimum by N.
     constexpr double kDriftTargetMarginSec = 0.001;
     constexpr double kDriftUpdateSec = 1;
-    // WaveRT buffer for devices without a durationOverride.
-    constexpr double kDefaultWaveRTBufferSec = 0.006;
+    // WDM-KS buffer for devices without a durationOverride.
+    constexpr double kDefaultWdmKsBufferSec = 0.006;
     // Wakes up to check for stop and reset requests when the host clock stalls.
     constexpr DWORD kHostClockWaitMs = 100;
 
@@ -107,7 +107,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
     // The stream can't start without the main output, but other outputs are skipped
     // when they fail to open, as on hard reset. A main output that fails to open
-    // through WaveRT is off instead, with a notification, as on hard reset.
+    // through WDM-KS is off instead, with a notification, as on hard reset.
     _mainOutput = openOutput(0, config.mainDevice);
     _outputList.push_back(_mainOutput);
     openOtherOutputs();
@@ -148,14 +148,14 @@ RunningState::mainOutputBackend(const UserPref &pref, const IMMDevicePtr &device
     if (auto backend = findDeviceSetting(pref.outputBackend, deviceId, friendlyName)) {
         result.backend = *backend;
     }
-    if (result.backend == OutputBackend::WaveRT) {
+    if (result.backend == OutputBackend::WdmKs) {
         auto duration = findDeviceSetting(pref.durationOverride, deviceId, friendlyName);
         // durationOverride is in 100ns units.
-        result.waveRTBufferFrames = duration
+        result.wdmKsBufferFrames = duration
                                     ? (size_t) std::lround((double) *duration * sampleRate / 1e7)
-                                    : (size_t) std::lround(kDefaultWaveRTBufferSec * sampleRate);
-    } else if (result.backend == OutputBackend::WaveRTDirect) {
-        result.waveRTBufferFrames = 2 * (size_t) bufferSize;
+                                    : (size_t) std::lround(kDefaultWdmKsBufferSec * sampleRate);
+    } else if (result.backend == OutputBackend::WdmKsDirect) {
+        result.wdmKsBufferFrames = 2 * (size_t) bufferSize;
     }
     return result;
 }
@@ -164,21 +164,21 @@ AudioOutputPtr RunningState::openOutput(int index, const IMMDevicePtr &device) {
     if (index == 0) {
         auto main = mainOutputBackend(*_pref, device, _config.bufferSize, _config.sampleRate);
         if (main.backend != OutputBackend::WASAPI) {
-            bool direct = main.backend == OutputBackend::WaveRTDirect;
-            mainlog->info(L"[RunningState] Main output through WaveRT{}, buffer {} frames",
-                          direct ? L" direct" : L"", main.waveRTBufferFrames);
+            bool direct = main.backend == OutputBackend::WdmKsDirect;
+            mainlog->info(L"[RunningState] Main output through WDM-KS{}, buffer {} frames",
+                          direct ? L" direct" : L"", main.wdmKsBufferFrames);
             try {
                 // (*) below
                 return std::make_shared<WaveRTOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
-                                                      main.waveRTBufferFrames, direct, _clock);
+                                                      main.wdmKsBufferFrames, direct, _clock);
             } catch (AppException &e) {
-                // Many devices don't support WaveRT, and the user chose it, so
+                // Many devices don't support WDM-KS, and the user chose it, so
                 // tell them rather than falling back to WASAPI.
-                mainlog->error(L"[RunningState] Cannot open the main output through WaveRT: {}",
+                mainlog->error(L"[RunningState] Cannot open the main output through WDM-KS: {}",
                                utf8_to_wstring(e.what()));
                 _msgWindow.showTrayNotification(
                         TEXT("trgkASIO: main output is off"),
-                        fmt::format(TEXT("{} can't be opened through WaveRT. Choose another backend "
+                        fmt::format(TEXT("{} can't be opened through WDM-KS. Choose another backend "
                                          "for it in the settings. Details are in the log."),
                                     getDeviceFriendlyName(device)));
                 return nullptr;

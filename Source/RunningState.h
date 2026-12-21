@@ -101,8 +101,8 @@ public:
 
     struct MainOutputBackend {
         OutputBackend backend;
-        // Requested WaveRT buffer size, from durationOverride or the default.
-        size_t waveRTBufferFrames;
+        // Requested WDM-KS buffer size, from durationOverride or the default.
+        size_t wdmKsBufferFrames;
     };
 
     /** The backend the device uses as the main output, from its per-device settings. */
@@ -113,7 +113,7 @@ private:
     void signalStop();
 
     /**
-     * @return null if the main output fails to open through WaveRT, after notifying the user
+     * @return null if the main output fails to open through WDM-KS, after notifying the user
      * @throws AppException if the device cannot be opened otherwise.
      */
     AudioOutputPtr openOutput(int index, const IMMDevicePtr &device);

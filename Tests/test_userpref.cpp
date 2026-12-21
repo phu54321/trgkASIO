@@ -20,11 +20,11 @@
 #include "../Source/pref/UserPref.h"
 
 TEST_CASE("Output backend names round trip", "[userpref]") {
-    for (auto backend: {OutputBackend::WASAPI, OutputBackend::WaveRT, OutputBackend::WaveRTDirect}) {
+    for (auto backend: {OutputBackend::WASAPI, OutputBackend::WdmKs, OutputBackend::WdmKsDirect}) {
         REQUIRE(outputBackendFromName(outputBackendName(backend)) == backend);
     }
-    REQUIRE(std::string(outputBackendName(OutputBackend::WaveRTDirect)) == "wavert-direct");
-    REQUIRE_FALSE(outputBackendFromName("WaveRT"));
+    REQUIRE(std::string(outputBackendName(OutputBackend::WdmKsDirect)) == "wdmks-direct");
+    REQUIRE_FALSE(outputBackendFromName("WdmKs"));
     REQUIRE_FALSE(outputBackendFromName(""));
 }
 
