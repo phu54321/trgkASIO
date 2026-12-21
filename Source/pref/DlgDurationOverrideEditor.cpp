@@ -22,9 +22,10 @@
 
 #include "DlgDurationOverrideEditor.h"
 #include "../res/resource.h"
-#include <sstream>
+#include <algorithm>
+#include <map>
+#include <set>
 #include <string>
-#include <regex>
 #include <spdlog/fmt/fmt.h>
 #include <windowsx.h>
 #include <Audioclient.h>
@@ -32,25 +33,6 @@
 #include "../utils/WASAPIUtils.h"
 #include "../utils/logger.h"
 #include "../utils/dpiRaii.h"
-
-static std::wstring trim(std::wstring str) {
-    str.erase(str.find_last_not_of(' ') + 1);         //suffixing spaces
-    str.erase(0, str.find_first_not_of(' '));       //prefixing spaces
-    return str;
-}
-
-static bool parseDurationOverrideLine(const std::wstring &line, std::wstring *deviceId, int *duration) {
-    static std::wregex r(L"^(.+):\\s*(\\d+)$");
-    std::wsmatch sm;
-
-    if (std::regex_match(line, sm, r)) {
-        *deviceId = trim(sm[1].str());
-        *duration = std::stoi(sm[2].str());
-        return true;
-    } else {
-        return false;
-    }
-}
 
 ////////////////////
 
@@ -65,6 +47,21 @@ struct OutputLatencyEntry {
 };
 
 static LPCWSTR listSeparator = L"----------------";
+
+// Settings are saved by device ID, as two devices can share a name and a name
+// can change. Text that matches no connected device is kept as typed.
+static std::wstring resolveDeviceKey(const OutputLatencyEntry *entry, HWND hDeviceList) {
+    auto text = getWndText(hDeviceList);
+    auto curSel = ComboBox_GetCurSel(hDeviceList);
+    if (curSel != CB_ERR && (size_t) curSel < entry->deviceIdList.size() &&
+        entry->friendlyNameList[curSel] == text) {
+        return entry->deviceIdList[curSel];
+    }
+    for (size_t i = 0; i < entry->deviceIdList.size(); i++) {
+        if (entry->deviceIdList[i] == text || entry->friendlyNameList[i] == text) return entry->deviceIdList[i];
+    }
+    return text;
+}
 
 static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
@@ -85,14 +82,18 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                 entryPtr->friendlyNameList.push_back(getDeviceFriendlyName(d));
             }
 
-            std::vector<std::wstring> candidates;
-
             for (size_t i = 0; i < entryPtr->deviceList.size(); i++) {
                 const auto &deviceFriendlyName = entryPtr->friendlyNameList[i];
                 SendMessageW(hDeviceList, CB_ADDSTRING, 0, (LPARAM) deviceFriendlyName.c_str());
             }
 
-            SetDlgItemTextW(hWnd, IDC_DEVICE, entryPtr->deviceId.c_str());
+            // A connected device shows by its name.
+            auto known = std::find(entryPtr->deviceIdList.begin(), entryPtr->deviceIdList.end(), entryPtr->deviceId);
+            if (known != entryPtr->deviceIdList.end()) {
+                ComboBox_SetCurSel(hDeviceList, known - entryPtr->deviceIdList.begin());
+            } else {
+                SetDlgItemTextW(hWnd, IDC_DEVICE, entryPtr->deviceId.c_str());
+            }
             SetDlgItemInt(hWnd, IDC_EDIT_DURATION, entryPtr->duration, TRUE);
 
             SendMessageW(hWnd, WM_COMMAND, MAKEWPARAM(IDC_DEVICE, CBN_EDITUPDATE), (LPARAM) hDeviceList);
@@ -165,7 +166,7 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                         }
                     } else {
                         durationText = "no latency information provided";
-                        SetDlgItemTextW(hWnd, IDC_DEVICE_FRIENDLY_NAME, L"(unknown device)");
+                        SetDlgItemTextW(hWnd, IDC_DEVICE_FRIENDLY_NAME, L"(not connected)");
                         entryPtr->minimumBufferDuration = 0;
                         entryPtr->defaultBufferDuration = 0;
                     }
@@ -197,8 +198,7 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                 case IDOK: {
                     auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
-                    auto hDevice = GetDlgItem(hWnd, IDC_DEVICE);
-                    entryPtr->deviceId = getWndText(hDevice);
+                    entryPtr->deviceId = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
                     entryPtr->duration = (int) GetDlgItemInt(hWnd, IDC_EDIT_DURATION, nullptr, TRUE);
                     entryPtr->deviceList.clear();
 
@@ -244,17 +244,55 @@ static BOOL PromptOutputOverrideEntry(HINSTANCE hInstance, HWND hWndParent, std:
 
 ////////////////////
 
+namespace {
+    struct OverrideRow {
+        std::wstring deviceKey;
+        int duration;
+    };
+
+    struct OverrideTable {
+        UserPrefPtr pref;
+        // Each list item's data indexes this, as the list sorts its items.
+        std::vector<OverrideRow> rows;
+        std::map<std::wstring, std::wstring> connectedIdToName;
+        std::set<std::wstring> connectedNames;
+
+        std::wstring rowText(const OverrideRow &row) const {
+            auto it = connectedIdToName.find(row.deviceKey);
+            if (it != connectedIdToName.end()) return fmt::format(L"{}: {}", it->second, row.duration);
+            if (connectedNames.count(row.deviceKey)) return fmt::format(L"{}: {}", row.deviceKey, row.duration);
+            return fmt::format(L"(not connected) {}: {}", row.deviceKey, row.duration);
+        }
+
+        void addRow(HWND hTable, OverrideRow row) {
+            auto text = rowText(row);
+            auto index = SendMessageW(hTable, LB_ADDSTRING, 0, (LPARAM) text.c_str());
+            if (index < 0) return;
+            SendMessageW(hTable, LB_SETITEMDATA, index, (LPARAM) rows.size());
+            rows.push_back(std::move(row));
+        }
+
+        OverrideRow &rowAt(HWND hTable, int index) {
+            return rows[(size_t) SendMessageW(hTable, LB_GETITEMDATA, index, 0)];
+        }
+    };
+}
+
 static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_INITDIALOG: {
-            auto prefPtr = reinterpret_cast<UserPrefPtr *>(lParam);
-            SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR) prefPtr);
+            auto table = reinterpret_cast<OverrideTable *>(lParam);
+            SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR) table);
+
+            for (const auto &device: getIMMDeviceList()) {
+                auto name = getDeviceFriendlyName(device);
+                table->connectedIdToName[getDeviceId(device)] = name;
+                table->connectedNames.insert(name);
+            }
 
             auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
-            auto &pref = *prefPtr;
-            for (const auto &it: pref->durationOverride) {
-                auto ws = fmt::format(L"{}: {}", it.first, it.second);
-                SendMessageW(hTable, LB_ADDSTRING, 0, (LPARAM) ws.c_str());
+            for (const auto &it: table->pref->durationOverride) {
+                table->addRow(hTable, {it.first, it.second});
             }
 
             return TRUE;
@@ -266,49 +304,36 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
 
         case WM_COMMAND: {
             WORD id = LOWORD(wParam);
+            auto table = reinterpret_cast<OverrideTable *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
+            auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
             switch (id) {
                 case IDCANCEL:
                     EndDialog(hWnd, FALSE);
                     return TRUE;
 
                 case IDOK: {
-                    auto prefPtr = reinterpret_cast<UserPrefPtr *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
-                    auto &pref = *prefPtr;
-                    auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
-                    auto hTableCount = ListBox_GetCount(hTable);
-
-                    std::map<std::wstring, int> table;
-                    std::wstring deviceId;
-                    int duration;
-
-                    for (int i = 0; i < hTableCount; i++) {
-                        auto ws = ListBox_GetWString(hTable, i);
-                        if (parseDurationOverrideLine(ws, &deviceId, &duration)) {
-                            table[deviceId] = duration;
-                        }
+                    std::map<std::wstring, int> durationOverride;
+                    auto count = ListBox_GetCount(hTable);
+                    for (int i = 0; i < count; i++) {
+                        const auto &row = table->rowAt(hTable, i);
+                        durationOverride[row.deviceKey] = row.duration;
                     }
 
-                    pref->durationOverride = table;
+                    table->pref->durationOverride = durationOverride;
                     EndDialog(hWnd, TRUE);
                     return TRUE;
                 }
 
                 case IDB_ADD: {
                     auto hInstance = (HINSTANCE) GetWindowLongPtr(hWnd, GWLP_HINSTANCE);
-                    auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
-                    std::wstring deviceName;
-                    int duration = 0;
-
-                    if (PromptOutputOverrideEntry(hInstance, hWnd, &deviceName, &duration)) {
-                        auto ws = fmt::format(L"{}: {}", deviceName, duration);
-                        SendMessageW(hTable, LB_ADDSTRING, 0,
-                                     (LPARAM) ws.c_str());
+                    OverrideRow row{L"", 0};
+                    if (PromptOutputOverrideEntry(hInstance, hWnd, &row.deviceKey, &row.duration)) {
+                        table->addRow(hTable, row);
                     }
                     break;
                 }
 
                 case IDB_REMOVE: {
-                    auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
                     auto curSel = ListBox_GetCurSel(hTable);
                     if (curSel != LB_ERR) {
                         SendMessageW(hTable, LB_DELETESTRING, curSel, 0);
@@ -317,31 +342,20 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
                 }
 
                 case IDC_OUTPUT_LATENCY_TABLE: {
-                    auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
-                    switch (HIWORD(wParam)) {
-                        case LBN_DBLCLK: {
-                            auto curSel = ListBox_GetCurSel(hTable);
-                            if (curSel != LB_ERR) {
-                                auto hInstance = (HINSTANCE) GetWindowLongPtr(hWnd, GWLP_HINSTANCE);
-                                auto line = ListBox_GetWString(hTable, curSel);
-                                std::wstring deviceName;
-                                int duration;
-                                if (parseDurationOverrideLine(ListBox_GetWString(hTable, curSel), &deviceName,
-                                                              &duration)) {
-                                    if (PromptOutputOverrideEntry(hInstance, hWnd, &deviceName, &duration)) {
-                                        auto ws = fmt::format(L"{}: {}", deviceName, duration);
-                                        SendMessageW(hTable, LB_DELETESTRING, curSel, 0);
-                                        SendMessageW(hTable, LB_INSERTSTRING, curSel,
-                                                     (LPARAM) ws.c_str());
-                                    }
-
-                                }
+                    if (HIWORD(wParam) == LBN_DBLCLK) {
+                        auto curSel = ListBox_GetCurSel(hTable);
+                        if (curSel != LB_ERR) {
+                            auto hInstance = (HINSTANCE) GetWindowLongPtr(hWnd, GWLP_HINSTANCE);
+                            auto row = table->rowAt(hTable, curSel);
+                            if (PromptOutputOverrideEntry(hInstance, hWnd, &row.deviceKey, &row.duration)) {
+                                SendMessageW(hTable, LB_DELETESTRING, curSel, 0);
+                                table->addRow(hTable, row);
                             }
                         }
                     }
                     break;
-
                 }
+
                 default:
                     return FALSE;
             }
@@ -354,6 +368,7 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
 
 BOOL DialogDurationOverrideEditor(HINSTANCE hInstance, HWND hWndParent, UserPrefPtr pref) {
     DpiRAII dpiRaii;
+    OverrideTable table{pref};
     return DialogBoxParam(hInstance, MAKEINTRESOURCE(IDD_OUTPUT_LATENCY_OVERRIDE_EDIT), hWndParent,
-                          DlgUserPrefDurationOverrideEditProc, (LPARAM) &pref);
+                          DlgUserPrefDurationOverrideEditProc, (LPARAM) &table);
 }
