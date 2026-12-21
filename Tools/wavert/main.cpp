@@ -144,7 +144,7 @@ namespace {
 int wmain(int argc, wchar_t **argv) {
     double bufferMs = argc > 1 ? _wtof(argv[1]) : 10;
     double seconds = argc > 2 ? _wtof(argv[2]) : 5;
-    double guardMs = argc > 3 ? _wtof(argv[3]) : 1;
+    double guardMs = argc > 3 ? _wtof(argv[3]) : 0;
     long forcedPin = argc > 4 ? _wtol(argv[4]) : -1;
 
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -186,8 +186,8 @@ int wmain(int argc, wchar_t **argv) {
         if (!pin.allocateBuffer(static_cast<ULONG>(bufferMs * sampleRate / 1000) * frameBytes)) return 1;
 
         const uint64_t bufferFrames = pin.bufferBytes() / frameBytes;
-        // Frames left unwritten right behind the reported play position, in case
-        // the DMA is behind what it reports.
+        // Frames left unwritten right behind the reported play position. Only for
+        // experiments: measured on Intel SST, it only shrinks the margin.
         const uint64_t guardFrames = std::min<uint64_t>(std::llround(guardMs * sampleRate / 1000), bufferFrames / 2);
         wprintf(L"Guard: %llu frames\n", guardFrames);
         wprintf(L"Buffer: %llu frames (%.2f ms), memory barrier %ls, position from %ls, FIFO %lu bytes\n",
