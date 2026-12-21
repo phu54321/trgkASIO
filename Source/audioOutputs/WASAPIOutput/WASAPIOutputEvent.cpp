@@ -69,11 +69,8 @@ WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
 
   size_t ringBufferSize =
       (_inputBufferSize + _outputBufferSize) * ringBufferSizeMultiplier;
-  for (int i = 0; i < _channelNum; i++) {
-    _ringBufferList.emplace_back(ringBufferSize);
-  }
-
-  _loadDataBuffer.resize(_outputBufferSize);
+  _ring = std::make_unique<OutputRing>(_channelNum, sampleRate,
+                                       _inputBufferSize, ringBufferSize);
 
   // TODO: start only when sufficient data is fetched.
   start();
@@ -124,15 +121,10 @@ void WASAPIOutputEvent::pushSamples(
   if (!_started)
     return;
 
-  auto inputSize = buffer[0].size();
-
-  {
-    auto &rb0 = _ringBufferList[0];
-    mainlog->trace(L"{} pushSamples, readPos {} writePos {} _ringBufferSize {} "
-                   L"_inputBufferSize {}, _outputBufferSize {}",
-                   _pDeviceId, rb0.readPos(), rb0.writePos(), rb0.capacity(),
-                   _inputBufferSize, _outputBufferSize);
-  }
+  mainlog->trace(L"{} pushSamples, readPos {} writePos {} _ringBufferSize {} "
+                 L"_inputBufferSize {}, _outputBufferSize {}",
+                 _pDeviceId, _ring->traceReadPos(), _ring->traceWritePos(),
+                 _ring->capacity(), _inputBufferSize, _outputBufferSize);
 
   {
     ZoneScopedN("Validating argument buffer size");
@@ -152,19 +144,7 @@ void WASAPIOutputEvent::pushSamples(
   bool write_overflow = false;
   {
     ZoneScopedN("Buffer copying");
-
-    std::lock_guard guard(_ringBufferMutex);
-    if (_ringBufferList[0].size() + inputSize >=
-        _ringBufferList[0].capacity()) {
-      write_overflow = true;
-    } else {
-      for (int ch = 0; ch < _channelNum; ch++) {
-        auto res = _ringBufferList[ch].push(buffer[ch].data(), inputSize);
-        assert(res);
-      }
-      _pushedBlocks.push_back({_framesPushed, hostTime});
-      _framesPushed += (int64_t)inputSize;
-    }
+    write_overflow = !_ring->push(buffer, hostTime);
   }
 
   // Logging may take long, so do this outside of the _mutex
@@ -184,27 +164,6 @@ std::optional<double> WASAPIOutputEvent::deviceRatePpm() {
     return std::nullopt;
   double rate = (_clockLatest.frames - _clockAnchor->frames) / elapsed;
   return (rate / _sampleRate - 1) * 1e6;
-}
-
-std::optional<WASAPIOutputEvent::BufferedBeforeLoad>
-WASAPIOutputEvent::takeBufferedBeforeLoad() {
-  std::lock_guard guard(_ringBufferMutex);
-  if (_bufferedBeforeLoadCount == 0)
-    return std::nullopt;
-  BufferedBeforeLoad result{
-      _bufferedBeforeLoadMin,
-      (double)_bufferedBeforeLoadSum / _bufferedBeforeLoadCount};
-  if (_latencyCount > 0) {
-    result.latencyMean = _latencySum / _latencyCount;
-    result.latencyMax = _latencyMax;
-  }
-  _bufferedBeforeLoadMin = SIZE_MAX;
-  _bufferedBeforeLoadSum = 0;
-  _bufferedBeforeLoadCount = 0;
-  _latencySum = 0;
-  _latencyMax = 0;
-  _latencyCount = 0;
-  return result;
 }
 
 HRESULT WASAPIOutputEvent::LoadData(
@@ -270,64 +229,21 @@ HRESULT WASAPIOutputEvent::LoadData(
 
   UINT32 sampleSize = _waveFormat.Format.wBitsPerSample / 8;
 
-  {
-    auto &rb0 = _ringBufferList[0];
-    mainlog->trace(L"{} LoadData, readPos {} writePos {} ringSize {} get {}",
-                   _pDeviceId, rb0.readPos(), rb0.writePos(), rb0.capacity(),
-                   writeBufferSize);
-  }
+  mainlog->trace(L"{} LoadData, readPos {} writePos {} ringSize {} get {}",
+                 _pDeviceId, _ring->traceReadPos(), _ring->traceWritePos(),
+                 _ring->capacity(), writeBufferSize);
 
   bool skipped = false;
   {
     ZoneScopedN("Buffer copying");
 
-    std::lock_guard guard(_ringBufferMutex);
-
-    auto buffered = _ringBufferList[0].size();
-    _bufferedBeforeLoadMin = std::min(_bufferedBeforeLoadMin, buffered);
-    _bufferedBeforeLoadSum += buffered;
-    _bufferedBeforeLoadCount++;
-    // The next frame taken plays once the endpoint has played what it holds,
-    // unless this event plays silence instead.
-    int64_t next = _framesPushed - (int64_t)buffered;
-    while (!_pushedBlocks.empty() &&
-           _pushedBlocks.front().start + (int64_t)_inputBufferSize <= next)
-      _pushedBlocks.pop_front();
-    if (endpointQueued && buffered >= writeBufferSize && !_pushedBlocks.empty()) {
-      auto &block = _pushedBlocks.front();
-      double hostTime = block.hostTime + (double)(next - block.start) / _sampleRate;
-      double latency = *endpointQueued + (positionTime - hostTime) * _sampleRate;
-      _latencySum += latency;
-      _latencyMax = std::max(_latencyMax, latency);
-      _latencyCount++;
-    }
-
-    if (buffered < writeBufferSize) {
+    OutputRing::Destination destination{pData, writeBufferSize};
+    if (_ring->take(&destination, 1, (int)sampleSize, endpointQueued,
+                    positionTime)) {
+      _playedSampleCount += writeBufferSize;
+    } else {
       memset(pData, 0, sampleSize * _channelNum * writeBufferSize);
       skipped = true;
-    } else {
-      for (unsigned ch = 0; ch < _channelNum; ch++) {
-        _ringBufferList[ch].get(_loadDataBuffer.data(), writeBufferSize);
-        if (sampleSize == 2) {
-          auto out = reinterpret_cast<int16_t *>(pData) + ch;
-          auto pStart = _loadDataBuffer.data();
-          auto pEnd = _loadDataBuffer.data() + writeBufferSize;
-          for (auto p = pStart; p != pEnd; p++) {
-            *out = (int16_t)((*p) >> 16);
-            out += _channelNum;
-          }
-        } else if (sampleSize == 4) {
-          auto out = reinterpret_cast<int32_t *>(pData) + ch;
-          auto pStart = _loadDataBuffer.data();
-          auto pEnd = _loadDataBuffer.data() + writeBufferSize;
-          for (auto p = pStart; p != pEnd; p++) {
-            *out = *p;
-            out += _channelNum;
-          }
-        }
-      }
-
-      _playedSampleCount += writeBufferSize;
     }
 
     hr = pRenderClient->ReleaseBuffer(writeBufferSize, 0);
@@ -337,7 +253,7 @@ HRESULT WASAPIOutputEvent::LoadData(
   }
 
   // mainlog->warn may take long, so this logging should be done outside
-  // _ringBufferMutex lock.
+  // the ring buffer lock.
   if (FAILED(hr)) {
     mainlog->error(L"{} _pRenderClient->ReleaseBuffer({}) failed, (0x{:08X})",
                    _pDeviceId, writeBufferSize, (uint32_t)hr);

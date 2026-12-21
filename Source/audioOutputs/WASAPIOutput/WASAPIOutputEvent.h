@@ -35,7 +35,7 @@
 
 #include "../AudioOutput.h"
 #include "tracy/Tracy.hpp"
-#include "../../utils/RingBuffer.h"
+#include "../OutputRing.h"
 #include "createOutputIAudioClient.h"
 #include "../../utils/SynchronizedClock.h"
 
@@ -64,23 +64,15 @@ public:
      */
     int64_t playedSampleCount() const { return _playedSampleCount; }
 
-    struct BufferedBeforeLoad {
-        size_t min;
-        double mean;
-        // Frames from the host's timestamp for a frame to the device playing
-        // it, taken for the next frame at each buffer event that took frames.
-        // The mean smooths out when the host's callbacks ran. Excludes the
-        // hardware's own latency. Exclusive mode only.
-        std::optional<double> latencyMean;
-        std::optional<double> latencyMax;
-    };
+    // Latency is measured in exclusive mode only.
+    using BufferedBeforeLoad = OutputRing::BufferedBeforeLoad;
 
     /**
      * Ring buffer fill and latency seen right before each buffer event took its
      * frames, since the previous call. Returns std::nullopt if no event came.
      * Thread-safe.
      */
-    std::optional<BufferedBeforeLoad> takeBufferedBeforeLoad();
+    std::optional<BufferedBeforeLoad> takeBufferedBeforeLoad() { return _ring->takeBufferedBeforeLoad(); }
 
     /**
      * Device clock rate relative to the system clock, in ppm, measured from the
@@ -115,22 +107,7 @@ private:
     std::wstring _pDeviceId;
     WAVEFORMATEXTENSIBLE _waveFormat{};
 
-    std::vector<RingBuffer<int32_t>> _ringBufferList;
-    std::mutex _ringBufferMutex;
-    // Guarded by _ringBufferMutex.
-    size_t _bufferedBeforeLoadMin = SIZE_MAX;
-    uint64_t _bufferedBeforeLoadSum = 0;
-    size_t _bufferedBeforeLoadCount = 0;
-    double _latencySum = 0;
-    double _latencyMax = 0;
-    size_t _latencyCount = 0;
-    struct PushedBlock {
-        int64_t start;    // index among the frames pushed so far
-        double hostTime;  // host timestamp of its first frame
-    };
-    // Blocks still in the ring buffer, oldest first.
-    std::deque<PushedBlock> _pushedBlocks;
-    int64_t _framesPushed = 0;
+    std::unique_ptr<OutputRing> _ring;
     // Frames handed to the endpoint so far. Play thread only.
     uint64_t _framesReleased = 0;
     UINT64 _clockFrequency = 0;
@@ -144,7 +121,6 @@ private:
     std::optional<ClockSample> _clockFirst;
     std::optional<ClockSample> _clockAnchor;
     ClockSample _clockLatest{};
-    std::vector<int32_t> _loadDataBuffer;
 
     HANDLE _stopEvent = nullptr;
     std::thread _playThread;
