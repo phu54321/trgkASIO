@@ -284,10 +284,13 @@ void WASAPIOutputLoopbackSource::render(int64_t currentFrame, std::vector<std::v
         }
         for (unsigned ch = 0; ch < _channelCount; ch++) {
             _audioBuffer[ch].get(_tempBuffers[ch].data(), outputSize);
-            auto &outputBufferChannel = outputBuffer->at(ch);
-            for (int i = 0; i < outputSize; i++) {
-                outputBufferChannel[i] += (int) round(_tempBuffers[ch][i] * (1 << 23));
-            }
+        }
+    }
+
+    for (size_t ch = 0; ch < _tempBuffers.size(); ch++) {
+        auto &outputBufferChannel = outputBuffer->at(ch);
+        for (size_t i = 0; i < outputSize; i++) {
+            outputBufferChannel[i] += (int) round(_tempBuffers[ch][i] * (1 << 23));
         }
     }
 }
