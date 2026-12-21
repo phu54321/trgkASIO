@@ -21,6 +21,7 @@
 */
 
 #include "RunningState.h"
+#include "DriftController.h"
 #include "utils/logger.h"
 #include "utils/intervalBlock.h"
 #include "utils/raiiUtils.h"
@@ -50,12 +51,8 @@ using namespace std::chrono_literals;
 extern HINSTANCE g_hInstDLL;
 
 namespace {
-    // Drift correction. The poll interval runs on the system clock while the main output
-    // consumes on the device clock. When the main output measures its device clock rate,
-    // the interval follows that rate, and a proportional term on the ring buffer fill
-    // removes what skips and overflows left behind. Otherwise a PI controller on the fill
-    // does both. The controlled value is the mean fill of the main output's ring buffer,
-    // taken right before each buffer event, held at
+    // Drift correction (see DriftController) holds the mean fill of the main output's
+    // ring buffer, taken right before each buffer event, at
     //   M + N + (N - gcd(N, M)) / 2 + margin
     // for buffer event size M and ASIO buffer size N. The fill right before an event
     // swings (N - gcd(N, M)) / 2 below its mean from the push/take phase alone, a poll
@@ -63,10 +60,6 @@ namespace {
     // needs M. The mean is used because a single late poll barely moves it, while it
     // moves the minimum by N.
     constexpr double kDriftTargetMarginSec = 0.001;
-    constexpr double kDriftMaxPpm = 500;
-    constexpr double kDriftKp = 2;    // ppm per frame of error
-    constexpr double kDriftKi = 0.2;  // ppm per frame of error, added every update
-    constexpr double kDriftLevelMaxPpm = 300;  // cap on the fill term next to the device rate
     constexpr double kDriftUpdateSec = 1;
 
     /**
@@ -345,8 +338,7 @@ void RunningState::threadProc(RunningState *state) {
     bool shouldPoll = true;
 
     IntervalBlock driftUpdateBlock(kDriftUpdateSec);
-    double driftIntegralPpm = 0;
-    double driftPpm = 0;
+    DriftController drift;
     WASAPIOutputEvent::BufferedBeforeLoad driftBuffered{};
     double driftTarget = 0;
     double latencyMaxSinceLog = 0;
@@ -383,18 +375,8 @@ void RunningState::threadProc(RunningState *state) {
                 driftTarget = mainRingFillTarget(bufferSize,
                                                  (long) state->_mainOutput->getOutputBufferSize(),
                                                  state->_config.sampleRate);
-                double error = driftBuffered.mean - driftTarget;
                 deviceRatePpm = state->_mainOutput->deviceRatePpm();
-                if (deviceRatePpm) {
-                    // A faster device consumes faster: poll sooner.
-                    double levelPpm = std::clamp(kDriftKp * error, -kDriftLevelMaxPpm, kDriftLevelMaxPpm);
-                    driftPpm = std::clamp(-*deviceRatePpm + levelPpm, -kDriftMaxPpm, kDriftMaxPpm);
-                    // Continue smoothly if the measurement goes away.
-                    driftIntegralPpm = std::clamp(-*deviceRatePpm, -kDriftMaxPpm, kDriftMaxPpm);
-                } else {
-                    driftIntegralPpm = std::clamp(driftIntegralPpm + kDriftKi * error, -kDriftMaxPpm, kDriftMaxPpm);
-                    driftPpm = std::clamp(driftIntegralPpm + kDriftKp * error, -kDriftMaxPpm, kDriftMaxPpm);
-                }
+                double driftPpm = drift.update(driftBuffered.mean, driftTarget, deviceRatePpm);
                 // Too much buffered: poll a little slower.
                 pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
                 if (driftBuffered.latencyMean) state->updateTrayTooltip(driftBuffered.latencyMean);
@@ -414,7 +396,7 @@ void RunningState::threadProc(RunningState *state) {
             mainlog->info("[RunningState::threadProc] Main output ring buffer at buffer events: "
                           "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.1f}ppm, "
                           "device clock {}",
-                          driftBuffered.mean, driftTarget, driftBuffered.min, driftPpm,
+                          driftBuffered.mean, driftTarget, driftBuffered.min, drift.ppm(),
                           deviceRatePpm ? fmt::format("{:+.1f}ppm", *deviceRatePpm) : "not measured");
         }
         mainLoopCounter.tick();
