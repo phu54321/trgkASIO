@@ -42,7 +42,7 @@
 #include "audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.h"
 
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
-#include "audioOutputs/WaveRT/WaveRTOutput.h"
+#include "audioOutputs/WdmKs/WdmKsOutput.h"
 #include "utils/AppException.h"
 #include "utils/accurateTime.h"
 #include <tracy/Tracy.hpp>
@@ -169,7 +169,7 @@ AudioOutputPtr RunningState::openOutput(int index, const IMMDevicePtr &device) {
                           direct ? L" direct" : L"", main.wdmKsBufferFrames);
             try {
                 // (*) below
-                return std::make_shared<WaveRTOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
+                return std::make_shared<WdmKsOutput>(device, _pref, _config.sampleRate, _config.bufferSize,
                                                       main.wdmKsBufferFrames, direct, _clock);
             } catch (AppException &e) {
                 // Many devices don't support WDM-KS, and the user chose it, so

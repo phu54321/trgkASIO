@@ -22,8 +22,8 @@
 
 // Only this file defines GUID storage (PKEY_*), so it comes first.
 #include <initguid.h>
-#include "audioOutputs/WaveRT/KsFilter.h"
-#include "audioOutputs/WaveRT/WaveRTPin.h"
+#include "audioOutputs/WdmKs/KsFilter.h"
+#include "audioOutputs/WdmKs/WaveRTPin.h"
 #include <Audioclient.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>

@@ -16,11 +16,10 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#ifndef TRGKASIO_WAVERTOUTPUT_H
-#define TRGKASIO_WAVERTOUTPUT_H
+#ifndef TRGKASIO_WDMKSOUTPUT_H
+#define TRGKASIO_WDMKSOUTPUT_H
 
-#include "WaveRTCursor.h"
-#include "WaveRTPin.h"
+#include "KsHalfStream.h"
 #include <mmdeviceapi.h>
 #include <atomic>
 #include <memory>
@@ -35,45 +34,47 @@
 #include "../../utils/SynchronizedClock.h"
 
 /**
- * Exclusive output through a WaveRT pin, with notifications at the middle and
- * end of the cyclic buffer. Each notification fills the half that just played,
- * alternating halves, so the buffer is always one half ahead. A whole buffer
- * without a notification means one was missed, and the pin starts over.
+ * Exclusive output through kernel streaming, buffered as two halves (see
+ * KsHalfStream). Each time a half has played, it is refilled and submitted,
+ * alternating halves, so the device always holds one half ahead. When one
+ * event stands for both halves, a whole buffer without one means one was
+ * missed and the halves are out of step, so the pin starts over.
  *
  * Normally a play thread fills each half from the ring buffer.
  *
- * In direct mode the buffer is twice the ASIO buffer, the notifications drive
- * the host's callbacks through hostClockEvent(), and pushSamples() writes each
+ * In direct mode each half is one ASIO buffer, the device events drive the
+ * host's callbacks through hostClockEvent(), and pushSamples() writes each
  * block straight into the half that just played.
  */
-class WaveRTOutput : public AudioOutput {
+class WdmKsOutput : public AudioOutput {
 public:
     /**
-     * @param bufferFrames requested cyclic buffer size; the driver may adjust
-     *        it, except in direct mode, where it must be 2 * inputBufferSize
-     * @throws AppException if the device can't be opened through WaveRT
+     * @param bufferFrames requested size of both halves together; the driver
+     *        may adjust it, except in direct mode, where it must be
+     *        2 * inputBufferSize
+     * @throws AppException if the device can't be opened through kernel streaming
      */
-    WaveRTOutput(const std::shared_ptr<IMMDevice> &pDevice,
-                 const UserPrefPtr &pref,
-                 int sampleRate,
-                 UINT32 inputBufferSize,
-                 size_t bufferFrames,
-                 bool direct,
-                 SynchronizedClock &clock);
+    WdmKsOutput(const std::shared_ptr<IMMDevice> &pDevice,
+                const UserPrefPtr &pref,
+                int sampleRate,
+                UINT32 inputBufferSize,
+                size_t bufferFrames,
+                bool direct,
+                SynchronizedClock &clock);
 
-    ~WaveRTOutput() override;
+    ~WdmKsOutput() override;
 
     void pushSamples(const std::vector<std::vector<int32_t>> &buffer, double hostTime) override;
 
     bool started() override { return _started; }
 
-    const wchar_t *backendName() const override { return _direct ? L"WaveRT direct" : L"WaveRT"; }
+    const wchar_t *backendName() const override { return _backendName.c_str(); }
 
-    size_t deviceBufferFrames() const override { return _bufferFrames; }
+    size_t deviceBufferFrames() const override { return 2 * _halfFrames; }
 
-    // Notifications come every half buffer, each taking what played since the last one.
-    size_t takeFrames() const override { return _bufferFrames / 2; }
-    size_t queuedAtTake() const override { return _bufferFrames / 2; }
+    // Each event takes the half that just played, with the other still to play.
+    size_t takeFrames() const override { return _halfFrames; }
+    size_t queuedAtTake() const override { return _halfFrames; }
 
     int64_t playedSampleCount() const override { return _playedSampleCount; }
 
@@ -82,51 +83,52 @@ public:
     }
 
     /**
-     * Measured from the device position, which may only move in steps of
-     * about a millisecond, so it takes longer than WASAPI's to settle.
+     * Measured from the count of halves played against the time of their
+     * events, so it takes about a minute to settle past the events' jitter.
      */
     std::optional<double> deviceRatePpm() override;
 
-    HANDLE hostClockEvent() override { return _direct ? _pin.notificationEvent() : nullptr; }
+    HANDLE hostClockEvent() override { return _direct && _started ? _stream->playedEvent(_next) : nullptr; }
 
     bool hostClockTick() override;
 
 private:
-    // Opens the first render pin that can be opened and allocates its buffer.
-    void openPin();
-    void allocateBuffer();
-    void playThread();
-    void writeSilence(uint64_t start, uint64_t frames);
-    // Prefills silence and runs the pin.
+    // Opens the first render pin that can be opened.
+    void openStream();
+    // Prefills both halves with silence and starts the stream.
     void startStream();
     // Opens the pin afresh after the halves got out of step.
     void restartStream();
     /** Returns false if the stream restarted instead, or failed to. */
-    bool onNotification();
+    bool onPlayed();
     // Fills the half that just played from the ring buffer, or with silence.
     void fillHalf();
+    void playThread();
 
     const bool _direct;
     const UserPrefPtr _pref;
     const size_t _requestedBufferFrames;
-    // Used by the thread that handles notifications: the play thread, or the
-    // poll thread in direct mode.
-    std::unique_ptr<WaveRTCursor> _cursor;
-    double _lastNotificationTime = 0;
-
     std::wstring _deviceId;
     std::shared_ptr<IMMDevice> _pDevice;
     UINT32 _inputBufferSize;
     WAVEFORMATEXTENSIBLE _waveFormat{};
-    WaveRTPin _pin;
-    size_t _bufferFrames = 0;
+    std::wstring _backendName;
+
+    std::unique_ptr<KsHalfStream> _stream;
+    size_t _halfFrames = 0;
+    // Used by the thread that handles the events: the play thread, or the poll
+    // thread in direct mode.
+    int _next = 0;
+    uint64_t _halvesPlayed = 0;
+    double _lastPlayedTime = 0;
+
     std::unique_ptr<OutputRing> _ring;
     std::atomic<int64_t> _playedSampleCount = 0;
     std::atomic<bool> _started = false;
 
     struct ClockSample {
         double time;    // seconds, system clock
-        double frames;  // device play position
+        double frames;  // frames played
     };
     std::mutex _clockMutex;
     // Guarded by _clockMutex.
@@ -139,4 +141,4 @@ private:
     SynchronizedClock &_clock;
 };
 
-#endif //TRGKASIO_WAVERTOUTPUT_H
+#endif //TRGKASIO_WDMKSOUTPUT_H
