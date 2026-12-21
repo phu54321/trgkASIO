@@ -140,7 +140,7 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
 WASAPIOutputLoopbackSource::~WASAPIOutputLoopbackSource() {
     _stopThreads = true;
     _fetchThread->join();
-    _volumeSyncThread->join();
+    if (_volumeSyncThread) _volumeSyncThread->join();
     _pAudioClient->Stop();
     if (_interceptData) {
         setDefaultOutputDeviceId(_interceptData->_prevOutputDeviceId);
