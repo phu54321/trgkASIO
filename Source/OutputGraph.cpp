@@ -24,6 +24,7 @@
 #include "audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.h"
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
 #include "audioOutputs/Direct/DirectOutput.h"
+#include "audioOutputs/WASAPIOutput/WasapiExclusiveStream.h"
 #include "audioOutputs/WdmKs/WdmKsStream.h"
 #include "utils/AppException.h"
 #include "utils/SynchronizedClock.h"
@@ -37,10 +38,7 @@ OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefPtr &pref, Sy
         previous->closeOutputs();
         reopenMainOutput();
     } else {
-        // The stream can't start without the main output, but other outputs are skipped
-        // when they fail to open. A main output that fails to open through WDM-KS is off
-        // instead, with a notification.
-        _mainOutput = openOutput(0, config.mainDevice);
+        _mainOutput = openMainOutput(config.mainDevice);
         _outputs.push_back(_mainOutput);
     }
     openOtherOutputs(previous ? previous->_loopbackSource.get() : nullptr);
@@ -80,36 +78,35 @@ OutputBackend OutputGraph::mainOutputBackend(const UserPref &pref, const IMMDevi
     return backend ? *backend : OutputBackend::WASAPI;
 }
 
-AudioOutputPtr OutputGraph::openOutput(int index, const IMMDevicePtr &device) {
-    if (index == 0) {
-        if (mainOutputBackend(*_pref, device) == OutputBackend::WdmKs) {
-            mainlog->info(L"[OutputGraph] Main output through WDM-KS");
-            try {
-                auto stream = openWdmKsStream(device, _pref, _config.sampleRate, _config.bufferSize);
-                return std::make_shared<DirectOutput>(getDeviceId(device), std::move(stream),
-                                                      _pref->channelCount, _config.sampleRate);
-            } catch (AppException &e) {
-                // Many devices don't support WDM-KS, and the user chose it, so
-                // tell them rather than falling back to WASAPI.
-                mainlog->error(L"[OutputGraph] Cannot open the main output through WDM-KS: {}",
-                               utf8_to_wstring(e.what()));
-                _msgWindow.showTrayNotification(
-                        TEXT("trgkASIO: main output is off"),
-                        fmt::format(TEXT("{} can't be opened through WDM-KS. Choose another backend "
-                                         "for it in the settings. Details are in the log."),
-                                    getDeviceFriendlyName(device)));
-                return nullptr;
-            }
-        }
+AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
+    bool wdmKs = mainOutputBackend(*_pref, device) == OutputBackend::WdmKs;
+    const wchar_t *backendName = wdmKs ? L"WDM-KS" : L"WASAPI exclusive";
+    mainlog->info(L"[OutputGraph] Main output through {}", backendName);
+    try {
+        auto stream = wdmKs
+                      ? openWdmKsStream(device, _pref, _config.sampleRate, _config.bufferSize)
+                      : WasapiExclusiveStream::open(device, _pref, _config.sampleRate, _config.bufferSize);
+        return std::make_shared<DirectOutput>(getDeviceId(device), std::move(stream),
+                                              _pref->channelCount, _config.sampleRate);
+    } catch (AppException &e) {
+        // There's no fallback that keeps the latency, so tell the user.
+        auto reason = utf8_to_wstring(e.what());
+        mainlog->error(L"[OutputGraph] Cannot open the main output through {}: {}", backendName, reason);
+        _msgWindow.showTrayNotification(
+                TEXT("trgkASIO: main output is off"),
+                fmt::format(TEXT("{} can't be opened through {}: {}. Details are in the log."),
+                            getDeviceFriendlyName(device), backendName, reason));
+        return nullptr;
     }
+}
 
-    auto mode = (index == 0) ? WASAPIMode::Exclusive : WASAPIMode::Shared;
+AudioOutputPtr OutputGraph::openSharedOutput(const IMMDevicePtr &device) {
     return std::make_shared<WASAPIOutputEvent>(
             device,
             _pref,
             _config.sampleRate,
             _config.bufferSize,
-            mode,
+            WASAPIMode::Shared,
             2,
             _clock);
 }
@@ -123,14 +120,8 @@ void OutputGraph::reopenMainOutput() {
         _outputs.push_back(nullptr);
         return;
     }
-    try {
-        _mainOutput = openOutput(0, mainDevices[0]);
-        _outputs.push_back(_mainOutput);
-    } catch (AppException &e) {
-        mainlog->error(L"[OutputGraph] {} failed to open: {}. Skipping.", mainDeviceId,
-                       utf8_to_wstring(e.what()));
-        _outputs.push_back(nullptr);
-    }
+    _mainOutput = openMainOutput(mainDevices[0]);
+    _outputs.push_back(_mainOutput);
 }
 
 void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSource) {
@@ -155,7 +146,7 @@ void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSou
             continue;
         }
         try {
-            _outputs.push_back(openOutput((int) _outputs.size(), device));
+            _outputs.push_back(openSharedOutput(device));
         } catch (AppException &e) {
             mainlog->error(L"[OutputGraph] {} failed to open: {}. Skipping.", deviceId,
                            utf8_to_wstring(e.what()));

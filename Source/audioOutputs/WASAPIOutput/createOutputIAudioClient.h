@@ -32,12 +32,19 @@ enum class WASAPIMode {
     Shared
 };
 
+/**
+ * Initializes an event-driven client in the first format the device takes,
+ * 32-bit, 24-bit in 32 or 16-bit. In exclusive mode the period is
+ * `exclusivePeriod` (100ns units) if given, else as configured or the device
+ * minimum; the driver may round it up to its alignment.
+ */
 bool FindOutputStreamFormat(
         const std::shared_ptr<IMMDevice> &pDevice,
         UserPrefPtr pref,
         int sampleRate,
         WASAPIMode mode,
         WAVEFORMATEXTENSIBLE *pwfxt = nullptr,
-        std::shared_ptr<IAudioClient> *ppAudioClient = nullptr);
+        std::shared_ptr<IAudioClient> *ppAudioClient = nullptr,
+        REFERENCE_TIME exclusivePeriod = 0);
 
 #endif //TRGKASIO_CREATEOUTPUTIAUDIOCLIENT_H

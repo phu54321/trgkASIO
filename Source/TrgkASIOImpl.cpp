@@ -197,28 +197,10 @@ ASIOError TrgkASIOImpl::createBuffers(
 }
 
 long TrgkASIOImpl::predictOutputLatency() const {
-    auto pref = loadPrefForMainOutput();
-    auto backend = OutputGraph::mainOutputBackend(*pref, _mainDevice);
-    if (backend == OutputBackend::WdmKs) {
-        // A block is written into the half that just played as soon as the host
-        // signals outputReady, and plays after the other half.
-        mainlog->info("Predicted output latency {} frames (WDM-KS)", _bufferSize);
-        return _bufferSize;
-    }
-    // The main output opens only on start(), so open it once here for its buffer size.
-    std::shared_ptr<IAudioClient> client;
-    UINT32 outputBufferSize = 0;
-    if (!FindOutputStreamFormat(_mainDevice, pref, _sampleRate, WASAPIMode::Exclusive,
-                                nullptr, &client)
-        || FAILED(client->GetBufferSize(&outputBufferSize))) {
-        mainlog->warn("Cannot open the main output to predict its latency");
-        return 2 * _bufferSize;
-    }
-    // The WASAPI output takes and then holds one whole buffer per event.
-    auto latency = lround(RunningState::expectedOutputLatency(_bufferSize, (long) outputBufferSize,
-                                                              (long) outputBufferSize, _sampleRate));
-    mainlog->info("Predicted output latency {} frames (main output buffer {})", latency, outputBufferSize);
-    return latency;
+    // The main output writes each block into the half of its buffer that just
+    // played as soon as the host signals outputReady, and it plays after the other half.
+    mainlog->info("Predicted output latency {} frames", _bufferSize);
+    return _bufferSize;
 }
 
 ASIOError TrgkASIOImpl::disposeBuffers() {

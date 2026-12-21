@@ -77,6 +77,7 @@ add_library(trgkASIOCore STATIC
         Source/audioOutputs/OutputRing.cpp
         Source/audioOutputs/WASAPIOutput/WASAPIOutputEvent.cpp
         Source/audioOutputs/WASAPIOutput/createOutputIAudioClient.cpp
+        Source/audioOutputs/WASAPIOutput/WasapiExclusiveStream.cpp
         Source/audioOutputs/WdmKs/KsFilter.cpp
         Source/audioOutputs/WdmKs/WaveRTPin.cpp
         Source/audioOutputs/WdmKs/WaveRTStream.cpp

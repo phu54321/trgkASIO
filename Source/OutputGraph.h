@@ -43,8 +43,9 @@ struct StreamConfig {
 
 /**
  * The outputs and additional sources opened from one version of the settings.
- * Index 0 of outputs() is the main output, opened in exclusive mode (or
- * through WDM-KS); the rest are shared. Outputs that fail to open are null.
+ * Index 0 of outputs() is the main output, a DirectOutput in WASAPI exclusive
+ * mode or through WDM-KS; the rest are WASAPI shared. Outputs that fail to
+ * open are null.
  *
  * Not thread-safe: one thread at a time uses it.
  */
@@ -60,7 +61,6 @@ public:
      * one records.
      *
      * Outputs hold `clock`, so the graph must be destroyed before it.
-     * @throws AppException on start-up, if the main output cannot be opened.
      */
     OutputGraph(const StreamConfig &config, const UserPrefPtr &pref, SynchronizedClock &clock,
                 MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous);
@@ -86,10 +86,14 @@ public:
 
 private:
     /**
-     * @return null if the main output fails to open through WDM-KS, after notifying the user
-     * @throws AppException if the device cannot be opened otherwise.
+     * Opens the device as a DirectOutput through its backend, with halves of
+     * one ASIO buffer.
+     * @return null if it fails to open, after notifying the user
      */
-    AudioOutputPtr openOutput(int index, const IMMDevicePtr &device);
+    AudioOutputPtr openMainOutput(const IMMDevicePtr &device);
+
+    /** @throws AppException if the device cannot be opened in WASAPI shared mode */
+    AudioOutputPtr openSharedOutput(const IMMDevicePtr &device);
 
     /** Looks the main device up again by ID, as it may have been removed. */
     void reopenMainOutput();

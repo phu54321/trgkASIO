@@ -40,7 +40,8 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
         UserPrefPtr pref,
         const std::shared_ptr<IMMDevice> &pDevice,
         WASAPIMode mode,
-        WAVEFORMATEX *pWaveFormat) {
+        WAVEFORMATEX *pWaveFormat,
+        REFERENCE_TIME exclusivePeriod) {
     ZoneScoped;
 
     if (!pDevice || !pWaveFormat) {
@@ -77,7 +78,9 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
     }
 
     REFERENCE_TIME bufferDuration;
-    if (mode == WASAPIMode::Exclusive) {
+    if (mode == WASAPIMode::Exclusive && exclusivePeriod > 0) {
+        bufferDuration = exclusivePeriod;
+    } else if (mode == WASAPIMode::Exclusive) {
         if (auto override = findDeviceSetting(pref->durationOverride, deviceId, deviceFriendlyName)) {
             bufferDuration = *override;
         } else {
@@ -148,7 +151,8 @@ bool FindOutputStreamFormat(
         int sampleRate,
         WASAPIMode mode,
         WAVEFORMATEXTENSIBLE *pwfxt,
-        std::shared_ptr<IAudioClient> *ppAudioClient) {
+        std::shared_ptr<IAudioClient> *ppAudioClient,
+        REFERENCE_TIME exclusivePeriod) {
 
     ZoneScoped;
 
@@ -180,13 +184,13 @@ bool FindOutputStreamFormat(
     waveFormat.dwChannelMask = dwChannelMask;
     waveFormat.SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
 
-    auto pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat);
+    auto pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat, exclusivePeriod);
     if (pAudioClient) goto Finish;
 
     //try 24-bit-in-32bit next
     mainlog->debug(TEXT("{} triyng 24bit-in-32bit"), deviceId);
     waveFormat.Samples.wValidBitsPerSample = 24;
-    pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat);
+    pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat, exclusivePeriod);
     if (pAudioClient) goto Finish;
 
     //finally, try 16-bit
@@ -195,7 +199,7 @@ bool FindOutputStreamFormat(
     waveFormat.Format.nBlockAlign = waveFormat.Format.wBitsPerSample * waveFormat.Format.nChannels / 8;
     waveFormat.Format.nAvgBytesPerSec = waveFormat.Format.nSamplesPerSec * waveFormat.Format.nBlockAlign;
     waveFormat.Samples.wValidBitsPerSample = waveFormat.Format.wBitsPerSample;
-    pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat);
+    pAudioClient = createOutputIAudioClient(pref, pDevice, mode, (WAVEFORMATEX *) &waveFormat, exclusivePeriod);
     if (pAudioClient) goto Finish;
 
     Finish:
