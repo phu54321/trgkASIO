@@ -81,7 +81,8 @@ add_library(trgkASIOCore STATIC
         Source/audioOutputs/WdmKs/WaveRTPin.cpp
         Source/audioOutputs/WdmKs/WaveRTStream.cpp
         Source/audioOutputs/WdmKs/KsStreamingStream.cpp
-        Source/audioOutputs/WdmKs/WdmKsOutput.cpp)
+        Source/audioOutputs/WdmKs/WdmKsStream.cpp
+        Source/audioOutputs/Direct/DirectOutput.cpp)
 
 target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)
 target_include_directories(trgkASIOCore PUBLIC

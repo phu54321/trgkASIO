@@ -23,7 +23,8 @@
 #include "audioInputs/keyboardClap/KeyboardClapSource.h"
 #include "audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.h"
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
-#include "audioOutputs/WdmKs/WdmKsOutput.h"
+#include "audioOutputs/Direct/DirectOutput.h"
+#include "audioOutputs/WdmKs/WdmKsStream.h"
 #include "utils/AppException.h"
 #include "utils/SynchronizedClock.h"
 #include "utils/logger.h"
@@ -84,7 +85,9 @@ AudioOutputPtr OutputGraph::openOutput(int index, const IMMDevicePtr &device) {
         if (mainOutputBackend(*_pref, device) == OutputBackend::WdmKs) {
             mainlog->info(L"[OutputGraph] Main output through WDM-KS");
             try {
-                return std::make_shared<WdmKsOutput>(device, _pref, _config.sampleRate, _config.bufferSize);
+                auto stream = openWdmKsStream(device, _pref, _config.sampleRate, _config.bufferSize);
+                return std::make_shared<DirectOutput>(getDeviceId(device), std::move(stream),
+                                                      _pref->channelCount, _config.sampleRate);
             } catch (AppException &e) {
                 // Many devices don't support WDM-KS, and the user chose it, so
                 // tell them rather than falling back to WASAPI.

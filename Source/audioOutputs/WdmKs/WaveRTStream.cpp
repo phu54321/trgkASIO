@@ -17,10 +17,12 @@
 //
 
 #include "WaveRTStream.h"
+#include <cstring>
 
 DWORD WaveRTStream::open(const std::wstring &filterPath, ULONG pinId, const WAVEFORMATEXTENSIBLE &format,
                          size_t halfFrames) {
     _failedStep = nullptr;
+    _format = format;
     _frameBytes = format.Format.nBlockAlign;
     if (DWORD error = _pin.create(filterPath, pinId, format)) return error;
     if (DWORD error = _pin.allocateBuffer((ULONG) (2 * halfFrames * _frameBytes))) {
@@ -39,6 +41,7 @@ DWORD WaveRTStream::open(const std::wstring &filterPath, ULONG pinId, const WAVE
 }
 
 DWORD WaveRTStream::start() {
+    memset(_pin.buffer(), 0, 2 * _halfFrames * _frameBytes);
     if (_pin.needsMemoryBarrier()) MemoryBarrier();
     return _pin.run();
 }

@@ -37,6 +37,7 @@ public:
                size_t halfFrames) override;
     DWORD start() override;
     void close() override;
+    const WAVEFORMATEXTENSIBLE &format() const override { return _format; }
     size_t halfFrames() const override { return _halfFrames; }
     uint8_t *half(int index) override { return _packets[index].data; }
     HANDLE playedEvent(int index) const override { return _packets[index].overlapped.hEvent; }
@@ -59,6 +60,7 @@ private:
     HANDLE _filter = INVALID_HANDLE_VALUE;
     HANDLE _pin = nullptr;
     KSSTATE _state = KSSTATE_STOP;
+    WAVEFORMATEXTENSIBLE _format{};
     Packet _packets[2];
     size_t _halfFrames = 0;
     size_t _halfBytes = 0;

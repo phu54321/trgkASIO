@@ -16,11 +16,10 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#ifndef TRGKASIO_WDMKSOUTPUT_H
-#define TRGKASIO_WDMKSOUTPUT_H
+#ifndef TRGKASIO_DIRECTOUTPUT_H
+#define TRGKASIO_DIRECTOUTPUT_H
 
-#include "KsHalfStream.h"
-#include <mmdeviceapi.h>
+#include "HalfStream.h"
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -29,37 +28,34 @@
 
 #include "../AudioOutput.h"
 #include "../OutputRing.h"
-#include "../../pref/UserPref.h"
 
 /**
- * Exclusive output through kernel streaming, buffered as two halves of one
- * ASIO buffer each (see KsHalfStream). The device events drive the host's
- * callbacks through hostClockEvent(), and pushSamples() writes each block
- * straight into the half that just played, so the device always holds one
- * half ahead.
+ * Exclusive output buffered as two halves of one ASIO buffer each (see
+ * HalfStream). The device events drive the host's callbacks through
+ * hostClockEvent(), and pushSamples() writes each block straight into the half
+ * that just played, so the device always holds one half ahead.
  *
  * When one event stands for both halves, a whole buffer without one means one
  * was missed and the halves are out of step. Then, or when a write fails, the
  * output stops and asks to be reopened (needsReopen()): the poll thread
- * handles the events, and reopening the pin there would hold up the host.
+ * handles the events, and reopening the stream there would hold up the host.
  */
-class WdmKsOutput : public AudioOutput {
+class DirectOutput : public AudioOutput {
 public:
     /**
-     * @throws AppException if the device can't be opened through kernel streaming
+     * Starts `stream`, whose halves must be one ASIO buffer each.
+     * @param deviceId for logs
+     * @throws AppException if the stream doesn't start
      */
-    WdmKsOutput(const std::shared_ptr<IMMDevice> &pDevice,
-                const UserPrefPtr &pref,
-                int sampleRate,
-                UINT32 inputBufferSize);
+    DirectOutput(std::wstring deviceId, std::unique_ptr<HalfStream> stream, int channelCount, int sampleRate);
 
-    ~WdmKsOutput() override;
+    ~DirectOutput() override;
 
     void pushSamples(const std::vector<std::vector<int32_t>> &buffer, double hostTime) override;
 
     bool started() override { return _started; }
 
-    const wchar_t *backendName() const override { return _backendName.c_str(); }
+    const wchar_t *backendName() const override { return _stream->name(); }
 
     size_t deviceBufferFrames() const override { return 2 * _halfFrames; }
 
@@ -86,10 +82,6 @@ public:
     bool needsReopen() const override { return _reopenRequested; }
 
 private:
-    // Opens the first render pin that can be opened.
-    void openStream();
-    // Prefills both halves with silence and starts the stream.
-    void startStream();
     // Stops and asks to be reopened.
     void stopForReopen();
     /** Returns false if the output stopped instead. */
@@ -97,15 +89,10 @@ private:
     // Fills the half that just played from the ring buffer, or with silence.
     void fillHalf();
 
-    const UserPrefPtr _pref;
-    std::wstring _deviceId;
-    std::shared_ptr<IMMDevice> _pDevice;
-    UINT32 _inputBufferSize;
-    WAVEFORMATEXTENSIBLE _waveFormat{};
-    std::wstring _backendName;
+    const std::wstring _deviceId;
+    std::unique_ptr<HalfStream> _stream;
+    const size_t _halfFrames;
 
-    std::unique_ptr<KsHalfStream> _stream;
-    size_t _halfFrames = 0;
     // Used by the poll thread, which handles the events.
     int _next = 0;
     uint64_t _halvesPlayed = 0;
@@ -129,4 +116,4 @@ private:
     ClockSample _clockLatest{};
 };
 
-#endif //TRGKASIO_WDMKSOUTPUT_H
+#endif //TRGKASIO_DIRECTOUTPUT_H

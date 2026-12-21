@@ -20,50 +20,15 @@
 #define TRGKASIO_KSHALFSTREAM_H
 
 #include "KsHeaders.h"
-#include <cstdint>
+#include "../Direct/HalfStream.h"
 #include <string>
 
-/**
- * A kernel streaming render pin buffered as two halves that play in turn. Each
- * half signals its event once it has played, and is then refilled and
- * submitted. Methods returning DWORD return a Win32 error code, and
- * failedStep() names the KS request that failed.
- */
-class KsHalfStream {
+/** A HalfStream on a kernel streaming render pin. failedStep() names the KS request that failed. */
+class KsHalfStream : public HalfStream {
 public:
-    virtual ~KsHalfStream() = default;
-
     /** Opens the pin with halves of about halfFrames frames; see halfFrames(). */
     virtual DWORD open(const std::wstring &filterPath, ULONG pinId, const WAVEFORMATEXTENSIBLE &format,
                        size_t halfFrames) = 0;
-
-    /** Starts playing, half 0 first. Both halves must be filled. */
-    virtual DWORD start() = 0;
-
-    virtual void close() = 0;
-
-    virtual size_t halfFrames() const = 0;
-
-    /** Where half `index` (0 or 1) is written. */
-    virtual uint8_t *half(int index) = 0;
-
-    /** Signaled once half `index` has played and can be refilled. */
-    virtual HANDLE playedEvent(int index) const = 0;
-
-    /** Hands a refilled half back to the device. */
-    virtual DWORD submit(int index) = 0;
-
-    /**
-     * Whether one signal can stand for both halves, so that a missed one goes
-     * unnoticed and puts the halves out of step. The caller detects it from
-     * the time between signals.
-     */
-    virtual bool sharesOneEvent() const = 0;
-
-    /** For logs and the tray tooltip. */
-    virtual const wchar_t *name() const = 0;
-
-    virtual const char *failedStep() const = 0;
 };
 
 #endif //TRGKASIO_KSHALFSTREAM_H

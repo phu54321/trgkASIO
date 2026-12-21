@@ -18,6 +18,7 @@
 
 #include "KsStreamingStream.h"
 #include "KsFilter.h"
+#include <cstring>
 
 KsStreamingStream::~KsStreamingStream() {
     close();
@@ -38,6 +39,7 @@ DWORD KsStreamingStream::open(const std::wstring &filterPath, ULONG pinId, const
         return fail("KsCreatePin", error);
     }
 
+    _format = format;
     _halfFrames = halfFrames;
     _halfBytes = halfFrames * format.Format.nBlockAlign;
     for (auto &packet: _packets) {
@@ -58,6 +60,7 @@ DWORD KsStreamingStream::start() {
     // Queue both packets before running, so the device starts with a full buffer.
     if (DWORD error = ksSetPinState(_pin, &_state, KSSTATE_PAUSE)) return fail("KSPROPERTY_CONNECTION_STATE", error);
     for (int i = 0; i < 2; i++) {
+        memset(_packets[i].data, 0, _halfBytes);
         if (DWORD error = submit(i)) return error;
     }
     if (DWORD error = ksSetPinState(_pin, &_state, KSSTATE_RUN)) return fail("KSPROPERTY_CONNECTION_STATE", error);

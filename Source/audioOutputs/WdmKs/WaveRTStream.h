@@ -32,6 +32,7 @@ public:
                size_t halfFrames) override;
     DWORD start() override;
     void close() override { _pin.close(); }
+    const WAVEFORMATEXTENSIBLE &format() const override { return _format; }
     size_t halfFrames() const override { return _halfFrames; }
     uint8_t *half(int index) override { return _pin.buffer() + index * _halfFrames * _frameBytes; }
     HANDLE playedEvent(int) const override { return _pin.notificationEvent(); }
@@ -42,6 +43,7 @@ public:
 
 private:
     WaveRTPin _pin;
+    WAVEFORMATEXTENSIBLE _format{};
     size_t _frameBytes = 0;
     size_t _halfFrames = 0;
     const char *_failedStep = nullptr;

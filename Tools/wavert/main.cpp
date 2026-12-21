@@ -200,8 +200,7 @@ namespace {
         auto fill = [&](int index) {
             for (size_t i = 0; i < half; i++) sine.writeFrame(stream->half(index) + i * frameBytes);
         };
-        fill(0);
-        fill(1);
+        // Starts with both halves silent; the events fill them.
         if (DWORD error = stream->start()) {
             wprintf(L"Start: %hs failed (%lu)\n", stream->failedStep(), error);
             return 1;
