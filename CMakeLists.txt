@@ -77,7 +77,9 @@ add_library(trgkASIOCore STATIC
         Source/audioOutputs/WASAPIOutput/WASAPIOutputEvent.cpp
         Source/audioOutputs/WASAPIOutput/createOutputIAudioClient.cpp
         Source/audioOutputs/WaveRT/KsFilter.cpp
-        Source/audioOutputs/WaveRT/WaveRTPin.cpp)
+        Source/audioOutputs/WaveRT/WaveRTPin.cpp
+        Source/audioOutputs/WaveRT/WaveRTCursor.cpp
+        Source/audioOutputs/WaveRT/WaveRTOutput.cpp)
 
 target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)
 target_include_directories(trgkASIOCore PUBLIC
@@ -112,6 +114,7 @@ add_executable(test_main
         Tests/test_runningstate.cpp
         Tests/test_outputring.cpp
         Tests/test_userpref.cpp
+        Tests/test_wavertcursor.cpp
         Tests/test_main.cpp
         )
 target_link_libraries(test_main PRIVATE trgkASIOCore)
