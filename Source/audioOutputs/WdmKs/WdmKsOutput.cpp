@@ -18,6 +18,7 @@
 
 #include "WdmKsOutput.h"
 #include "KsFilter.h"
+#include "KsStreamingStream.h"
 #include "WaveRTStream.h"
 #include <Audioclient.h>
 #include <avrt.h>
@@ -99,11 +100,15 @@ void WdmKsOutput::openStream() {
 
     size_t halfFrames = _direct ? _inputBufferSize : (_requestedBufferFrames + 1) / 2;
 
-    // Pins come in filter order, which puts the host pin before offload pins,
-    // so a busy pin is preempted rather than skipped.
-    for (auto &pin: pins) {
-        if (!pin.loopedStreaming) continue;
-        std::unique_ptr<KsHalfStream> stream = std::make_unique<WaveRTStream>();
+    // WaveRT where the driver supports it, as the device reads the buffer in
+    // place; standard streaming otherwise. Pins come in filter order, which puts
+    // the host pin before offload pins, so a busy pin is preempted rather than
+    // skipped.
+    for (bool looped: {true, false}) for (auto &pin: pins) {
+        if (looped ? !pin.loopedStreaming : !pin.standardStreaming) continue;
+        std::unique_ptr<KsHalfStream> stream;
+        if (looped) stream = std::make_unique<WaveRTStream>();
+        else stream = std::make_unique<KsStreamingStream>();
         DWORD error = stream->open(pin.filterPath, pin.pinId, _waveFormat, halfFrames);
         if (error != ERROR_SUCCESS) {
             mainlog->info(L"{} WDM-KS: pin {} busy ({}), preempting the audio engine", _deviceId, pin.pinId, error);

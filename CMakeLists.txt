@@ -79,6 +79,7 @@ add_library(trgkASIOCore STATIC
         Source/audioOutputs/WdmKs/KsFilter.cpp
         Source/audioOutputs/WdmKs/WaveRTPin.cpp
         Source/audioOutputs/WdmKs/WaveRTStream.cpp
+        Source/audioOutputs/WdmKs/KsStreamingStream.cpp
         Source/audioOutputs/WdmKs/WdmKsOutput.cpp)
 
 target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)

@@ -19,11 +19,15 @@
 // Plays a sine on the default render endpoint through a WaveRT pin.
 // Usage: test_wavert [buffer ms] [seconds] [guard ms] [pin id]
 //        test_wavert list
+//        test_wavert stream <endpoint name part> [half ms] [seconds]
 
 // Only this file defines GUID storage (PKEY_*), so it comes first.
 #include <initguid.h>
 #include "audioOutputs/WdmKs/KsFilter.h"
 #include "audioOutputs/WdmKs/WaveRTPin.h"
+#include "audioOutputs/WdmKs/WaveRTStream.h"
+#include "audioOutputs/WdmKs/KsStreamingStream.h"
+#include <memory>
 #include <Audioclient.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
@@ -141,6 +145,101 @@ namespace {
         int _containerBytes;
         int _validBits;
     };
+
+    // Plays a sine through a KsHalfStream on the first endpoint whose name
+    // contains `match`, preferring WaveRT, and reports the events' timing.
+    int runHalfStream(IMMDeviceEnumerator *enumerator, const wchar_t *match, double halfMs, double seconds) {
+        ComPtr<IMMDeviceCollection> endpoints;
+        UINT count = 0;
+        if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &endpoints))) return 1;
+        endpoints->GetCount(&count);
+        ComPtr<IMMDevice> endpoint;
+        for (UINT i = 0; i < count && !endpoint; i++) {
+            ComPtr<IMMDevice> candidate;
+            if (SUCCEEDED(endpoints->Item(i, &candidate)) && friendlyName(candidate.Get()).find(match) != std::wstring::npos) {
+                endpoint = candidate;
+            }
+        }
+        if (!endpoint) {
+            wprintf(L"No endpoint matches \"%ls\"\n", match);
+            return 1;
+        }
+        wprintf(L"Endpoint: %ls\n", friendlyName(endpoint.Get()).c_str());
+
+        WAVEFORMATEXTENSIBLE format;
+        if (!deviceFormat(endpoint.Get(), &format)) return 1;
+        wprintf(L"Format: %lu Hz, %u ch, %u bit (%u valid)\n", format.Format.nSamplesPerSec,
+                format.Format.nChannels, format.Format.wBitsPerSample, format.Samples.wValidBitsPerSample);
+        const ULONG sampleRate = format.Format.nSamplesPerSec;
+        const size_t frameBytes = format.Format.nBlockAlign;
+        const size_t requestedHalf = (size_t) std::lround(halfMs * sampleRate / 1000);
+
+        auto pins = findRenderPins(endpoint.Get());
+        std::unique_ptr<KsHalfStream> stream;
+        for (bool looped: {true, false}) {
+            for (auto &pin: pins) {
+                if (stream || (looped ? !pin.loopedStreaming : !pin.standardStreaming)) continue;
+                std::unique_ptr<KsHalfStream> candidate;
+                if (looped) candidate = std::make_unique<WaveRTStream>();
+                else candidate = std::make_unique<KsStreamingStream>();
+                DWORD error = candidate->open(pin.filterPath, pin.pinId, format, requestedHalf);
+                if (error != ERROR_SUCCESS) {
+                    preemptSharedMode(endpoint.Get(), format);
+                    error = candidate->open(pin.filterPath, pin.pinId, format, requestedHalf);
+                }
+                wprintf(L"Open pin %lu through %ls: error %lu %hs\n", pin.pinId, candidate->name(), error,
+                        error ? candidate->failedStep() : "");
+                if (error == ERROR_SUCCESS) stream = std::move(candidate);
+            }
+        }
+        if (!stream) return 1;
+
+        const size_t half = stream->halfFrames();
+        wprintf(L"Halves of %zu frames (%.2f ms)\n", half, 1000.0 * half / sampleRate);
+        SineWriter sine(format, 440, 0.1);
+        auto fill = [&](int index) {
+            for (size_t i = 0; i < half; i++) sine.writeFrame(stream->half(index) + i * frameBytes);
+        };
+        fill(0);
+        fill(1);
+        if (DWORD error = stream->start()) {
+            wprintf(L"Start: %hs failed (%lu)\n", stream->failedStep(), error);
+            return 1;
+        }
+
+        LARGE_INTEGER frequency, start, now, last;
+        QueryPerformanceFrequency(&frequency);
+        QueryPerformanceCounter(&start);
+        last = start;
+        int next = 0, events = 0, timeouts = 0;
+        double minInterval = 1e9, maxInterval = 0;
+        while (true) {
+            if (WaitForSingleObject(stream->playedEvent(next), 200) != WAIT_OBJECT_0) {
+                timeouts++;
+            } else {
+                QueryPerformanceCounter(&now);
+                double interval = 1000.0 * (now.QuadPart - last.QuadPart) / frequency.QuadPart;
+                last = now;
+                if (events++ > 0) {
+                    minInterval = std::min(minInterval, interval);
+                    maxInterval = std::max(maxInterval, interval);
+                }
+                fill(next);
+                if (DWORD error = stream->submit(next)) {
+                    wprintf(L"Submit: %hs failed (%lu)\n", stream->failedStep(), error);
+                    break;
+                }
+                next ^= 1;
+            }
+            QueryPerformanceCounter(&now);
+            if (now.QuadPart - start.QuadPart > seconds * frequency.QuadPart) break;
+        }
+        double elapsed = double(now.QuadPart - start.QuadPart) / frequency.QuadPart;
+        wprintf(L"Events %d in %.2f s (expected %.0f), timeouts %d, interval %.2f-%.2f ms\n", events, elapsed,
+                elapsed * sampleRate / half, timeouts, minInterval, maxInterval);
+        stream->close();
+        return 0;
+    }
 }
 
 int wmain(int argc, wchar_t **argv) {
@@ -155,6 +254,14 @@ int wmain(int argc, wchar_t **argv) {
         if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
             wprintf(L"No device enumerator\n");
             return 1;
+        }
+
+        // test_wavert stream <endpoint name part> [half ms] [seconds]
+        if (argc > 2 && wcscmp(argv[1], L"stream") == 0) {
+            int result = runHalfStream(enumerator.Get(), argv[2], argc > 3 ? _wtof(argv[3]) : 2,
+                                       argc > 4 ? _wtof(argv[4]) : 3);
+            CoUninitialize();
+            return result;
         }
 
         // test_wavert list: the streaming pins of every active render endpoint.
