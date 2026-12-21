@@ -253,6 +253,12 @@ void WdmKsOutput::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
                        buffer.size(), buffer.empty() ? 0 : buffer[0].size(), _channelNum, _inputBufferSize);
         return;
     }
+    if (_direct) {
+        // Without an event, as when the poll timer stands in for missing
+        // events, both halves are still the device's.
+        if (!_halfPlayed) return;
+        _halfPlayed = false;
+    }
     if (!_ring->push(buffer, hostTime)) {
         mainlog->warn(L"{} [++++++++++] Write overflow!", _deviceId);
         return;
@@ -262,7 +268,8 @@ void WdmKsOutput::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
 }
 
 bool WdmKsOutput::hostClockTick() {
-    return _started && onPlayed();
+    _halfPlayed = _started && onPlayed();
+    return _halfPlayed;
 }
 
 std::optional<double> WdmKsOutput::deviceRatePpm() {

@@ -130,6 +130,8 @@ private:
     // thread in direct mode.
     int _next = 0;
     uint64_t _halvesPlayed = 0;
+    // Direct mode: an event came since the last block, so the half it played is free.
+    bool _halfPlayed = false;
     double _lastPlayedTime = 0;
 
     std::unique_ptr<OutputRing> _ring;

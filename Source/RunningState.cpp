@@ -29,6 +29,7 @@
 #include "utils/EventPerSecondCounter.h"
 #include <spdlog/spdlog.h>
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <utility>
 #include <avrt.h>
@@ -56,8 +57,11 @@ namespace {
     // moves the minimum by N.
     constexpr double kDriftTargetMarginSec = 0.001;
     constexpr double kDriftUpdateSec = 1;
-    // Wakes up to check for stop and reset requests when the host clock stalls.
-    constexpr DWORD kHostClockWaitMs = 100;
+    // A main output event this late past its period hands the host's callbacks to
+    // the poll timer until the events come back. Well past the events' jitter of
+    // a few milliseconds; with small buffers, well within the ~25ms without
+    // callbacks after which beatoraja closed its stream.
+    constexpr double kHostClockLateSec = 0.008;
 
     /**
      * Loads the settings file, keeping `channelCount` whatever the file says.
@@ -237,6 +241,8 @@ void RunningState::threadProc(RunningState *state) {
 
     // Frames pushed before the main output was (re)opened. Its played count starts from 0.
     int64_t mainOutputBaseFrame = 0;
+    // The main output drives the host's callbacks, but its events stopped coming.
+    bool hostClockStalled = false;
 
     while (true) {
         if (state->_resetThread.joinable() && state->_resetDone) {
@@ -263,6 +269,7 @@ void RunningState::threadProc(RunningState *state) {
         AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
         if (mainOutput && mainOutput->needsReopen()) state->requestHardReset();
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
+        if (!hostClock) hostClockStalled = false;
 
         if (driftUpdateBlock.due() && mainOutput) {
             if (auto buffered = mainOutput->takeBufferedBeforeLoad()) {
@@ -305,14 +312,31 @@ void RunningState::threadProc(RunningState *state) {
         if (!shouldPoll && !state->_pollStop) {
             lock.unlock();
             if (hostClock) {
+                // Some hosts close the stream when their callbacks stop, so the
+                // timer calls the host while the events are missing.
+                double deadline = lastPollTime + pollInterval + (hostClockStalled ? 0 : kHostClockLateSec);
+                auto waitMs = (DWORD) std::clamp(std::ceil((deadline - accurateTime()) * 1000), 0.0, 1000.0);
                 // Other outputs tick _clock too, which only wakes the loop.
                 HANDLE handles[2] = {hostClock, state->_clock.event()};
-                if (WaitForMultipleObjects(2, handles, FALSE, kHostClockWaitMs) == WAIT_OBJECT_0) {
+                if (WaitForMultipleObjects(2, handles, FALSE, waitMs) == WAIT_OBJECT_0) {
+                    if (hostClockStalled) {
+                        mainlog->info("[RunningState::threadProc] Main output events are back");
+                        hostClockStalled = false;
+                    }
                     shouldPoll = mainOutput->hostClockTick();
+                    lastPollTime = accurateTime();
+                } else if (double now = accurateTime(); now >= deadline) {
+                    if (!hostClockStalled) {
+                        mainlog->warn("[RunningState::threadProc] No main output event for {:.1f}ms, "
+                                      "calling the host on the timer", (now - lastPollTime) * 1000);
+                        hostClockStalled = true;
+                        // Without catching up on the time already waited.
+                        lastPollTime = now;
+                    } else {
+                        lastPollTime += pollInterval;
+                    }
+                    shouldPoll = true;
                 }
-                // If the output stops, the poll clock takes over from now
-                // instead of catching up on every period since it started.
-                lastPollTime = accurateTime();
             } else {
                 // Relative due time in 100ns units; zero would mean an absolute time.
                 LARGE_INTEGER due;
