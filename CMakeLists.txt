@@ -106,6 +106,7 @@ add_executable(test_main
         Tests/test_ringbuffer.cpp
         Tests/test_hotkey.cpp
         Tests/test_preparedstate.cpp
+        Tests/test_runningstate.cpp
         Tests/test_main.cpp
         )
 target_link_libraries(test_main PRIVATE trgkASIOCore)
