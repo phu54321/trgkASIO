@@ -30,11 +30,19 @@
 
 namespace {
     // Opening the device in WASAPI exclusive mode makes the audio engine close
-    // its pin, which stays free once the client is released.
-    bool preemptAudioEngine(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
-                            int sampleRate, WAVEFORMATEXTENSIBLE *format) {
-        std::shared_ptr<IAudioClient> client;
-        return FindOutputStreamFormat(pDevice, pref, sampleRate, WASAPIMode::Exclusive, format, &client);
+    // its pin, which stays free once the client is released. Some drivers refuse
+    // short periods, so the minimum is followed by 20ms and 50ms.
+    void preemptAudioEngine(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
+                            int sampleRate) {
+        const REFERENCE_TIME periods[] = {0, 200000, 500000};
+        for (auto period: periods) {
+            std::shared_ptr<IAudioClient> client;
+            if (FindOutputStreamFormat(pDevice, pref, sampleRate, WASAPIMode::Exclusive, nullptr, &client, period)) {
+                return;
+            }
+        }
+        mainlog->warn(L"{} WDM-KS: cannot open the device in WASAPI exclusive mode to preempt the audio engine",
+                      getDeviceId(pDevice));
     }
 }
 
@@ -42,9 +50,9 @@ std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pD
                                             int sampleRate, size_t halfFrames, KsTransport transport) {
     auto deviceId = getDeviceId(pDevice);
 
-    // Gives the format WASAPI exclusive mode would use, which the driver supports.
+    // The format WASAPI exclusive mode would use, which the driver supports.
     WAVEFORMATEXTENSIBLE waveFormat;
-    if (!preemptAudioEngine(pDevice, pref, sampleRate, &waveFormat)) {
+    if (!FindExclusiveFormat(pDevice, pref, sampleRate, &waveFormat)) {
         throw AppException("WDM-KS: no exclusive stream format");
     }
 
@@ -65,10 +73,9 @@ std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pD
         if (looped) stream = std::make_unique<WaveRTStream>();
         else stream = std::make_unique<KsStreamingStream>();
         DWORD error = stream->open(pin.filterPath, pin.pinId, waveFormat, halfFrames);
-        if (error != ERROR_SUCCESS) {
-            mainlog->info(L"{} WDM-KS: pin {} busy ({}), preempting the audio engine", deviceId, pin.pinId, error);
-            WAVEFORMATEXTENSIBLE format;
-            preemptAudioEngine(pDevice, pref, sampleRate, &format);
+        if (error == ERROR_NO_SYSTEM_RESOURCES) {
+            mainlog->info(L"{} WDM-KS: pin {} busy, preempting the audio engine", deviceId, pin.pinId);
+            preemptAudioEngine(pDevice, pref, sampleRate);
             error = stream->open(pin.filterPath, pin.pinId, waveFormat, halfFrames);
         }
         if (error != ERROR_SUCCESS) {
