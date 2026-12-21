@@ -106,26 +106,28 @@ AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
     else if (*setting == OutputBackend::WdmKs) transports = {Transport::WaveRT, Transport::KsStreaming};
     else transports = {Transport::WasapiExclusive};
 
-    std::wstring tried, reason;
+    std::wstring tried, reasons;
     for (auto transport: transports) {
         mainlog->info(L"[OutputGraph] Main output through {}", transportName(transport));
         try {
             return open(transport);
         } catch (AppException &e) {
-            reason = utf8_to_wstring(e.what());
+            auto reason = utf8_to_wstring(e.what());
             mainlog->warn(L"[OutputGraph] Cannot open the main output through {}: {}", transportName(transport),
                           reason);
             if (!tried.empty()) tried += L", ";
             tried += transportName(transport);
+            reasons += fmt::format(L"\n{}: {}", transportName(transport), reason);
         }
     }
 
-    // There's no fallback that keeps the latency, so tell the user.
+    // There's no fallback that keeps the latency, so tell the user. The notification
+    // is cut at 255 characters, so the first transport's reason comes first.
     mainlog->error(L"[OutputGraph] Main output is off: tried {}", tried);
     _msgWindow.showTrayNotification(
             TEXT("trgkASIO: main output is off"),
-            fmt::format(TEXT("{} can't be opened through {}: {}. Details are in the log."),
-                        getDeviceFriendlyName(device), tried, reason));
+            fmt::format(TEXT("{} can't be opened (details in the log):{}"), getDeviceFriendlyName(device),
+                        reasons));
     return nullptr;
 }
 
