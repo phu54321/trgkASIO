@@ -18,59 +18,9 @@
 
 #include "catch.hpp"
 #include "../Source/RunningState.h"
-#include "../Source/DriftController.h"
 #include "../Source/MixLevel.h"
 #include <cstdint>
 #include <limits>
-
-TEST_CASE("Main ring buffer fill target and expected latency", "[runningstate]") {
-    // N = 64, M = 144 (3ms at 48kHz): 144 + 64 + (64 - 16) / 2 + 48
-    REQUIRE(RunningState::mainRingFillTarget(64, 144, 48000) == Approx(280));
-    // 280 + (64 - 16) / 2 + 144
-    REQUIRE(RunningState::expectedOutputLatency(64, 144, 144, 48000) == Approx(448));
-
-    // When N divides M, the push/take phase never changes, so there is no phase term.
-    REQUIRE(RunningState::mainRingFillTarget(48, 144, 48000) == Approx(144 + 48 + 48));
-    REQUIRE(RunningState::expectedOutputLatency(48, 144, 144, 48000) == Approx(240 + 144));
-}
-
-TEST_CASE("DriftController follows the measured device rate", "[drift]") {
-    DriftController drift;
-
-    // A device playing faster than nominal consumes faster, so poll sooner.
-    REQUIRE(drift.update(280, 280, 10.0) == Approx(-10));
-    REQUIRE(drift.update(280, 280, -10.0) == Approx(10));
-    REQUIRE(drift.ppm() == Approx(10));
-
-    // Too much buffered: poll slower, 2ppm per frame of error.
-    REQUIRE(drift.update(290, 280, 0.0) == Approx(20));
-
-    // The fill term is capped at 300ppm, and the total at 500ppm.
-    REQUIRE(drift.update(280 + 1000, 280, 0.0) == Approx(300));
-    REQUIRE(drift.update(280 - 1000, 280, 0.0) == Approx(-300));
-    REQUIRE(drift.update(280 + 1000, 280, -400.0) == Approx(500));
-}
-
-TEST_CASE("DriftController falls back to PI control without a device rate", "[drift]") {
-    DriftController drift;
-
-    // An error of 10 frames adds 2ppm to the integral each update, plus 20ppm proportional.
-    REQUIRE(drift.update(290, 280, std::nullopt) == Approx(22));
-    REQUIRE(drift.update(290, 280, std::nullopt) == Approx(24));
-    // On target, the integral holds.
-    REQUIRE(drift.update(280, 280, std::nullopt) == Approx(4));
-
-    // The integral stops at 500ppm, so it recovers as soon as the error goes away.
-    for (int i = 0; i < 1000; i++) drift.update(380, 280, std::nullopt);
-    REQUIRE(drift.ppm() == Approx(500));
-    REQUIRE(drift.update(280, 280, std::nullopt) == Approx(500));
-}
-
-TEST_CASE("DriftController continues from the device rate when the measurement goes away", "[drift]") {
-    DriftController drift;
-    drift.update(280, 280, 20.0);
-    REQUIRE(drift.update(280, 280, std::nullopt) == Approx(-20));
-}
 
 TEST_CASE("hostToMixLevel scales full scale to 15/16 of the mix full scale", "[mixlevel]") {
     std::vector<std::vector<int32_t>> buffer{

@@ -34,25 +34,20 @@
 #include "spdlog/spdlog.h"
 #include "tracy/Tracy.hpp"
 
-namespace {
-constexpr double kClockSettleSec = 2;
-constexpr double kClockMinSpanSec = 5;
-} // namespace
-
 WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
                                      const UserPrefPtr &pref, int sampleRate,
-                                     UINT32 inputBufferSize, WASAPIMode mode,
+                                     UINT32 inputBufferSize,
                                      int ringBufferSizeMultiplier,
                                      SynchronizedClock &clock)
     : AudioOutput(pref->channelCount, sampleRate), _pDevice(pDevice),
-      _inputBufferSize(inputBufferSize), _mode(mode), _playedSampleCount(0),
+      _inputBufferSize(inputBufferSize), _playedSampleCount(0),
       _clock(clock) {
 
   ZoneScoped;
   HRESULT hr;
 
   _pDeviceId = getDeviceId(pDevice);
-  if (!FindOutputStreamFormat(pDevice, pref, sampleRate, mode, &_waveFormat,
+  if (!FindOutputStreamFormat(pDevice, pref, sampleRate, WASAPIMode::Shared, &_waveFormat,
                               &_pAudioClient)) {
     mainlog->error(
         L"{} Cannot find suitable stream for mat for output _pDevice",
@@ -154,21 +149,8 @@ void WASAPIOutputEvent::pushSamples(
   }
 }
 
-std::optional<double> WASAPIOutputEvent::deviceRatePpm() {
-  std::lock_guard guard(_clockMutex);
-  if (!_clockAnchor)
-    return std::nullopt;
-  double elapsed = _clockLatest.time - _clockAnchor->time;
-  // One frame of position error is 1e6 / (sampleRate * elapsed) ppm.
-  if (elapsed < kClockMinSpanSec)
-    return std::nullopt;
-  double rate = (_clockLatest.frames - _clockAnchor->frames) / elapsed;
-  return (rate / _sampleRate - 1) * 1e6;
-}
-
 HRESULT WASAPIOutputEvent::LoadData(
-    const std::shared_ptr<IAudioRenderClient> &pRenderClient,
-    IAudioClock *pAudioClock) {
+    const std::shared_ptr<IAudioRenderClient> &pRenderClient) {
   if (!pRenderClient) {
     return E_INVALIDARG;
   }
@@ -179,43 +161,14 @@ HRESULT WASAPIOutputEvent::LoadData(
   HRESULT hr;
 
   size_t writeBufferSize = _outputBufferSize;
-  if (_mode == WASAPIMode::Shared) {
-    UINT32 paddingFrames = 0;
-    hr = _pAudioClient->GetCurrentPadding(&paddingFrames);
-    if (FAILED(hr)) {
-      mainlog->error(L"{} GetCurrentPadding failed (0x{:08X})", _pDeviceId,
-                     (uint32_t)hr);
-      return hr;
-    }
-    writeBufferSize -= paddingFrames;
+  UINT32 paddingFrames = 0;
+  hr = _pAudioClient->GetCurrentPadding(&paddingFrames);
+  if (FAILED(hr)) {
+    mainlog->error(L"{} GetCurrentPadding failed (0x{:08X})", _pDeviceId,
+                   (uint32_t)hr);
+    return hr;
   }
-
-  // Frames the endpoint has not played yet. Every exclusive-mode release is
-  // one whole buffer, but the released count and the device position can
-  // differ by whole buffers taken while the stream starts, so only the
-  // position within the current buffer is meaningful.
-  std::optional<double> endpointQueued;
-  double positionTime = 0;
-  if (_mode == WASAPIMode::Exclusive && pAudioClock) {
-    UINT64 position, qpcPosition;
-    if (SUCCEEDED(pAudioClock->GetPosition(&position, &qpcPosition))) {
-      auto played = (int64_t)(position * _sampleRate / _clockFrequency);
-      auto m = (int64_t)_outputBufferSize;
-      endpointQueued = (double)((((int64_t)_framesReleased - played) % m + m) % m);
-
-      // qpcPosition is in 100ns units of the performance counter.
-      ClockSample sample{(double)qpcPosition * 1e-7,
-                         (double)position * _sampleRate / _clockFrequency};
-      positionTime = sample.time;
-      std::lock_guard guard(_clockMutex);
-      if (!_clockFirst)
-        _clockFirst = sample;
-      // Skip the stream start, where the position may not advance steadily yet.
-      if (!_clockAnchor && sample.time - _clockFirst->time >= kClockSettleSec)
-        _clockAnchor = sample;
-      _clockLatest = sample;
-    }
-  }
+  writeBufferSize -= paddingFrames;
 
   {
     ZoneScopedN("GetBuffer");
@@ -238,8 +191,7 @@ HRESULT WASAPIOutputEvent::LoadData(
     ZoneScopedN("Buffer copying");
 
     OutputRing::Destination destination{pData, writeBufferSize};
-    if (_ring->take(&destination, 1, (int)sampleSize, endpointQueued,
-                    positionTime)) {
+    if (_ring->take(&destination, 1, (int)sampleSize, std::nullopt, 0)) {
       _playedSampleCount += writeBufferSize;
     } else {
       memset(pData, 0, sampleSize * _channelNum * writeBufferSize);
@@ -248,10 +200,6 @@ HRESULT WASAPIOutputEvent::LoadData(
 
     hr = pRenderClient->ReleaseBuffer(writeBufferSize, 0);
   }
-  if (SUCCEEDED(hr)) {
-    _framesReleased += writeBufferSize;
-  }
-
   // mainlog->warn may take long, so this logging should be done outside
   // the ring buffer lock.
   if (FAILED(hr)) {
@@ -303,19 +251,6 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
     return fail(L"GetService", hr);
   auto pRenderClient = make_autorelease(pRenderClient_);
 
-  IAudioClock *pAudioClock_ = nullptr;
-  std::shared_ptr<IAudioClock> pAudioClock;
-  if (SUCCEEDED(pAudioClient->GetService(__uuidof(IAudioClock),
-                                         (void **)&pAudioClock_)) &&
-      SUCCEEDED(pAudioClock_->GetFrequency(&pDriver->_clockFrequency))) {
-    pAudioClock = make_autorelease(pAudioClock_);
-  } else {
-    if (pAudioClock_)
-      pAudioClock_->Release();
-    mainlog->warn(L"{} IAudioClock unavailable, latency is not measured",
-                  pDriver->_pDeviceId);
-  }
-
   // Ask MMCSS to temporarily boost the runThread priority
   // to reduce the possibility of glitches while we play.
   DWORD taskIndex = 0;
@@ -333,7 +268,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
 
   // Pre-load the first buffer with data
   // from the audio source before starting the stream.
-  hr = pDriver->LoadData(pRenderClient, pAudioClock.get());
+  hr = pDriver->LoadData(pRenderClient);
   if (FAILED(hr))
     return fail(L"LoadData", hr);
 
@@ -353,13 +288,6 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
   // periodically to detect it.
   const DWORD stallTimeoutMs = 500;
 
-  // An exclusive-mode buffer not refilled within one period plays stale data,
-  // and WASAPI reports no error for it, so watch the gap between events.
-  const double period =
-      (double)pDriver->_outputBufferSize / pDriver->_sampleRate;
-  double lastEventTime = accurateTime();
-  double lastLoadDuration = 0;
-
   while (true) {
     DWORD waitResult =
         WaitForMultipleObjects(2, events, FALSE, stallTimeoutMs);
@@ -370,21 +298,9 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
     if (waitResult == WAIT_OBJECT_0 + 1) {
       // Grab the next empty buffer from the audio _pDevice.
       ZoneScopedN("WASAPIOutputEvent::playThread");
-      double eventTime = accurateTime();
-      double interval = eventTime - lastEventTime;
-      lastEventTime = eventTime;
-
       audioOutputCounter.tick();
-      hr = pDriver->LoadData(pRenderClient, pAudioClock.get());
+      hr = pDriver->LoadData(pRenderClient);
       pDriver->_clock.tick();
-
-      if (pDriver->_mode == WASAPIMode::Exclusive && interval > 1.5 * period) {
-        mainlog->warn(L"{} Late buffer event: {:.2f}ms since the previous one "
-                      L"(period {:.2f}ms, previous LoadData {:.2f}ms)",
-                      pDriver->_pDeviceId, interval * 1000, period * 1000,
-                      lastLoadDuration * 1000);
-      }
-      lastLoadDuration = accurateTime() - eventTime;
     } else if (waitResult == WAIT_TIMEOUT) {
       mainlog->warn(L"{} No buffer event for {}ms", pDriver->_pDeviceId,
                     stallTimeoutMs);

@@ -30,7 +30,7 @@
 /**
  * The ring buffer between the poll thread, which pushes the host's blocks,
  * and an output's device thread, which takes frames as the device needs
- * them. Also keeps the fill and latency statistics the drift control reads.
+ * them. Also keeps the fill and latency statistics for the tray tooltip and the logs.
  * Thread-safe.
  */
 class OutputRing {

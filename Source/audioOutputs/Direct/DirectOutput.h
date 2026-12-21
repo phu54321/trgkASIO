@@ -22,7 +22,6 @@
 #include "HalfStream.h"
 #include <atomic>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 
@@ -59,21 +58,11 @@ public:
 
     size_t deviceBufferFrames() const override { return 2 * _halfFrames; }
 
-    // Each event takes the half that just played, with the other still to play.
-    size_t takeFrames() const override { return _halfFrames; }
-    size_t queuedAtTake() const override { return _halfFrames; }
-
     int64_t playedSampleCount() const override { return _playedSampleCount; }
 
     std::optional<OutputRing::BufferedBeforeLoad> takeBufferedBeforeLoad() override {
         return _ring->takeBufferedBeforeLoad();
     }
-
-    /**
-     * Measured from the count of halves played against the time of their
-     * events, so it takes about a minute to settle past the events' jitter.
-     */
-    std::optional<double> deviceRatePpm() override;
 
     HANDLE hostClockEvent() override { return _started ? _stream->playedEvent(_next) : nullptr; }
 
@@ -95,7 +84,6 @@ private:
 
     // Used by the poll thread, which handles the events.
     int _next = 0;
-    uint64_t _halvesPlayed = 0;
     // An event came since the last block, so the half it played is free.
     bool _halfPlayed = false;
     double _lastPlayedTime = 0;
@@ -104,16 +92,6 @@ private:
     std::atomic<int64_t> _playedSampleCount = 0;
     std::atomic<bool> _started = false;
     std::atomic<bool> _reopenRequested = false;
-
-    struct ClockSample {
-        double time;    // seconds, system clock
-        double frames;  // frames played
-    };
-    std::mutex _clockMutex;
-    // Guarded by _clockMutex.
-    std::optional<ClockSample> _clockFirst;
-    std::optional<ClockSample> _clockAnchor;
-    ClockSample _clockLatest{};
 };
 
 #endif //TRGKASIO_DIRECTOUTPUT_H

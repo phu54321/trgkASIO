@@ -25,13 +25,6 @@
 #include "../../utils/utf8convert.h"
 #include "tracy/Tracy.hpp"
 
-namespace {
-    constexpr double kClockSettleSec = 2;
-    // The events' timing jitters by up to a millisecond or so, which is an
-    // error of about 17ppm over a minute.
-    constexpr double kClockMinSpanSec = 60;
-}
-
 DirectOutput::DirectOutput(std::wstring deviceId, std::unique_ptr<HalfStream> stream, int channelCount,
                            int sampleRate)
         : AudioOutput(channelCount, sampleRate), _deviceId(std::move(deviceId)), _stream(std::move(stream)),
@@ -74,13 +67,6 @@ bool DirectOutput::onPlayed() {
         stopForReopen();
         return false;
     }
-
-    _halvesPlayed++;
-    ClockSample sample{now, (double) (_halvesPlayed * _halfFrames)};
-    std::lock_guard guard(_clockMutex);
-    if (!_clockFirst) _clockFirst = sample;
-    if (!_clockAnchor && sample.time - _clockFirst->time >= kClockSettleSec) _clockAnchor = sample;
-    _clockLatest = sample;
     return true;
 }
 
@@ -131,13 +117,4 @@ void DirectOutput::pushSamples(const std::vector<std::vector<int32_t>> &buffer, 
 bool DirectOutput::hostClockTick() {
     _halfPlayed = _started && onPlayed();
     return _halfPlayed;
-}
-
-std::optional<double> DirectOutput::deviceRatePpm() {
-    std::lock_guard guard(_clockMutex);
-    if (!_clockAnchor) return std::nullopt;
-    double elapsed = _clockLatest.time - _clockAnchor->time;
-    if (elapsed < kClockMinSpanSec) return std::nullopt;
-    double rate = (_clockLatest.frames - _clockAnchor->frames) / elapsed;
-    return (rate / _sampleRate - 1) * 1e6;
 }

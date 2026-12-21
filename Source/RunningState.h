@@ -70,21 +70,6 @@ public:
      */
     void requestHardReset();
 
-    /**
-     * Mean fill, in frames, that the poll thread holds the main output's ring
-     * buffer at right before each buffer event. `takeFrames` is what the main
-     * output's buffer event takes (AudioOutput::takeFrames()).
-     */
-    static double mainRingFillTarget(long bufferSize, long takeFrames, int sampleRate);
-
-    /**
-     * Expected frames from a bufferSwitch to the main output playing the first
-     * frame the host wrote in it, once the ring buffer fill holds its target.
-     * `queuedAtTake` is AudioOutput::queuedAtTake(). Excludes the hardware's
-     * own latency.
-     */
-    static double expectedOutputLatency(long bufferSize, long takeFrames, long queuedAtTake, int sampleRate);
-
 private:
     void signalStop();
 

@@ -106,7 +106,6 @@ AudioOutputPtr OutputGraph::openSharedOutput(const IMMDevicePtr &device) {
             _pref,
             _config.sampleRate,
             _config.bufferSize,
-            WASAPIMode::Shared,
             2,
             _clock);
 }

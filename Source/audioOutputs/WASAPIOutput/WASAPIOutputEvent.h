@@ -46,7 +46,6 @@ public:
             const UserPrefPtr &pref,
             int sampleRate,
             UINT32 inputBufferSize,
-            WASAPIMode mode,
             int ringBufferSizeMultiplier,
             SynchronizedClock &clock);
 
@@ -59,24 +58,14 @@ public:
 
     const wchar_t *backendName() const override { return L"WASAPI"; }
 
-    // Each buffer event takes and then holds one whole buffer.
     size_t deviceBufferFrames() const override { return _outputBufferSize; }
-    size_t takeFrames() const override { return _outputBufferSize; }
-    size_t queuedAtTake() const override { return _outputBufferSize; }
 
     int64_t playedSampleCount() const override { return _playedSampleCount; }
 
-    // Latency is measured in exclusive mode only.
+    // Without latency, which isn't measured in shared mode.
     std::optional<OutputRing::BufferedBeforeLoad> takeBufferedBeforeLoad() override {
         return _ring->takeBufferedBeforeLoad();
     }
-
-    /**
-     * Measured from the device play position since shortly after the stream
-     * started. Returns std::nullopt until enough time has passed, or in shared
-     * mode.
-     */
-    std::optional<double> deviceRatePpm() override;
 
 private:
     void start();
@@ -88,15 +77,12 @@ private:
     static DWORD WINAPI playThread(LPVOID pThis);
 
 private:
-    HRESULT LoadData(const std::shared_ptr<IAudioRenderClient> &pRenderClient,
-                     IAudioClock *pAudioClock);
+    HRESULT LoadData(const std::shared_ptr<IAudioRenderClient> &pRenderClient);
 
 private:
     UINT32 _inputBufferSize;
     UINT32 _outputBufferSize;
     std::atomic<int64_t> _playedSampleCount;
-
-    WASAPIMode _mode;
 
     std::shared_ptr<IMMDevice> _pDevice;
     std::shared_ptr<IAudioClient> _pAudioClient;
@@ -104,19 +90,6 @@ private:
     WAVEFORMATEXTENSIBLE _waveFormat{};
 
     std::unique_ptr<OutputRing> _ring;
-    // Frames handed to the endpoint so far. Play thread only.
-    uint64_t _framesReleased = 0;
-    UINT64 _clockFrequency = 0;
-
-    struct ClockSample {
-        double time;    // seconds, system clock
-        double frames;  // device play position
-    };
-    std::mutex _clockMutex;
-    // Guarded by _clockMutex.
-    std::optional<ClockSample> _clockFirst;
-    std::optional<ClockSample> _clockAnchor;
-    ClockSample _clockLatest{};
 
     HANDLE _stopEvent = nullptr;
     std::thread _playThread;

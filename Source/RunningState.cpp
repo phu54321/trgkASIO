@@ -21,7 +21,6 @@
 */
 
 #include "RunningState.h"
-#include "DriftController.h"
 #include "MixLevel.h"
 #include "utils/logger.h"
 #include "utils/intervalBlock.h"
@@ -30,7 +29,6 @@
 #include <spdlog/spdlog.h>
 #include <algorithm>
 #include <cmath>
-#include <numeric>
 #include <utility>
 #include <avrt.h>
 #include <timeapi.h>
@@ -47,16 +45,8 @@ using namespace std::chrono_literals;
 extern HINSTANCE g_hInstDLL;
 
 namespace {
-    // Drift correction (see DriftController) holds the mean fill of the main output's
-    // ring buffer, taken right before each buffer event, at
-    //   M + N + (N - gcd(N, M)) / 2 + margin
-    // for buffer event size M and ASIO buffer size N. The fill right before an event
-    // swings (N - gcd(N, M)) / 2 below its mean from the push/take phase alone, a poll
-    // landing just after the event instead of before it takes another N, and the event
-    // needs M. The mean is used because a single late poll barely moves it, while it
-    // moves the minimum by N.
-    constexpr double kDriftTargetMarginSec = 0.001;
-    constexpr double kDriftUpdateSec = 1;
+    // How often the tray tooltip shows the main output's latency.
+    constexpr double kLatencyUpdateSec = 1;
     // A main output event this late past its period hands the host's callbacks to
     // the poll timer until the events come back. Well past the events' jitter of
     // a few milliseconds; with small buffers, well within the ~25ms without
@@ -77,21 +67,6 @@ namespace {
         }
         return pref;
     }
-}
-
-double RunningState::mainRingFillTarget(long bufferSize, long takeFrames, int sampleRate) {
-    long n = bufferSize;
-    long m = takeFrames;
-    return m + n + (n - std::gcd(n, m)) / 2.0 + kDriftTargetMarginSec * sampleRate;
-}
-
-double RunningState::expectedOutputLatency(long bufferSize, long takeFrames, long queuedAtTake, int sampleRate) {
-    // At a buffer event, the next frame taken was written (ring fill + time since
-    // the last poll) ago and plays after what the endpoint still holds. The time
-    // since the last poll averages (N - gcd(N, M)) / 2.
-    long n = bufferSize;
-    long m = takeFrames;
-    return mainRingFillTarget(n, m, sampleRate) + (n - std::gcd(n, m)) / 2.0 + queuedAtTake;
 }
 
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
@@ -215,16 +190,12 @@ void RunningState::threadProc(RunningState *state) {
     mainlog->debug("timeBeginPeriod({})", tcaps.wPeriodMin);
 
     double lastPollTime = accurateTime();
-    const double nominalPollInterval = (double) state->_config.bufferSize / state->_config.sampleRate;
-    double pollInterval = nominalPollInterval;
+    const double pollInterval = (double) state->_config.bufferSize / state->_config.sampleRate;
     bool shouldPoll = true;
 
-    IntervalBlock driftUpdateBlock(kDriftUpdateSec);
-    DriftController drift;
-    OutputRing::BufferedBeforeLoad driftBuffered{};
-    double driftTarget = 0;
+    IntervalBlock latencyUpdateBlock(kLatencyUpdateSec);
+    std::optional<double> latencyMean;
     double latencyMaxSinceLog = 0;
-    std::optional<double> deviceRatePpm;
 
     IntervalBlock intervalLogBlock(10);
     EventPerSecondCounter mainLoopCounter{L"[RunningState::threadProc] main loop", 10};
@@ -264,47 +235,30 @@ void RunningState::threadProc(RunningState *state) {
         }
         OutputGraph *graph = state->_graph.get();
 
-        // With a main output that drives the host's callbacks, the poll clock and
-        // the drift control are not used.
+        // The main output's events pace the host while it runs; the poll timer
+        // stands in otherwise.
         AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
         if (mainOutput && mainOutput->needsReopen()) state->requestHardReset();
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
         if (!hostClock) hostClockStalled = false;
 
-        if (driftUpdateBlock.due() && mainOutput) {
+        if (latencyUpdateBlock.due() && mainOutput) {
             if (auto buffered = mainOutput->takeBufferedBeforeLoad()) {
-                driftBuffered = *buffered;
+                latencyMean = buffered->latencyMean;
                 latencyMaxSinceLog = std::max(latencyMaxSinceLog, buffered->latencyMax.value_or(0));
-                if (!hostClock) {
-                    driftTarget = mainRingFillTarget(bufferSize,
-                                                     (long) mainOutput->takeFrames(),
-                                                     state->_config.sampleRate);
-                    deviceRatePpm = mainOutput->deviceRatePpm();
-                    double driftPpm = drift.update(driftBuffered.mean, driftTarget, deviceRatePpm);
-                    // Too much buffered: poll a little slower.
-                    pollInterval = nominalPollInterval * (1 + driftPpm * 1e-6);
-                }
-                if (driftBuffered.latencyMean) state->updateTrayTooltip(*graph, driftBuffered.latencyMean);
+                if (latencyMean) state->updateTrayTooltip(*graph, latencyMean);
             }
         }
 
         if (intervalLogBlock.due() && mainOutput) {
             double msPerFrame = 1000.0 / state->_config.sampleRate;
-            if (driftBuffered.latencyMean) {
+            if (latencyMean) {
                 mainlog->info("[RunningState::threadProc] Main output latency from the host's buffer, "
                               "excluding hardware: "
                               "mean {:.2f}ms ({:.0f} frames), max {:.2f}ms since the last report",
-                              *driftBuffered.latencyMean * msPerFrame, *driftBuffered.latencyMean,
-                              latencyMaxSinceLog * msPerFrame);
+                              *latencyMean * msPerFrame, *latencyMean, latencyMaxSinceLog * msPerFrame);
             }
             latencyMaxSinceLog = 0;
-            if (!hostClock) {
-                mainlog->info("[RunningState::threadProc] Main output ring buffer at buffer events: "
-                              "mean {:.0f} frames (target {:.0f}), min {}, poll interval {:+.1f}ppm, "
-                              "device clock {}",
-                              driftBuffered.mean, driftTarget, driftBuffered.min, drift.ppm(),
-                              deviceRatePpm ? fmt::format("{:+.1f}ppm", *deviceRatePpm) : "not measured");
-            }
         }
         mainLoopCounter.tick();
 
