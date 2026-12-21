@@ -173,7 +173,7 @@ void OutputGraph::openSources() {
                 try {
                     mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
                     _loopbackSource = std::make_shared<WASAPIOutputLoopbackSource>(
-                            pDevice, _pref->channelCount, _config.sampleRate,
+                            pDevice, _pref->channelCount, _config.sampleRate, _config.bufferSize,
                             _pref->autoChangeOutputToLoopback);
                     _sources.push_back(_loopbackSource);
                 } catch (AppException &e) {

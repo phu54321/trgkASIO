@@ -30,7 +30,7 @@
 #define REFTIMES_PER_SEC  10000000
 
 WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, int channelCount,
-                                                       int sampleRate,
+                                                       int sampleRate, int blockFrames,
                                                        bool interceptDefaultOutput)
         : _channelCount(channelCount), _sampleRate(sampleRate), _pSourceDevice(pSourceDevice),
           _pSourceDeviceId(getDeviceId(pSourceDevice)) {
@@ -81,7 +81,7 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
     _pAudioClient->GetBufferSize(&_bufferSize);
     _tempBuffers.resize(_channelCount);
     for (auto &channelBuffer: _tempBuffers) {
-        channelBuffer.resize(_bufferSize);
+        channelBuffer.resize(blockFrames);
     }
 
     // Create capture clinet
@@ -286,9 +286,7 @@ void WASAPIOutputLoopbackSource::render(int64_t currentFrame, std::vector<std::v
                 _pSourceDeviceId, _audioBuffer[0].size(), outputSize);
     }
 
-    if (outputSize > _tempBuffers.size()) {
-        _tempBuffers.resize(outputSize);
-    }
+    if (outputSize != _tempBuffers[0].size()) return;
 
     mainlog->debug(L"{} WASAPIOutputLoopbackSource::render: ringbuffer, size {}", _pSourceDeviceId,
                    _audioBuffer[0].size());

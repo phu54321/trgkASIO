@@ -38,7 +38,7 @@
 class WASAPIOutputLoopbackSource : public AudioSource {
 public:
     WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, int channelCount, int sampleRate,
-                               bool interceptDefaultOutput);
+                               int blockFrames, bool interceptDefaultOutput);
 
     ~WASAPIOutputLoopbackSource() override;
 
