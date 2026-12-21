@@ -86,17 +86,18 @@ public:
 
     /**
      * Mean fill, in frames, that the poll thread holds the main output's ring
-     * buffer at right before each buffer event. `outputBufferSize` is the main
-     * output's buffer event size.
+     * buffer at right before each buffer event. `takeFrames` is what the main
+     * output's buffer event takes (AudioOutput::takeFrames()).
      */
-    static double mainRingFillTarget(long bufferSize, long outputBufferSize, int sampleRate);
+    static double mainRingFillTarget(long bufferSize, long takeFrames, int sampleRate);
 
     /**
      * Expected frames from a bufferSwitch to the main output playing the first
      * frame the host wrote in it, once the ring buffer fill holds its target.
-     * Excludes the hardware's own latency.
+     * `queuedAtTake` is AudioOutput::queuedAtTake(). Excludes the hardware's
+     * own latency.
      */
-    static double expectedOutputLatency(long bufferSize, long outputBufferSize, int sampleRate);
+    static double expectedOutputLatency(long bufferSize, long takeFrames, long queuedAtTake, int sampleRate);
 
 private:
     void signalStop();
@@ -147,7 +148,7 @@ private:
 
     std::vector<AudioOutputPtr> _outputList;
     // Always _outputList[0], both possibly null after a hard reset.
-    std::shared_ptr<WASAPIOutputEvent> _mainOutput;
+    AudioOutputPtr _mainOutput;
     MessageWindow _msgWindow;
     KeyDownListener _keyListener;
 

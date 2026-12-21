@@ -22,7 +22,10 @@
 #define TRGKASIO_AUDIOOUTPUT_H
 
 #include <memory>
+#include <optional>
 #include <vector>
+
+#include "OutputRing.h"
 
 class AudioOutput {
 public:
@@ -45,6 +48,40 @@ public:
    * @return
    */
   virtual bool started() = 0;
+
+  // What the drift control and the latency prediction read from the main output.
+
+  /** Name of the backend, for the tray tooltip. */
+  virtual const wchar_t *backendName() const = 0;
+
+  /** Size of the device buffer, in frames. */
+  virtual size_t deviceBufferFrames() const = 0;
+
+  /** Frames a device buffer event takes from the ring buffer. */
+  virtual size_t takeFrames() const = 0;
+
+  /**
+   * Frames the device still holds when a buffer event takes from the ring
+   * buffer, which play before the frames taken.
+   */
+  virtual size_t queuedAtTake() const = 0;
+
+  /** Frames from the ring buffer the device has taken, excluding silence. */
+  virtual int64_t playedSampleCount() const = 0;
+
+  /**
+   * Ring buffer fill and latency seen right before each buffer event took its
+   * frames, since the previous call. Returns std::nullopt if no event came.
+   * Thread-safe.
+   */
+  virtual std::optional<OutputRing::BufferedBeforeLoad> takeBufferedBeforeLoad() = 0;
+
+  /**
+   * Device clock rate relative to the system clock, in ppm. Positive means the
+   * device plays faster than its nominal rate. Returns std::nullopt while
+   * unknown. Thread-safe.
+   */
+  virtual std::optional<double> deviceRatePpm() = 0;
 
 protected:
   const int _channelNum;

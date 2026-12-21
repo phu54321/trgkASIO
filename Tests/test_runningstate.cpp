@@ -27,11 +27,11 @@ TEST_CASE("Main ring buffer fill target and expected latency", "[runningstate]")
     // N = 64, M = 144 (3ms at 48kHz): 144 + 64 + (64 - 16) / 2 + 48
     REQUIRE(RunningState::mainRingFillTarget(64, 144, 48000) == Approx(280));
     // 280 + (64 - 16) / 2 + 144
-    REQUIRE(RunningState::expectedOutputLatency(64, 144, 48000) == Approx(448));
+    REQUIRE(RunningState::expectedOutputLatency(64, 144, 144, 48000) == Approx(448));
 
     // When N divides M, the push/take phase never changes, so there is no phase term.
     REQUIRE(RunningState::mainRingFillTarget(48, 144, 48000) == Approx(144 + 48 + 48));
-    REQUIRE(RunningState::expectedOutputLatency(48, 144, 48000) == Approx(240 + 144));
+    REQUIRE(RunningState::expectedOutputLatency(48, 144, 144, 48000) == Approx(240 + 144));
 }
 
 TEST_CASE("DriftController follows the measured device rate", "[drift]") {

@@ -57,30 +57,26 @@ public:
 
     bool started() override { return _started; }
 
-    UINT32 getOutputBufferSize() const { return _outputBufferSize; }
+    const wchar_t *backendName() const override { return L"WASAPI"; }
 
-    /**
-     * Check how many 'real' samples were pushed to the WASAPI output sink.
-     */
-    int64_t playedSampleCount() const { return _playedSampleCount; }
+    // Each buffer event takes and then holds one whole buffer.
+    size_t deviceBufferFrames() const override { return _outputBufferSize; }
+    size_t takeFrames() const override { return _outputBufferSize; }
+    size_t queuedAtTake() const override { return _outputBufferSize; }
+
+    int64_t playedSampleCount() const override { return _playedSampleCount; }
 
     // Latency is measured in exclusive mode only.
-    using BufferedBeforeLoad = OutputRing::BufferedBeforeLoad;
+    std::optional<OutputRing::BufferedBeforeLoad> takeBufferedBeforeLoad() override {
+        return _ring->takeBufferedBeforeLoad();
+    }
 
     /**
-     * Ring buffer fill and latency seen right before each buffer event took its
-     * frames, since the previous call. Returns std::nullopt if no event came.
-     * Thread-safe.
+     * Measured from the device play position since shortly after the stream
+     * started. Returns std::nullopt until enough time has passed, or in shared
+     * mode.
      */
-    std::optional<BufferedBeforeLoad> takeBufferedBeforeLoad() { return _ring->takeBufferedBeforeLoad(); }
-
-    /**
-     * Device clock rate relative to the system clock, in ppm, measured from the
-     * device play position since shortly after the stream started. Positive
-     * means the device plays faster than its nominal rate. Returns std::nullopt
-     * until enough time has passed, or in shared mode. Thread-safe.
-     */
-    std::optional<double> deviceRatePpm();
+    std::optional<double> deviceRatePpm() override;
 
 private:
     void start();

@@ -206,7 +206,9 @@ long TrgkASIOImpl::predictOutputLatency() const {
         mainlog->warn("Cannot open the main output to predict its latency");
         return 2 * _bufferSize;
     }
-    auto latency = lround(RunningState::expectedOutputLatency(_bufferSize, (long) outputBufferSize, _sampleRate));
+    // The WASAPI output takes and then holds one whole buffer per event.
+    auto latency = lround(RunningState::expectedOutputLatency(_bufferSize, (long) outputBufferSize,
+                                                              (long) outputBufferSize, _sampleRate));
     mainlog->info("Predicted output latency {} frames (main output buffer {})", latency, outputBufferSize);
     return latency;
 }

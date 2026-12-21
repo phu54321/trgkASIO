@@ -78,19 +78,19 @@ namespace {
     }
 }
 
-double RunningState::mainRingFillTarget(long bufferSize, long outputBufferSize, int sampleRate) {
+double RunningState::mainRingFillTarget(long bufferSize, long takeFrames, int sampleRate) {
     long n = bufferSize;
-    long m = outputBufferSize;
+    long m = takeFrames;
     return m + n + (n - std::gcd(n, m)) / 2.0 + kDriftTargetMarginSec * sampleRate;
 }
 
-double RunningState::expectedOutputLatency(long bufferSize, long outputBufferSize, int sampleRate) {
+double RunningState::expectedOutputLatency(long bufferSize, long takeFrames, long queuedAtTake, int sampleRate) {
     // At a buffer event, the next frame taken was written (ring fill + time since
-    // the last poll) ago and plays after what the endpoint still holds, at most a
-    // whole buffer event. The time since the last poll averages (N - gcd(N, M)) / 2.
+    // the last poll) ago and plays after what the endpoint still holds. The time
+    // since the last poll averages (N - gcd(N, M)) / 2.
     long n = bufferSize;
-    long m = outputBufferSize;
-    return mainRingFillTarget(n, m, sampleRate) + (n - std::gcd(n, m)) / 2.0 + m;
+    long m = takeFrames;
+    return mainRingFillTarget(n, m, sampleRate) + (n - std::gcd(n, m)) / 2.0 + queuedAtTake;
 }
 
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
@@ -153,10 +153,10 @@ void RunningState::updateTrayTooltip(std::optional<double> latencyFrames) {
     double msPerFrame = 1000.0 / _config.sampleRate;
     auto tooltip = fmt::format(TEXT("Sample rate {}Hz"), _config.sampleRate);
     if (_mainOutput) {
-        auto outputBufferSize = _mainOutput->getOutputBufferSize();
-        tooltip += fmt::format(TEXT("\nASIO buffer {} ({:.2f}ms), WASAPI buffer {} ({:.2f}ms)"),
+        auto outputBufferSize = _mainOutput->deviceBufferFrames();
+        tooltip += fmt::format(TEXT("\nASIO buffer {} ({:.2f}ms), {} buffer {} ({:.2f}ms)"),
                                _config.bufferSize, _config.bufferSize * msPerFrame,
-                               outputBufferSize, outputBufferSize * msPerFrame);
+                               _mainOutput->backendName(), outputBufferSize, outputBufferSize * msPerFrame);
         if (latencyFrames) {
             tooltip += fmt::format(TEXT("\nOutput latency {:.0f} samples ({:.2f}ms)"),
                                    *latencyFrames, *latencyFrames * msPerFrame);
@@ -339,7 +339,7 @@ void RunningState::threadProc(RunningState *state) {
 
     IntervalBlock driftUpdateBlock(kDriftUpdateSec);
     DriftController drift;
-    WASAPIOutputEvent::BufferedBeforeLoad driftBuffered{};
+    OutputRing::BufferedBeforeLoad driftBuffered{};
     double driftTarget = 0;
     double latencyMaxSinceLog = 0;
     std::optional<double> deviceRatePpm;
@@ -373,7 +373,7 @@ void RunningState::threadProc(RunningState *state) {
                 driftBuffered = *buffered;
                 latencyMaxSinceLog = std::max(latencyMaxSinceLog, buffered->latencyMax.value_or(0));
                 driftTarget = mainRingFillTarget(bufferSize,
-                                                 (long) state->_mainOutput->getOutputBufferSize(),
+                                                 (long) state->_mainOutput->takeFrames(),
                                                  state->_config.sampleRate);
                 deviceRatePpm = state->_mainOutput->deviceRatePpm();
                 double driftPpm = drift.update(driftBuffered.mean, driftTarget, deviceRatePpm);
