@@ -24,16 +24,21 @@
 #include "../Direct/HalfStream.h"
 #include "../../pref/UserPref.h"
 
+enum class KsTransport {
+    // The device reads the buffer in place.
+    WaveRT,
+    // Buffers are handed to the driver, which may queue them further.
+    Standard,
+};
+
 /**
- * Opens the first render pin of the device's KS filters that can stream with
- * halves of exactly `halfFrames`: through WaveRT where the driver supports it,
- * as the device reads the buffer in place, and standard streaming otherwise.
- * A pin the audio engine holds is freed by opening the device in WASAPI
- * exclusive mode for a moment. The format is the one WASAPI exclusive mode
- * would use.
+ * Opens the first render pin of the device's KS filters that can stream through
+ * `transport` with halves of exactly `halfFrames`. A pin the audio engine holds
+ * is freed by opening the device in WASAPI exclusive mode for a moment. The
+ * format is the one WASAPI exclusive mode would use.
  * @throws AppException if no pin can be opened
  */
 std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
-                                            int sampleRate, size_t halfFrames);
+                                            int sampleRate, size_t halfFrames, KsTransport transport);
 
 #endif //TRGKASIO_WDMKSSTREAM_H

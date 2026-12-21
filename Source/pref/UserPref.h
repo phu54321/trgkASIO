@@ -38,16 +38,13 @@ inline bool isValidChannelCount(int channelCount) {
     return kMinChannelCount <= channelCount && channelCount <= kMaxChannelCount;
 }
 
+// A device with no entry tries WaveRT, then WASAPI exclusive, then KS streaming.
 enum class OutputBackend {
-    // WASAPI exclusive mode.
+    // WASAPI exclusive mode only.
     WASAPI,
-    // Kernel streaming whose device events drive the host's callbacks with no
-    // ring buffer in between, buffering twice the ASIO buffer.
+    // Kernel streaming, through WaveRT and then standard streaming.
     WdmKs,
 };
-
-// For devices with no entry in UserPref::outputBackend.
-constexpr OutputBackend kDefaultOutputBackend = OutputBackend::WdmKs;
 
 const char *outputBackendName(OutputBackend backend);
 

@@ -78,11 +78,12 @@ ASIO 프로그램이 버퍼를 채울 때마다 `ASIOOutputReady` 를 호출해�
   첫 번째 디바이스는 드라이버가 켜질 때 정해지고, 출력 리셋을 해도 같은 디바이스를 그대로 씁니다.
 - `clapGain`: 클랩사운드 음량 조절. 0.0 ~ 1.0 범위입니다.
 - `resetHotkey`: 출력 리셋 단축키. `Ctrl`, `Alt`, `Shift`, `Win` 과 키 이름을 `+` 로 잇습니다. 비워두면 단축키를 쓰지 않습니다.
-- `outputBackend`: 디바이스별로 메인 출력(첫 번째 디바이스)을 여는 방식입니다. `"wdmks"` (기본값, WDM-KS)
-  또는 `"wasapi"` (WASAPI exclusive) 입니다. 메인 출력은 ASIO 버퍼 크기를 그대로 장치의 버퍼 주기로 쓰고, 장치가 ASIO 프로그램의 콜백 시점을
-  정합니다. 지정하지 않은 장치는 WDM-KS로 열 수 없으면(USB Audio 1.0 등) WASAPI exclusive로 엽니다.
-  직접 `"wdmks"`로 지정한 장치는 WASAPI로 넘어가지 않고 알림이 뜹니다.
-  WASAPI exclusive는 ASIO 버퍼가 장치의 최소 주기(보통 3ms)보다 짧으면 열리지 않고 알림이 뜹니다.
+- `outputBackend`: 디바이스별로 메인 출력(첫 번째 디바이스)을 여는 방식입니다. 메인 출력은 ASIO 버퍼 크기를 그대로 장치의
+  버퍼 주기로 쓰고, 장치가 ASIO 프로그램의 콜백 시점을 정합니다.
+  - 지정하지 않으면 WaveRT, WASAPI exclusive, KS 스트리밍 순서로 열리는 것을 씁니다.
+  - `"wdmks"`: WaveRT, KS 스트리밍 순서로만 시도합니다.
+  - `"wasapi"`: WASAPI exclusive만 시도합니다. ASIO 버퍼가 장치의 최소 주기(보통 3ms)보다 짧으면 열리지 않습니다.
+  - 모두 실패하면 메인 출력 없이 알림이 뜹니다.
   두 번째 이후 디바이스는 항상 WASAPI shared 모드로 나갑니다.
 
 ## 버그 제보

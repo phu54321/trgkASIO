@@ -39,7 +39,7 @@ namespace {
 }
 
 std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
-                                            int sampleRate, size_t halfFrames) {
+                                            int sampleRate, size_t halfFrames, KsTransport transport) {
     auto deviceId = getDeviceId(pDevice);
 
     // Gives the format WASAPI exclusive mode would use, which the driver supports.
@@ -58,7 +58,8 @@ std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pD
 
     // Pins come in filter order, which puts the host pin before offload pins,
     // so a busy pin is preempted rather than skipped.
-    for (bool looped: {true, false}) for (auto &pin: pins) {
+    bool looped = transport == KsTransport::WaveRT;
+    for (auto &pin: pins) {
         if (looped ? !pin.loopedStreaming : !pin.standardStreaming) continue;
         std::unique_ptr<KsHalfStream> stream;
         if (looped) stream = std::make_unique<WaveRTStream>();
@@ -84,5 +85,6 @@ std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pD
         }
         return stream;
     }
-    throw AppException("WDM-KS: cannot open a render pin");
+    throw AppException(looped ? "WDM-KS: cannot open a render pin through WaveRT"
+                              : "WDM-KS: cannot open a render pin through KS streaming");
 }

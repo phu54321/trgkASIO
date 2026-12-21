@@ -74,43 +74,59 @@ void OutputGraph::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
 }
 
 AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
-    auto open = [&](OutputBackend backend) -> AudioOutputPtr {
-        auto stream = backend == OutputBackend::WdmKs
-                      ? openWdmKsStream(device, _pref, _config.sampleRate, _config.bufferSize)
-                      : WasapiExclusiveStream::open(device, _pref, _config.sampleRate, _config.bufferSize);
+    enum class Transport { WaveRT, WasapiExclusive, KsStreaming };
+    auto transportName = [](Transport transport) {
+        switch (transport) {
+            case Transport::WaveRT:
+                return L"WaveRT";
+            case Transport::WasapiExclusive:
+                return L"WASAPI exclusive";
+            default:
+                return L"KS streaming";
+        }
+    };
+    auto open = [&](Transport transport) -> AudioOutputPtr {
+        auto sampleRate = _config.sampleRate;
+        auto halfFrames = (size_t) _config.bufferSize;
+        auto stream = transport == Transport::WasapiExclusive
+                      ? WasapiExclusiveStream::open(device, _pref, sampleRate, halfFrames)
+                      : openWdmKsStream(device, _pref, sampleRate, halfFrames,
+                                        transport == Transport::WaveRT ? KsTransport::WaveRT
+                                                                       : KsTransport::Standard);
         return std::make_shared<DirectOutput>(getDeviceId(device), std::move(stream),
                                               _pref->channelCount, _config.sampleRate);
     };
 
+    // Fastest first. WASAPI exclusive goes through the same WaveRT buffer where
+    // there is one, and through the driver's own queue otherwise, which KS
+    // streaming may queue further.
+    std::vector<Transport> transports;
     auto setting = findDeviceSetting(_pref->outputBackend, getDeviceId(device), getDeviceFriendlyName(device));
-    bool wdmKs = (setting ? *setting : kDefaultOutputBackend) == OutputBackend::WdmKs;
-    // A backend the user chose for the device is the only one tried.
-    bool fallBack = !setting;
-    const wchar_t *backendName = wdmKs ? L"WDM-KS" : L"WASAPI exclusive";
-    mainlog->info(L"[OutputGraph] Main output through {}", backendName);
-    try {
-        if (wdmKs) {
-            try {
-                return open(OutputBackend::WdmKs);
-            } catch (AppException &e) {
-                if (!fallBack) throw;
-                // Many devices, such as USB Audio 1.0 ones, have no pin WDM-KS can stream with.
-                mainlog->warn(L"[OutputGraph] Cannot open the main output through WDM-KS: {}. "
-                              L"Falling back to WASAPI exclusive.", utf8_to_wstring(e.what()));
-                backendName = L"WASAPI exclusive";
-            }
+    if (!setting) transports = {Transport::WaveRT, Transport::WasapiExclusive, Transport::KsStreaming};
+    else if (*setting == OutputBackend::WdmKs) transports = {Transport::WaveRT, Transport::KsStreaming};
+    else transports = {Transport::WasapiExclusive};
+
+    std::wstring tried, reason;
+    for (auto transport: transports) {
+        mainlog->info(L"[OutputGraph] Main output through {}", transportName(transport));
+        try {
+            return open(transport);
+        } catch (AppException &e) {
+            reason = utf8_to_wstring(e.what());
+            mainlog->warn(L"[OutputGraph] Cannot open the main output through {}: {}", transportName(transport),
+                          reason);
+            if (!tried.empty()) tried += L", ";
+            tried += transportName(transport);
         }
-        return open(OutputBackend::WASAPI);
-    } catch (AppException &e) {
-        // There's no fallback that keeps the latency, so tell the user.
-        auto reason = utf8_to_wstring(e.what());
-        mainlog->error(L"[OutputGraph] Cannot open the main output through {}: {}", backendName, reason);
-        _msgWindow.showTrayNotification(
-                TEXT("trgkASIO: main output is off"),
-                fmt::format(TEXT("{} can't be opened through {}: {}. Details are in the log."),
-                            getDeviceFriendlyName(device), backendName, reason));
-        return nullptr;
     }
+
+    // There's no fallback that keeps the latency, so tell the user.
+    mainlog->error(L"[OutputGraph] Main output is off: tried {}", tried);
+    _msgWindow.showTrayNotification(
+            TEXT("trgkASIO: main output is off"),
+            fmt::format(TEXT("{} can't be opened through {}: {}. Details are in the log."),
+                        getDeviceFriendlyName(device), tried, reason));
+    return nullptr;
 }
 
 AudioOutputPtr OutputGraph::openSharedOutput(const IMMDevicePtr &device) {

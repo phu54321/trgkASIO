@@ -37,7 +37,7 @@
 // One device's entry in UserPref::outputBackend.
 struct DeviceOutputSetting {
     std::wstring deviceId;
-    OutputBackend backend = kDefaultOutputBackend;
+    OutputBackend backend = OutputBackend::WdmKs;
 };
 
 // Table lines look like "device: wdmks".
@@ -282,7 +282,7 @@ static INT_PTR CALLBACK DlgUserPrefBackendOverrideEditProc(HWND hWnd, UINT uMsg,
                     auto count = ListBox_GetCount(hTable);
                     for (int i = 0; i < count; i++) {
                         const auto &row = table->rowAt(hTable, i);
-                        // Kept even when it's the default, as a listed backend has no fallback.
+                        // A listed device tries only its backend.
                         backends[row.deviceId] = row.backend;
                     }
 
