@@ -79,7 +79,9 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
+}
 
+void RunningState::start() {
     _pollThread = std::thread(RunningState::threadProc, this);
 }
 
@@ -88,7 +90,7 @@ RunningState::~RunningState() {
     _msgWindow.setResetHandler(nullptr);
     _msgWindow.setResetHotkey(Hotkey{}, nullptr);
     signalStop();
-    _pollThread.join();
+    if (_pollThread.joinable()) _pollThread.join();
 
     // The outputs hold _clock.
     _graph = nullptr;

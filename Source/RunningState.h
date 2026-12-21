@@ -56,6 +56,9 @@ public:
 
     ~RunningState();
 
+    // Start once the host can route outputReady to this instance.
+    void start();
+
     void signalOutputReady();
 
     /**

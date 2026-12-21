@@ -99,7 +99,8 @@ private:
     // accurateTime() of the latest bufferSwitch. Poll thread only, once started.
     double _lastSwitchTime = 0;
     uint64_t _samplePosition = 0;
-    std::shared_ptr<RunningState> _runningState;
+    std::mutex _runningLock;
+    std::unique_ptr<RunningState> _runningState;
 
 };
 

@@ -93,8 +93,12 @@ bool PreparedState::start() {
     _lastSwitchTime = accurateTime();
     try {
         StreamConfig config{_sampleRate, _bufferSize, _channelCount, _mainDevice};
-        _runningState = std::make_shared<RunningState>(config, *this);
-    } catch (AppException &e) {
+        auto running = std::make_unique<RunningState>(config, *this);
+        std::lock_guard lock(_runningLock);
+        _runningState = std::move(running);
+        _runningState->start();
+    } catch (const std::exception &e) {
+        stop();
         mainlog->error("Cannot create runningState: {}", e.what());
         return false;
     }
@@ -103,11 +107,17 @@ bool PreparedState::start() {
 
 bool PreparedState::stop() {
     mainlog->debug("PreparedState::stop");
-    _runningState = nullptr;
+    // Join outside the lock so an in-flight outputReady can finish.
+    std::unique_ptr<RunningState> running;
+    {
+        std::lock_guard lock(_runningLock);
+        running = std::move(_runningState);
+    }
     return true;
 }
 
 void PreparedState::outputReady() {
+    std::lock_guard lock(_runningLock);
     if (_runningState) _runningState->signalOutputReady();
 }
 
