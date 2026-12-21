@@ -37,7 +37,7 @@ public:
      * Opens the device with a period of exactly `halfFrames`.
      * @throws AppException if the device can't take that period, or can't be opened in exclusive mode
      */
-    static std::unique_ptr<HalfStream> open(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefPtr &pref,
+    static std::unique_ptr<HalfStream> open(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
                                             int sampleRate, size_t halfFrames);
 
     ~WasapiExclusiveStream() override;

@@ -31,14 +31,14 @@
 namespace {
     // Opening the device in WASAPI exclusive mode makes the audio engine close
     // its pin, which stays free once the client is released.
-    bool preemptAudioEngine(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefPtr &pref,
+    bool preemptAudioEngine(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
                             int sampleRate, WAVEFORMATEXTENSIBLE *format) {
         std::shared_ptr<IAudioClient> client;
         return FindOutputStreamFormat(pDevice, pref, sampleRate, WASAPIMode::Exclusive, format, &client);
     }
 }
 
-std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefPtr &pref,
+std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
                                             int sampleRate, size_t halfFrames) {
     auto deviceId = getDeviceId(pDevice);
 

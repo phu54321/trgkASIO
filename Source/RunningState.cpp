@@ -58,7 +58,7 @@ namespace {
      * The host sized its buffers for the channel count the driver started with.
      * @throws AppException if the file can't be parsed.
      */
-    UserPrefPtr loadUserPrefWithChannelCount(int channelCount) {
+    UserPrefSnapshot loadUserPrefWithChannelCount(int channelCount) {
         auto pref = loadUserPref();
         if (pref->channelCount != channelCount) {
             mainlog->warn("[RunningState] Channel count changed to {}. "

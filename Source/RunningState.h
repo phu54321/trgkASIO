@@ -90,7 +90,7 @@ private:
 
     const StreamConfig _config;
     // Loaded on construction and on hard reset, with the channel count from _config.
-    UserPrefPtr _pref;
+    UserPrefSnapshot _pref;
     AsioHost &_host;
     std::atomic<bool> _hardResetRequested = false;
     // Started and joined by the poll thread. Sets _resetGraph, then _resetDone.

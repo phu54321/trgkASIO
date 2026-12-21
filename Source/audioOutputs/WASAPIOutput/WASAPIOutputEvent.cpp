@@ -35,7 +35,7 @@
 #include "tracy/Tracy.hpp"
 
 WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
-                                     const UserPrefPtr &pref, int sampleRate,
+                                     const UserPrefSnapshot &pref, int sampleRate,
                                      UINT32 inputBufferSize,
                                      int ringBufferSizeMultiplier,
                                      SynchronizedClock &clock)

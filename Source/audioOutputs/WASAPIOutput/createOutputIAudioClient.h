@@ -40,7 +40,7 @@ enum class WASAPIMode {
  */
 bool FindOutputStreamFormat(
         const std::shared_ptr<IMMDevice> &pDevice,
-        UserPrefPtr pref,
+        UserPrefSnapshot pref,
         int sampleRate,
         WASAPIMode mode,
         WAVEFORMATEXTENSIBLE *pwfxt = nullptr,

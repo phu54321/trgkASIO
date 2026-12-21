@@ -33,7 +33,7 @@
  * would use.
  * @throws AppException if no pin can be opened
  */
-std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefPtr &pref,
+std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pDevice, const UserPrefSnapshot &pref,
                                             int sampleRate, size_t halfFrames);
 
 #endif //TRGKASIO_WDMKSSTREAM_H

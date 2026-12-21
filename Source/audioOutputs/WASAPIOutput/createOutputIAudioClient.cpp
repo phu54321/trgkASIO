@@ -37,7 +37,7 @@ static void dumpErrorWaveFormatEx(const char *varname, const WAVEFORMATEX &pWave
 }
 
 static std::shared_ptr<IAudioClient> createOutputIAudioClient(
-        UserPrefPtr pref,
+        UserPrefSnapshot pref,
         const std::shared_ptr<IMMDevice> &pDevice,
         WASAPIMode mode,
         WAVEFORMATEX *pWaveFormat,
@@ -142,7 +142,7 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
 
 bool FindOutputStreamFormat(
         const std::shared_ptr<IMMDevice> &pDevice,
-        UserPrefPtr pref,
+        UserPrefSnapshot pref,
         int sampleRate,
         WASAPIMode mode,
         WAVEFORMATEXTENSIBLE *pwfxt,

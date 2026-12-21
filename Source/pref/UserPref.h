@@ -79,6 +79,7 @@ const T *findDeviceSetting(const std::map<std::wstring, T> &settings,
 }
 
 using UserPrefPtr = std::shared_ptr<UserPref>;
+using UserPrefSnapshot = std::shared_ptr<const UserPref>;
 
 UserPrefPtr loadUserPref(LPCTSTR loadRelPath = TEXT("trgkASIO.json"));
 

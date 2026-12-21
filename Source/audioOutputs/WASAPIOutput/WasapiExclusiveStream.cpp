@@ -27,7 +27,7 @@
 #include "../../utils/raiiUtils.h"
 
 std::unique_ptr<HalfStream> WasapiExclusiveStream::open(const std::shared_ptr<IMMDevice> &pDevice,
-                                                        const UserPrefPtr &pref, int sampleRate,
+                                                        const UserPrefSnapshot &pref, int sampleRate,
                                                         size_t halfFrames) {
     auto deviceId = getDeviceId(pDevice);
     // In 100ns units, which the driver turns back into frames by rounding.

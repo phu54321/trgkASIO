@@ -31,7 +31,7 @@
 #include "utils/logger.h"
 #include "utils/utf8convert.h"
 
-OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefPtr &pref, SynchronizedClock &clock,
+OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, SynchronizedClock &clock,
                          MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous)
         : _config(config), _pref(pref), _clock(clock), _msgWindow(msgWindow) {
     if (previous) {

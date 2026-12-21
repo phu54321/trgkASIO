@@ -62,7 +62,7 @@ public:
      *
      * Outputs hold `clock`, so the graph must be destroyed before it.
      */
-    OutputGraph(const StreamConfig &config, const UserPrefPtr &pref, SynchronizedClock &clock,
+    OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, SynchronizedClock &clock,
                 MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous);
 
     ~OutputGraph();
@@ -113,7 +113,7 @@ private:
     void closeOutputs();
 
     const StreamConfig &_config;
-    UserPrefPtr _pref;
+    UserPrefSnapshot _pref;
     SynchronizedClock &_clock;
     MessageWindow &_msgWindow;
 

@@ -83,7 +83,7 @@ ASIOError TrgkASIOImpl::getSampleRate(ASIOSampleRate *sampleRate) {
     return ASE_OK;
 }
 
-UserPrefPtr TrgkASIOImpl::loadPrefForMainOutput() const {
+UserPrefSnapshot TrgkASIOImpl::loadPrefForMainOutput() const {
     UserPrefPtr pref;
     try {
         pref = loadUserPref();

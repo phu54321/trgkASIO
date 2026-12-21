@@ -43,7 +43,7 @@ class WASAPIOutputEvent : public AudioOutput {
 public:
     WASAPIOutputEvent(
             const std::shared_ptr<IMMDevice> &pDevice,
-            const UserPrefPtr &pref,
+            const UserPrefSnapshot &pref,
             int sampleRate,
             UINT32 inputBufferSize,
             int ringBufferSizeMultiplier,
