@@ -35,6 +35,17 @@ DWORD ksSetProperty(HANDLE handle, const GUID &set, ULONG id, void *in, ULONG in
 
 HANDLE openKsFilter(const std::wstring &path);
 
+/**
+ * Creates an audio pin on an open filter with KsCreatePin.
+ * @param interfaceId KSINTERFACE_STANDARD_STREAMING or KSINTERFACE_STANDARD_LOOPED_STREAMING
+ * @return a Win32 error code
+ */
+DWORD ksCreateAudioPin(HANDLE filter, ULONG pinId, const WAVEFORMATEXTENSIBLE &format, ULONG interfaceId,
+                       HANDLE *pin);
+
+/** Moves a pin through the states between its current one and `to`, one step at a time. */
+DWORD ksSetPinState(HANDLE pin, KSSTATE *current, KSSTATE to);
+
 struct KsAudioRange {
     ULONG maximumChannels;
     ULONG minimumBitsPerSample;

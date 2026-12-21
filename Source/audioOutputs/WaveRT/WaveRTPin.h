@@ -58,7 +58,6 @@ public:
     ULONG fifoBytes() const { return _hwLatency.FifoSize; }
 
 private:
-    DWORD setState(KSSTATE state);
     DWORD fail(const char *step, DWORD error);
 
     HANDLE _filter = INVALID_HANDLE_VALUE;

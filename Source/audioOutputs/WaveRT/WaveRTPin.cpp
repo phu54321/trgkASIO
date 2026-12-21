@@ -19,14 +19,6 @@
 #include "WaveRTPin.h"
 #include "KsFilter.h"
 
-namespace {
-    struct PinConnectRequest {
-        KSPIN_CONNECT connect;
-        KSDATAFORMAT dataFormat;
-        WAVEFORMATEXTENSIBLE waveFormat;
-    };
-}
-
 WaveRTPin::~WaveRTPin() {
     close();
 }
@@ -41,26 +33,8 @@ DWORD WaveRTPin::create(const std::wstring &filterPath, ULONG pinId, const WAVEF
     _filter = openKsFilter(filterPath);
     if (_filter == INVALID_HANDLE_VALUE) return fail("CreateFile(filter)", GetLastError());
 
-    PinConnectRequest request{};
-    request.connect.Interface.Set = KSINTERFACESETID_Standard;
-    request.connect.Interface.Id = KSINTERFACE_STANDARD_LOOPED_STREAMING;
-    request.connect.Medium.Set = KSMEDIUMSETID_Standard;
-    request.connect.Medium.Id = KSMEDIUM_TYPE_ANYINSTANCE;
-    request.connect.PinId = pinId;
-    request.connect.PinToHandle = nullptr;
-    request.connect.Priority.PriorityClass = KSPRIORITY_NORMAL;
-    request.connect.Priority.PrioritySubClass = 1;
-
-    request.dataFormat.FormatSize = sizeof(KSDATAFORMAT) + sizeof(WAVEFORMATEXTENSIBLE);
-    request.dataFormat.SampleSize = format.Format.nBlockAlign;
-    request.dataFormat.MajorFormat = KSDATAFORMAT_TYPE_AUDIO;
-    request.dataFormat.SubFormat = format.SubFormat;
-    request.dataFormat.Specifier = KSDATAFORMAT_SPECIFIER_WAVEFORMATEX;
-    request.waveFormat = format;
-
-    DWORD error = KsCreatePin(_filter, &request.connect, GENERIC_READ | GENERIC_WRITE, &_pin);
+    DWORD error = ksCreateAudioPin(_filter, pinId, format, KSINTERFACE_STANDARD_LOOPED_STREAMING, &_pin);
     if (error != ERROR_SUCCESS) {
-        _pin = nullptr;
         close();
         return fail("KsCreatePin", error);
     }
@@ -111,27 +85,14 @@ DWORD WaveRTPin::allocateBuffer(ULONG requestedBytes) {
     return ERROR_SUCCESS;
 }
 
-DWORD WaveRTPin::setState(KSSTATE state) {
-    DWORD error = ksSetProperty(_pin, KSPROPSETID_Connection, KSPROPERTY_CONNECTION_STATE, &state, sizeof(state));
-    if (error != ERROR_SUCCESS) return fail("KSPROPERTY_CONNECTION_STATE", error);
-    _state = state;
-    return ERROR_SUCCESS;
-}
-
 DWORD WaveRTPin::run() {
-    for (KSSTATE state: {KSSTATE_ACQUIRE, KSSTATE_PAUSE, KSSTATE_RUN}) {
-        DWORD error = setState(state);
-        if (error != ERROR_SUCCESS) return error;
-    }
-    return ERROR_SUCCESS;
+    DWORD error = ksSetPinState(_pin, &_state, KSSTATE_RUN);
+    return error == ERROR_SUCCESS ? error : fail("KSPROPERTY_CONNECTION_STATE", error);
 }
 
 void WaveRTPin::close() {
     if (_pin) {
-        // States change one step at a time.
-        if (_state == KSSTATE_RUN) setState(KSSTATE_PAUSE);
-        if (_state == KSSTATE_PAUSE) setState(KSSTATE_ACQUIRE);
-        if (_state == KSSTATE_ACQUIRE) setState(KSSTATE_STOP);
+        ksSetPinState(_pin, &_state, KSSTATE_STOP);
         if (_eventRegistered) {
             KSRTAUDIO_NOTIFICATION_EVENT_PROPERTY eventRequest{};
             eventRequest.Property.Set = KSPROPSETID_RtAudio;

@@ -63,6 +63,44 @@ HANDLE openKsFilter(const std::wstring &path) {
                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, nullptr);
 }
 
+DWORD ksCreateAudioPin(HANDLE filter, ULONG pinId, const WAVEFORMATEXTENSIBLE &format, ULONG interfaceId,
+                       HANDLE *pin) {
+    struct {
+        KSPIN_CONNECT connect;
+        KSDATAFORMAT dataFormat;
+        WAVEFORMATEXTENSIBLE waveFormat;
+    } request{};
+    request.connect.Interface.Set = KSINTERFACESETID_Standard;
+    request.connect.Interface.Id = interfaceId;
+    request.connect.Medium.Set = KSMEDIUMSETID_Standard;
+    request.connect.Medium.Id = KSMEDIUM_TYPE_ANYINSTANCE;
+    request.connect.PinId = pinId;
+    request.connect.PinToHandle = nullptr;
+    request.connect.Priority.PriorityClass = KSPRIORITY_NORMAL;
+    request.connect.Priority.PrioritySubClass = 1;
+
+    request.dataFormat.FormatSize = sizeof(KSDATAFORMAT) + sizeof(WAVEFORMATEXTENSIBLE);
+    request.dataFormat.SampleSize = format.Format.nBlockAlign;
+    request.dataFormat.MajorFormat = KSDATAFORMAT_TYPE_AUDIO;
+    request.dataFormat.SubFormat = format.SubFormat;
+    request.dataFormat.Specifier = KSDATAFORMAT_SPECIFIER_WAVEFORMATEX;
+    request.waveFormat = format;
+
+    DWORD error = KsCreatePin(filter, &request.connect, GENERIC_READ | GENERIC_WRITE, pin);
+    if (error != ERROR_SUCCESS) *pin = nullptr;
+    return error;
+}
+
+DWORD ksSetPinState(HANDLE pin, KSSTATE *current, KSSTATE to) {
+    while (*current != to) {
+        auto next = (KSSTATE) (*current < to ? *current + 1 : *current - 1);
+        DWORD error = ksSetProperty(pin, KSPROPSETID_Connection, KSPROPERTY_CONNECTION_STATE, &next, sizeof(next));
+        if (error != ERROR_SUCCESS) return error;
+        *current = next;
+    }
+    return ERROR_SUCCESS;
+}
+
 namespace {
     DWORD getPinProperty(HANDLE filter, ULONG pinId, ULONG id, void *out, ULONG outSize, ULONG *returned) {
         KSP_PIN property{};
