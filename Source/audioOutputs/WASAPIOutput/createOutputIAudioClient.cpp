@@ -56,7 +56,6 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
 
     HRESULT hr;
     auto deviceId = getDeviceId(pDevice);
-    auto deviceFriendlyName = getDeviceFriendlyName(pDevice);
 
     IAudioClient *pAudioClient_ = nullptr;
     hr = pDevice->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void **) &pAudioClient_);
@@ -81,15 +80,11 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
     if (mode == WASAPIMode::Exclusive && exclusivePeriod > 0) {
         bufferDuration = exclusivePeriod;
     } else if (mode == WASAPIMode::Exclusive) {
-        if (auto override = findDeviceSetting(pref->durationOverride, deviceId, deviceFriendlyName)) {
-            bufferDuration = *override;
-        } else {
-            REFERENCE_TIME minBufferDuration, defaultDuration;
-            hr = pAudioClient->GetDevicePeriod(&defaultDuration, &minBufferDuration);
-            if (FAILED(hr)) return nullptr;
-            mainlog->info(L"{} minimum duration {} default duration {}", deviceId, minBufferDuration, defaultDuration);
-            bufferDuration = minBufferDuration;
-        }
+        REFERENCE_TIME minBufferDuration, defaultDuration;
+        hr = pAudioClient->GetDevicePeriod(&defaultDuration, &minBufferDuration);
+        if (FAILED(hr)) return nullptr;
+        mainlog->info(L"{} minimum duration {} default duration {}", deviceId, minBufferDuration, defaultDuration);
+        bufferDuration = minBufferDuration;
     } else {
         bufferDuration = 0;
     }

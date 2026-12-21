@@ -62,7 +62,7 @@ STYLE DS_3DLOOK | DS_CENTER | DS_MODALFRAME | DS_SHELLFONT | WS_CAPTION | WS_VIS
 CAPTION "Device Output Settings"
 FONT 8, "Ms Shell Dlg"
 {
-    GROUPBOX        "Latency and backend per device", IDB_ADD, 7, 7, 286, 127, 0, WS_EX_LEFT
+    GROUPBOX        "Backend per device", IDB_ADD, 7, 7, 286, 127, 0, WS_EX_LEFT
     LISTBOX         IDC_OUTPUT_LATENCY_TABLE, 13, 18, 275, 92, WS_TABSTOP | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_SORT | LBS_NOTIFY, WS_EX_LEFT
     PUSHBUTTON      "Add", IDB_ADD, 203, 115, 40, 14, 0, WS_EX_LEFT
     PUSHBUTTON      "Remove", IDB_REMOVE, 248, 115, 40, 14, 0, WS_EX_LEFT
@@ -73,7 +73,7 @@ FONT 8, "Ms Shell Dlg"
 
 
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
-IDD_OUTPUT_LATENCY_OVERRIDE_ENTRY_EDIT DIALOG 0, 0, 230, 235
+IDD_OUTPUT_LATENCY_OVERRIDE_ENTRY_EDIT DIALOG 0, 0, 230, 168
 STYLE DS_3DLOOK | DS_CENTER | DS_MODALFRAME | DS_SHELLFONT | WS_CAPTION | WS_VISIBLE | WS_POPUP | WS_SYSMENU
 CAPTION "Device Output Settings"
 FONT 8, "Ms Shell Dlg"
@@ -84,19 +84,12 @@ FONT 8, "Ms Shell Dlg"
     COMBOBOX        IDC_OUTPUT_BACKEND, 44, 40, 179, 100, WS_VSCROLL | WS_TABSTOP | CBS_DROPDOWNLIST | CBS_HASSTRINGS, WS_EX_LEFT
     LTEXT           "Only while this device is the main output.", 0, 44, 55, 179, 9, SS_LEFT, WS_EX_LEFT
     LTEXT           "Backend", 0, 12, 42, 30, 9, SS_LEFT, WS_EX_LEFT
-    EDITTEXT        IDC_EDIT_DURATION, 44, 70, 125, 12, ES_AUTOHSCROLL | ES_NUMBER, WS_EX_LEFT
-    LTEXT           "Latency", 0, 12, 72, 26, 9, SS_LEFT, WS_EX_LEFT
-    LTEXT           "= 0.0 ms", IDC_DURATION_IN_MS, 179, 72, 44, 9, SS_LEFT, WS_EX_LEFT
-    LTEXT           "minimum 30000, default 100000", IDC_DEVICE_DURATION, 44, 86, 179, 9, SS_LEFT, WS_EX_LEFT
-    PUSHBUTTON      "Use minimmum latency", IDB_USE_MINIMUM_DURATION, 42, 97, 76, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Use default latency (stable)", IDB_USE_DEFAULT_DURATION, 127, 97, 90, 14, 0, WS_EX_LEFT
-    GROUPBOX        "Note", 0, 7, 114, 216, 94, 0, WS_EX_LEFT
-    LTEXT           "- trgkASIO uses minimum latency by default.", 0, 13, 125, 138, 9, SS_LEFT, WS_EX_LEFT
-    LTEXT           "- A value less than the minimum usually doesn't work.", 0, 13, 139, 208, 17, SS_LEFT, WS_EX_LEFT
-    LTEXT           "- Some devices won't work even on the minimum value. Default latency generally works.", 0, 13, 153, 202, 17, SS_LEFT, WS_EX_LEFT
-    LTEXT           "- WDM-KS writes to the device directly, through WaveRT if the driver supports it, and the device paces the host. Its buffer is twice the ASIO buffer. Other outputs always use WASAPI shared mode.", 0, 13, 173, 202, 33, SS_LEFT, WS_EX_LEFT
-    DEFPUSHBUTTON   "OK", IDOK, 121, 213, 50, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Cancel", IDCANCEL, 173, 213, 50, 14, 0, WS_EX_LEFT
+    GROUPBOX        "Note", 0, 7, 70, 216, 74, 0, WS_EX_LEFT
+    LTEXT           "- The main output's buffer period is the ASIO buffer, and the device paces the host. Its latency is about one ASIO buffer.", 0, 13, 81, 202, 17, SS_LEFT, WS_EX_LEFT
+    LTEXT           "- WASAPI exclusive needs an ASIO buffer of at least the device's minimum period, often 3ms. WDM-KS writes to the device directly, through WaveRT if the driver supports it.", 0, 13, 101, 202, 25, SS_LEFT, WS_EX_LEFT
+    LTEXT           "- Other outputs always use WASAPI shared mode.", 0, 13, 129, 202, 9, SS_LEFT, WS_EX_LEFT
+    DEFPUSHBUTTON   "OK", IDOK, 121, 149, 50, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Cancel", IDCANCEL, 173, 149, 50, 14, 0, WS_EX_LEFT
 }
 
 
@@ -126,7 +119,7 @@ FONT 8, "Ms Shell Dlg"
     PUSHBUTTON      "Remove", IDB_OUTPUT_DEVICE_REMOVE, 94, 217, 40, 14, 0, WS_EX_LEFT
     PUSHBUTTON      "ก่", IDB_OUTPUT_DEVICE_MOVE_UP, 138, 217, 24, 14, 0, WS_EX_LEFT
     PUSHBUTTON      "ก้", IDB_OUTPUT_DEVICE_MOVE_DOWN, 163, 217, 24, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Override device latency / backend", IDB_OUTPUT_LATENCY_OVERRIDE, 67, 233, 125, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Main output backend per device", IDB_OUTPUT_LATENCY_OVERRIDE, 67, 233, 125, 14, 0, WS_EX_LEFT
     LTEXT           "Reset hotkey", 0, 7, 262, 64, 9, SS_LEFT, WS_EX_LEFT
     CONTROL         "", IDC_RESET_HOTKEY, "msctls_hotkey32", WS_BORDER | WS_TABSTOP, 96, 260, 84, 12, WS_EX_LEFT
     LTEXT           "Press to reopen the output devices, e.g. when the sound cuts out. Backspace or Delete clears the hotkey.", 0, 7, 276, 185, 27, SS_LEFT, WS_EX_LEFT

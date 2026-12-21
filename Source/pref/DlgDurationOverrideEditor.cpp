@@ -24,61 +24,35 @@
 #include "../res/resource.h"
 #include <algorithm>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <spdlog/fmt/fmt.h>
 #include <windowsx.h>
-#include <Audioclient.h>
 #include "../utils/w32StringGetter.h"
 #include "../utils/WASAPIUtils.h"
 #include "../utils/logger.h"
 #include "../utils/dpiRaii.h"
 #include "../utils/utf8convert.h"
 
-// One device's entries in UserPref::durationOverride and UserPref::outputBackend.
+// One device's entry in UserPref::outputBackend.
 struct DeviceOutputSetting {
     std::wstring deviceId;
-    std::optional<int> duration;
     OutputBackend backend = OutputBackend::WASAPI;
 };
 
-// Table lines look like "device: 30000" or "device: [wdmks]".
+// Table lines look like "device: wdmks".
 static std::wstring formatSettingLine(const std::wstring &deviceName, const DeviceOutputSetting &setting) {
-    auto line = deviceName + L":";
-    if (setting.duration) line += fmt::format(L" {}", *setting.duration);
-    if (setting.backend != OutputBackend::WASAPI) {
-        line += fmt::format(L" [{}]", utf8_to_wstring(outputBackendName(setting.backend)));
-    }
-    return line;
+    return fmt::format(L"{}: {}", deviceName, utf8_to_wstring(outputBackendName(setting.backend)));
 }
 
 ////////////////////
 
 struct OutputLatencyEntry {
     DeviceOutputSetting setting;
-    int minimumBufferDuration = 0;
-    int defaultBufferDuration = 0;
-    std::string durationText;
     std::vector<IMMDevicePtr> deviceList;
     std::vector<std::wstring> deviceIdList;
     std::vector<std::wstring> friendlyNameList;
 };
-
-// Shows the controls and the hint that apply to the selected backend.
-static void updateBackendControls(HWND hWnd) {
-    auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
-    auto backend = (OutputBackend) ComboBox_GetCurSel(GetDlgItem(hWnd, IDC_OUTPUT_BACKEND));
-    bool wasapi = backend == OutputBackend::WASAPI;
-    EnableWindow(GetDlgItem(hWnd, IDC_EDIT_DURATION), backend != OutputBackend::WdmKs);
-    EnableWindow(GetDlgItem(hWnd, IDB_USE_MINIMUM_DURATION), wasapi);
-    EnableWindow(GetDlgItem(hWnd, IDB_USE_DEFAULT_DURATION), wasapi);
-    if (backend == OutputBackend::WdmKs) {
-        SetDlgItemTextW(hWnd, IDC_DEVICE_DURATION, L"Buffer is twice the ASIO buffer");
-    } else {
-        SetDlgItemTextA(hWnd, IDC_DEVICE_DURATION, entryPtr->durationText.c_str());
-    }
-}
 
 static LPCWSTR listSeparator = L"----------------";
 
@@ -136,7 +110,6 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
             } else {
                 SetDlgItemTextW(hWnd, IDC_DEVICE, entryPtr->setting.deviceId.c_str());
             }
-            SetDlgItemInt(hWnd, IDC_EDIT_DURATION, entryPtr->setting.duration.value_or(0), TRUE);
 
             SendMessageW(hWnd, WM_COMMAND, MAKEWPARAM(IDC_DEVICE, CBN_EDITUPDATE), (LPARAM) hDeviceList);
 
@@ -177,68 +150,18 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                     auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
                     auto &deviceList = entryPtr->deviceList;
 
-                    IMMDevicePtr selectedDevice;
+                    bool found = false;
                     for (size_t i = 0; i < deviceList.size(); i++) {
                         const auto &deviceId = entryPtr->deviceIdList[i];
                         const auto &friendlyName = entryPtr->friendlyNameList[i];
                         if (deviceId == selectedDeviceIdentifier || friendlyName == selectedDeviceIdentifier) {
                             mainlog->debug(L"Selected device {} ({})", friendlyName, deviceId);
                             SetDlgItemTextW(hWnd, IDC_DEVICE_FRIENDLY_NAME, friendlyName.c_str());
-                            selectedDevice = deviceList[i];
+                            found = true;
                             break;
                         }
                     }
-
-                    std::string durationText;
-                    if (selectedDevice) {
-                        IAudioClient *pAudioClient = nullptr;
-                        auto hr = selectedDevice->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
-                                                           (void **) &pAudioClient);
-                        if (FAILED(hr) || !pAudioClient) {
-                            mainlog->error(L" - pAudioClient->Activate failed: 0x{:08X}", (uint32_t) hr);
-                            durationText = "no latency information provided";
-                        } else {
-                            REFERENCE_TIME defaultBufferDuration, minBufferDuration;
-                            pAudioClient->GetDevicePeriod(&defaultBufferDuration, &minBufferDuration);
-                            pAudioClient->Release();
-                            durationText = fmt::format("minimum {}, default {}", minBufferDuration,
-                                                       defaultBufferDuration);
-                            entryPtr->minimumBufferDuration = minBufferDuration;
-                            entryPtr->defaultBufferDuration = defaultBufferDuration;
-                        }
-                    } else {
-                        durationText = "no latency information provided";
-                        SetDlgItemTextW(hWnd, IDC_DEVICE_FRIENDLY_NAME, L"(not connected)");
-                        entryPtr->minimumBufferDuration = 0;
-                        entryPtr->defaultBufferDuration = 0;
-                    }
-
-                    entryPtr->durationText = durationText;
-                    updateBackendControls(hWnd);
-                    return TRUE;
-                }
-
-                case IDC_OUTPUT_BACKEND:
-                    if (HIWORD(wParam) == CBN_SELCHANGE) updateBackendControls(hWnd);
-                    return TRUE;
-
-                case IDB_USE_MINIMUM_DURATION: {
-                    auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
-                    SetDlgItemInt(hWnd, IDC_EDIT_DURATION, entryPtr->minimumBufferDuration, TRUE);
-                    break;
-                }
-
-                case IDB_USE_DEFAULT_DURATION: {
-                    auto entryPtr = (OutputLatencyEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
-                    auto duration = (int) GetDlgItemInt(hWnd, IDC_EDIT_DURATION, nullptr, TRUE);
-                    SetDlgItemInt(hWnd, IDC_EDIT_DURATION, entryPtr->defaultBufferDuration, TRUE);
-                    break;
-                }
-
-                case IDC_EDIT_DURATION: {
-                    auto duration = (int) GetDlgItemInt(hWnd, IDC_EDIT_DURATION, nullptr, TRUE);
-                    auto message = fmt::format("= {:.1f}ms", duration / 10000.0f);
-                    SetDlgItemTextA(hWnd, IDC_DURATION_IN_MS, message.c_str());
+                    if (!found) SetDlgItemTextW(hWnd, IDC_DEVICE_FRIENDLY_NAME, L"(not connected)");
                     return TRUE;
                 }
 
@@ -248,13 +171,6 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                     auto &setting = entryPtr->setting;
                     setting.deviceId = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
                     setting.backend = (OutputBackend) ComboBox_GetCurSel(GetDlgItem(hWnd, IDC_OUTPUT_BACKEND));
-                    auto duration = (int) GetDlgItemInt(hWnd, IDC_EDIT_DURATION, nullptr, TRUE);
-                    // WASAPI entries always carry a duration, as before; WDM-KS has none.
-                    if (setting.backend == OutputBackend::WASAPI) {
-                        setting.duration = duration;
-                    } else {
-                        setting.duration = std::nullopt;
-                    }
                     entryPtr->deviceList.clear();
 
                     EndDialog(hWnd, TRUE);
@@ -340,18 +256,9 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
             }
 
             const auto &pref = table->pref;
-            std::map<std::wstring, DeviceOutputSetting> settings;
-            for (const auto &it: pref->durationOverride) {
-                settings[it.first].deviceId = it.first;
-                settings[it.first].duration = it.second;
-            }
-            for (const auto &it: pref->outputBackend) {
-                settings[it.first].deviceId = it.first;
-                settings[it.first].backend = it.second;
-            }
             auto hTable = GetDlgItem(hWnd, IDC_OUTPUT_LATENCY_TABLE);
-            for (const auto &it: settings) {
-                table->addRow(hTable, it.second);
+            for (const auto &it: pref->outputBackend) {
+                table->addRow(hTable, {it.first, it.second});
             }
 
             return TRUE;
@@ -371,16 +278,14 @@ static INT_PTR CALLBACK DlgUserPrefDurationOverrideEditProc(HWND hWnd, UINT uMsg
                     return TRUE;
 
                 case IDOK: {
-                    std::map<std::wstring, int> durations;
                     std::map<std::wstring, OutputBackend> backends;
                     auto count = ListBox_GetCount(hTable);
                     for (int i = 0; i < count; i++) {
                         const auto &row = table->rowAt(hTable, i);
-                        if (row.duration) durations[row.deviceId] = *row.duration;
+                        // Devices not listed use WASAPI.
                         if (row.backend != OutputBackend::WASAPI) backends[row.deviceId] = row.backend;
                     }
 
-                    table->pref->durationOverride = durations;
                     table->pref->outputBackend = backends;
                     EndDialog(hWnd, TRUE);
                     return TRUE;

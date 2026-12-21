@@ -62,8 +62,6 @@ struct UserPref {
     // audio outputs
     std::vector<std::wstring> deviceIdList;
     // Per-device settings, keyed by device ID or friendly name; see findDeviceSetting().
-    // Buffer event period for WASAPI exclusive, in 100ns units. Unused for WdmKs.
-    std::map<std::wstring, int> durationOverride;
     // Devices not listed use WASAPI. Only the main output uses it.
     std::map<std::wstring, OutputBackend> outputBackend;
 

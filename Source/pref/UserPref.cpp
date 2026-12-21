@@ -103,18 +103,6 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
             }
         }
 
-        if (j.contains("durationOverride")) {
-            auto &durationOverride = j["durationOverride"];
-            if (!durationOverride.is_object()) {
-                throw AppException("durationOverride must be an object");
-            }
-
-            for (auto it = durationOverride.begin(); it != durationOverride.end(); ++it) {
-                std::wstring deviceId = utf8_to_wstring(it.key());
-                int override = it.value();
-                ret->durationOverride.insert(std::make_pair(deviceId, override));
-            }
-        }
 
         if (j.contains("outputBackend")) {
             auto &outputBackend = j["outputBackend"];
@@ -186,11 +174,6 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
         }
         j["deviceId"] = jDeviceIdList;
 
-        json jDurationOverride = json::object();
-        for (const auto &p: pref->durationOverride) {
-            jDurationOverride[wstring_to_utf8(p.first)] = p.second;
-        }
-        j["durationOverride"] = jDurationOverride;
 
         json jOutputBackend = json::object();
         for (const auto &p: pref->outputBackend) {

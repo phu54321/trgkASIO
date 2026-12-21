@@ -35,8 +35,8 @@ enum class WASAPIMode {
 /**
  * Initializes an event-driven client in the first format the device takes,
  * 32-bit, 24-bit in 32 or 16-bit. In exclusive mode the period is
- * `exclusivePeriod` (100ns units) if given, else as configured or the device
- * minimum; the driver may round it up to its alignment.
+ * `exclusivePeriod` (100ns units) if given, else the device minimum; the
+ * driver may round it up to its alignment.
  */
 bool FindOutputStreamFormat(
         const std::shared_ptr<IMMDevice> &pDevice,
