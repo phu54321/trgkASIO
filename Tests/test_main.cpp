@@ -23,3 +23,8 @@
 #define CATCH_CONFIG_MAIN
 
 #include "catch.hpp"
+
+#include <Windows.h>
+
+// Defined by the DLL entry point, which tests don't link.
+HINSTANCE g_hInstDLL;

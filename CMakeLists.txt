@@ -103,9 +103,10 @@ add_dependencies(BuildAll trgkASIO)
 add_executable(test_main
         Tests/test_ringbuffer.cpp
         Tests/test_hotkey.cpp
-        Source/utils/Hotkey.cpp
+        Tests/test_preparedstate.cpp
         Tests/test_main.cpp
         )
+target_link_libraries(test_main PRIVATE trgkASIOCore)
 
 # gui testing
 if (CMAKE_SIZEOF_VOID_P EQUAL 4)
