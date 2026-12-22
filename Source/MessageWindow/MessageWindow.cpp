@@ -32,6 +32,7 @@
 #include "../pref/UserPrefGUI.h"
 #include "../utils/w32StringGetter.h"
 #include "../utils/dpiRaii.h"
+#include "../utils/raiiUtils.h"
 
 extern HINSTANCE g_hInstDLL;
 
@@ -183,6 +184,9 @@ MessageWindowImpl::~MessageWindowImpl() {
 void MessageWindowImpl::threadProc(HINSTANCE hInstDLL, HICON hIcon, MessageWindowImpl *p) {
     ZoneScoped;
 
+    // The settings window, which runs on this thread, lists the devices through COM.
+    ComInitializer comInitializer;
+
     HWND hWnd = CreateWindow(
             szWndClassName,
             TEXT("trgkASIO Message Handler Window"),
@@ -297,7 +301,6 @@ static void registerResetHotkey(HWND hWnd, const Hotkey &hotkey) {
     }
 }
 
-const int MENU_PREFERENCE = 0x101;
 const int MENU_ABOUT = 0x103;
 const int MENU_RESET = 0x104;
 

@@ -32,6 +32,9 @@ const int WM_USER_REMOVEDLG = WM_USER + 12;
 // Sent to the parent by the preference dialog after it saves the settings file.
 const int WM_USER_PREF_SAVED = WM_USER + 14;
 
+// WM_COMMAND id of the tray menu item that opens the preference dialog.
+const int MENU_PREFERENCE = 0x101;
+
 class MessageWindow {
 public:
     MessageWindow();

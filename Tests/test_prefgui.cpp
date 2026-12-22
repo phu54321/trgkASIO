@@ -400,6 +400,35 @@ TEST_CASE("The language applies after saving", "[prefgui]") {
     REQUIRE(getWndText(window.hWnd) == L"trgkASIO \uC124\uC815");
 }
 
+TEST_CASE("The window opened from the tray menu lists the connected devices", "[prefgui]") {
+    writeSettings(kSettings);
+    MessageWindow messageWindow;
+
+    // Another process, such as a running game, can have the same window.
+    HWND hMessageWindow = nullptr;
+    DWORD threadId = 0, processId = 0;
+    do {
+        hMessageWindow = FindWindowEx(HWND_MESSAGE, hMessageWindow, TEXT("TrgkASIOMessageWindow"), nullptr);
+        REQUIRE(hMessageWindow);
+        threadId = GetWindowThreadProcessId(hMessageWindow, &processId);
+    } while (processId != GetCurrentProcessId());
+
+    SendMessage(hMessageWindow, WM_COMMAND, MENU_PREFERENCE, 0);
+    HWND hWnd = nullptr;
+    EnumThreadWindows(threadId, [](HWND hWnd, LPARAM lParam) -> BOOL {
+        if (getWndText(hWnd) != L"trgkASIO Preferences") return TRUE;
+        *reinterpret_cast<HWND *>(lParam) = hWnd;
+        return FALSE;
+    }, (LPARAM) &hWnd);
+    REQUIRE(hWnd);
+    pause();
+
+    // Besides the devices, the default device and the saved one that isn't connected.
+    auto count = SendMessage(findControl(hWnd, IDC_MAIN_OUTPUT), CB_GETCOUNT, 0, 0);
+    click(hWnd, IDCANCEL);
+    REQUIRE(count == (LRESULT) getIMMDeviceList().size() + 2);
+}
+
 TEST_CASE("Every string exists in both languages with the same placeholders", "[prefgui]") {
     auto placeholders = [](const std::wstring &text) {
         int count = 0;
