@@ -7,6 +7,44 @@
 #include "WASAPIUtils.h"
 #include "raiiUtils.h"
 #include "logger.h"
+#include <atomic>
+
+namespace {
+    class EventSetter : public IAudioEndpointVolumeCallback {
+    public:
+        explicit EventSetter(std::shared_ptr<void> event) : _event(std::move(event)) {}
+
+        ULONG STDMETHODCALLTYPE AddRef() override { return ++_refCount; }
+
+        ULONG STDMETHODCALLTYPE Release() override {
+            auto refCount = --_refCount;
+            if (refCount == 0) delete this;
+            return refCount;
+        }
+
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **object) override {
+            if (iid != __uuidof(IUnknown) && iid != __uuidof(IAudioEndpointVolumeCallback)) {
+                *object = nullptr;
+                return E_NOINTERFACE;
+            }
+            *object = static_cast<IAudioEndpointVolumeCallback *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        // Must not block.
+        HRESULT STDMETHODCALLTYPE OnNotify(AUDIO_VOLUME_NOTIFICATION_DATA *) override {
+            SetEvent(_event.get());
+            return S_OK;
+        }
+
+    private:
+        virtual ~EventSetter() = default;
+
+        std::atomic<ULONG> _refCount = 1;
+        std::shared_ptr<void> _event;
+    };
+}
 
 VolumeRAII::VolumeRAII(IMMDevicePtr device) {
     HRESULT hr;
@@ -82,8 +120,22 @@ void VolumeRAII::setMute(bool mute) {
     }
 }
 
+bool VolumeRAII::notifyChanges(const std::shared_ptr<void> &event) {
+    if (!_endpointVolume) return false;
+
+    auto callback = make_autorelease<IAudioEndpointVolumeCallback>(new EventSetter(event));
+    HRESULT hr = _endpointVolume->RegisterControlChangeNotify(callback.get());
+    if (FAILED(hr)) {
+        mainlog->warn("RegisterControlChangeNotify failed: {:08X}", hr);
+        return false;
+    }
+    _callback = callback;
+    return true;
+}
+
 VolumeRAII::~VolumeRAII() {
     if (_endpointVolume) {
+        if (_callback) _endpointVolume->UnregisterControlChangeNotify(_callback.get());
         setMute(_oldMute);
         setVolume(_oldVolume);
     }

@@ -138,6 +138,7 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
 
         _interceptData = std::move(interceptData);
         setDefaultOutputDeviceId(_pSourceDeviceId);
+        _volumeEvent = make_autoclose(CreateEventW(nullptr, FALSE, FALSE, nullptr));
         _volumeSyncThread = std::make_unique<std::thread>(&WASAPIOutputLoopbackSource::_volumeSyncThreadProc, this);
     }
 
@@ -147,6 +148,7 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
 
 WASAPIOutputLoopbackSource::~WASAPIOutputLoopbackSource() {
     _stopThreads = true;
+    if (_volumeEvent) SetEvent(_volumeEvent.get());
     _fetchThread->join();
     if (_volumeSyncThread) _volumeSyncThread->join();
     _pAudioClient->Stop();
@@ -265,18 +267,25 @@ void WASAPIOutputLoopbackSource::_fetchThreadProc() {
 void WASAPIOutputLoopbackSource::_volumeSyncThreadProc() {
     if (!_interceptData) return;
 
-    float prevSourceDeviceVolume = -1e9;
+    auto &source = *_interceptData->_sourceDeviceVolume;
+    auto &main = *_interceptData->_mainDeviceVolume;
+    if (_volumeEvent) source.notifyChanges(_volumeEvent);
+    float prevVolume = -1e9;
 
     while (!_stopThreads) {
-        // Sync volume
-        float sourceDeviceVolume;
-        _interceptData->_sourceDeviceVolume->get(nullptr, &sourceDeviceVolume);
-        if (prevSourceDeviceVolume != sourceDeviceVolume) {
-            _interceptData->_mainDeviceVolume->setVolume(sourceDeviceVolume);
-            _interceptData->_sourceDeviceVolume->setMute(true);
-            prevSourceDeviceVolume = sourceDeviceVolume;
+        bool muted;
+        float volume;
+        if (source.get(&muted, &volume)) {
+            // The mute and volume keys unmute it, which would play the sound twice.
+            if (!muted) source.setMute(true);
+            if (volume != prevVolume) {
+                main.setVolume(volume);
+                prevVolume = volume;
+            }
         }
-        Sleep(10);
+        // Also check every 10ms, in case a notification doesn't come.
+        if (_volumeEvent) WaitForSingleObject(_volumeEvent.get(), 10);
+        else Sleep(10);
     }
 }
 

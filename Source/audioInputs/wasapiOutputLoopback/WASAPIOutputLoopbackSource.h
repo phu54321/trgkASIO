@@ -60,6 +60,7 @@ public:
 private:
     void _fetchThreadProc();
 
+    /** Keeps the loopback device muted and copies its volume to the main output. */
     void _volumeSyncThreadProc();
 
     std::unique_ptr<std::thread> _fetchThread;
@@ -75,6 +76,8 @@ private:
         std::unique_ptr<VolumeRAII> _sourceDeviceVolume;
     };
     std::unique_ptr<OutputInterceptData> _interceptData;
+    // Wakes _volumeSyncThread when the loopback device's volume or mute changes, and to stop.
+    std::shared_ptr<void> _volumeEvent;
 
     std::shared_ptr<IAudioCaptureClient> _pAudioCaptureClient;
     std::shared_ptr<IAudioClient> _pAudioClient;
