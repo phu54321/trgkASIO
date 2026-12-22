@@ -134,7 +134,11 @@ target_link_libraries(test_main PRIVATE trgkASIOCore)
 
 # Drives the real settings window, with the settings file in a temporary folder.
 add_executable(test_prefgui
-        Tests/test_prefgui.cpp
+        Tests/prefgui/main.cpp
+        Tests/prefgui/PrefWindow.cpp
+        Tests/prefgui/test_settings.cpp
+        Tests/prefgui/test_outputs.cpp
+        Tests/prefgui/test_tray.cpp
         Source/res/resource.rc
         )
 target_link_libraries(test_prefgui PRIVATE trgkASIOCore)
