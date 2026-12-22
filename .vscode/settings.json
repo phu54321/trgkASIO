@@ -74,7 +74,7 @@
     "xtree": "cpp",
     "xutility": "cpp"
   },
-  "licenser.license": "GPLv2",
+  "licenser.license": "GPLv3",
   "licenser.projectName": "trgkASIO",
   "licenser.author": "Hyunwoo Park"
 }

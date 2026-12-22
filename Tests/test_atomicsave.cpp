@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Hyunwoo Park
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "catch.hpp"
 #include "../Source/utils/atomicSave.h"
