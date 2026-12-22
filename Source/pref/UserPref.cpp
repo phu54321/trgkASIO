@@ -113,14 +113,23 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
             ret->oldLogCount = UserPref{}.oldLogCount;
         }
 
-        // additional audio inputs
-        ret->loopbackInputDevice = utf8_to_wstring(j.value("loopbackInputDevice", ""));
-        ret->autoChangeOutputToLoopback = j.value("autoChangeOutputToLoopback", false);
-        ret->loopbackVolume = j.value("loopbackVolume", UserPref{}.loopbackVolume);
-        if (!isValidLoopbackVolume(ret->loopbackVolume)) {
-            mainlog->warn("loopbackVolume {} is out of range [0, {}]. Falling back to {}",
-                          ret->loopbackVolume, kMaxLoopbackVolume, UserPref{}.loopbackVolume);
-            ret->loopbackVolume = UserPref{}.loopbackVolume;
+        auto &loopback = ret->loopback;
+        if (j.contains("loopback")) {
+            const auto &settings = j.at("loopback");
+            if (!settings.is_object()) throw AppException("loopback must be an object");
+            loopback.inputDevice = utf8_to_wstring(settings.value("inputDevice", ""));
+            loopback.redirectDefaultOutput = settings.value("redirectDefaultOutput", false);
+            loopback.volume = settings.value("volume", loopback.volume);
+        } else {
+            // Older versions stored all three settings at the top level.
+            loopback.inputDevice = utf8_to_wstring(j.value("loopbackInputDevice", ""));
+            loopback.redirectDefaultOutput = j.value("autoChangeOutputToLoopback", false);
+            loopback.volume = j.value("loopbackVolume", loopback.volume);
+        }
+        if (!isValidLoopbackVolume(loopback.volume)) {
+            mainlog->warn("loopback.volume {} is out of range [0, {}]. Falling back to {}",
+                          loopback.volume, kMaxLoopbackVolume, LoopbackPref{}.volume);
+            loopback.volume = LoopbackPref{}.volume;
         }
 
         auto resetHotkeyString = utf8_to_wstring(j.value("resetHotkey", ""));
@@ -196,11 +205,11 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
     }
     j["oldLogCount"] = pref->oldLogCount;
 
-    {
-        j["loopbackInputDevice"] = wstring_to_utf8(pref->loopbackInputDevice);
-        j["autoChangeOutputToLoopback"] = pref->autoChangeOutputToLoopback;
-        j["loopbackVolume"] = pref->loopbackVolume;
-    }
+    j["loopback"] = {
+            {"inputDevice", wstring_to_utf8(pref->loopback.inputDevice)},
+            {"redirectDefaultOutput", pref->loopback.redirectDefaultOutput},
+            {"volume", pref->loopback.volume}
+    };
 
     j["resetHotkey"] = wstring_to_utf8(hotkeyToString(pref->resetHotkey));
 

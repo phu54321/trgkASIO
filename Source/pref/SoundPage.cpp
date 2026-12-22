@@ -81,13 +81,13 @@ void SoundPage::build() {
     auto hVolume = layout().field(volumeRow, IDC_LOOPBACK_VOLUME, WC_EDITW, ES_NUMBER | ES_AUTOHSCROLL, number);
     layout().label(volumeRow, str(IDS_LOOPBACK_VOLUME_HINT), {});
     Edit_LimitText(hVolume, 3);
-    SetDlgItemInt(hWnd(), IDC_LOOPBACK_VOLUME, pref.loopbackVolume, FALSE);
+    SetDlgItemInt(hWnd(), IDC_LOOPBACK_VOLUME, pref.loopback.volume, FALSE);
     layout().checkbox(root, IDC_REDIRECT_AUDIO, str(IDS_REDIRECT_AUDIO), indented);
 
-    _loopbackValues = _state.devices.fillCombo(hLoopback, pref.loopbackInputDevice, false);
+    _loopbackValues = _state.devices.fillCombo(hLoopback, pref.loopback.inputDevice, false);
     CheckDlgButton(hWnd(), IDC_LOOPBACK_INPUT_TOGGLE,
-                   pref.loopbackInputDevice.empty() ? BST_UNCHECKED : BST_CHECKED);
-    CheckDlgButton(hWnd(), IDC_REDIRECT_AUDIO, pref.autoChangeOutputToLoopback ? BST_CHECKED : BST_UNCHECKED);
+                   pref.loopback.inputDevice.empty() ? BST_UNCHECKED : BST_CHECKED);
+    CheckDlgButton(hWnd(), IDC_REDIRECT_AUDIO, pref.loopback.redirectDefaultOutput ? BST_CHECKED : BST_UNCHECKED);
     updateLoopbackControls();
 
     /// Reset hotkey
@@ -122,8 +122,8 @@ std::optional<DeviceList::Device> SoundPage::mainDevice() const {
     DeviceList::Device device{getDeviceId(defaultDevice), getDeviceFriendlyName(defaultDevice)};
     // While other programs are redirected, Windows' default is the loopback device
     // and not the one the driver plays to.
-    if (pref.autoChangeOutputToLoopback &&
-        (device.id == pref.loopbackInputDevice || device.name == pref.loopbackInputDevice)) {
+    if (pref.loopback.redirectDefaultOutput &&
+        (device.id == pref.loopback.inputDevice || device.name == pref.loopback.inputDevice)) {
         return std::nullopt;
     }
     return device;
@@ -259,11 +259,11 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
 
     pref->outputBackendOverride = _outputBackend;
 
-    pref->loopbackInputDevice.clear();
-    pref->autoChangeOutputToLoopback = false;
+    pref->loopback.inputDevice.clear();
+    pref->loopback.redirectDefaultOutput = false;
     if (IsDlgButtonChecked(hWnd(), IDC_LOOPBACK_INPUT_TOGGLE) == BST_CHECKED) {
-        pref->loopbackInputDevice = selectedValue(item(IDC_LOOPBACK_INPUT_DEVICE), _loopbackValues);
-        if (pref->loopbackInputDevice.empty()) {
+        pref->loopback.inputDevice = selectedValue(item(IDC_LOOPBACK_INPUT_DEVICE), _loopbackValues);
+        if (pref->loopback.inputDevice.empty()) {
             *hInvalid = item(IDC_LOOPBACK_INPUT_DEVICE);
             return str(IDS_ERROR_LOOPBACK_DEVICE);
         }
@@ -273,7 +273,7 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
             auto device = _state.devices.find(value);
             return device ? device->id : value;
         };
-        if (mainValue != kDefaultDevice && deviceOf(mainValue) == deviceOf(pref->loopbackInputDevice)) {
+        if (mainValue != kDefaultDevice && deviceOf(mainValue) == deviceOf(pref->loopback.inputDevice)) {
             *hInvalid = item(IDC_LOOPBACK_INPUT_DEVICE);
             return str(IDS_ERROR_LOOPBACK_IS_MAIN);
         }
@@ -283,8 +283,8 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
             *hInvalid = item(IDC_LOOPBACK_VOLUME);
             return fmt::format(fmt::runtime(str(IDS_ERROR_LOOPBACK_VOLUME)), 0, kMaxLoopbackVolume);
         }
-        pref->loopbackVolume = volume;
-        pref->autoChangeOutputToLoopback = IsDlgButtonChecked(hWnd(), IDC_REDIRECT_AUDIO) == BST_CHECKED;
+        pref->loopback.volume = volume;
+        pref->loopback.redirectDefaultOutput = IsDlgButtonChecked(hWnd(), IDC_REDIRECT_AUDIO) == BST_CHECKED;
     }
 
     pref->resetHotkey = _resetHotkey;

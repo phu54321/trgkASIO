@@ -71,6 +71,12 @@ const char *uiLanguageName(UiLanguage language);
 
 std::optional<UiLanguage> uiLanguageFromName(const std::string &name);
 
+struct LoopbackPref {
+    std::wstring inputDevice;
+    bool redirectDefaultOutput = false;
+    int volume = 100;
+};
+
 struct UserPref {
     // Language of the settings window and the tray menu.
     UiLanguage language = UiLanguage::Auto;
@@ -79,10 +85,7 @@ struct UserPref {
     spdlog::level::level_enum logLevel = spdlog::level::info;
     int oldLogCount = 5;
 
-    // additional inputs
-    std::wstring loopbackInputDevice;
-    bool autoChangeOutputToLoopback = false;
-    int loopbackVolume = 100;
+    LoopbackPref loopback;
 
     // audio outputs
     std::vector<std::wstring> deviceIdList;

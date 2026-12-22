@@ -68,8 +68,7 @@ namespace {
     const char *kSettings = R"({
         "language": "en", "channelCount": 2, "logLevel": "warn", "oldLogCount": 3,
         "deviceId": ["Main device", "Extra 1", "Extra 2"],
-        "loopbackInputDevice": "Loopback device", "autoChangeOutputToLoopback": true,
-        "loopbackVolume": 40,
+        "loopback": {"inputDevice": "Loopback device", "redirectDefaultOutput": true, "volume": 40},
         "resetHotkey": "Win+F12", "outputBackendOverride": {"Other device": "wasapi"}
     })";
 
@@ -264,9 +263,9 @@ TEST_CASE("Saving without edits keeps every setting", "[prefgui]") {
     REQUIRE(pref->logLevel == spdlog::level::warn);
     REQUIRE(pref->oldLogCount == 3);
     REQUIRE(pref->deviceIdList == Devices{L"Main device", L"Extra 1", L"Extra 2"});
-    REQUIRE(pref->loopbackInputDevice == L"Loopback device");
-    REQUIRE(pref->autoChangeOutputToLoopback);
-    REQUIRE(pref->loopbackVolume == 40);
+    REQUIRE(pref->loopback.inputDevice == L"Loopback device");
+    REQUIRE(pref->loopback.redirectDefaultOutput);
+    REQUIRE(pref->loopback.volume == 40);
     REQUIRE(pref->resetHotkey == Hotkey{MOD_WIN, VK_F12});
     REQUIRE(pref->outputBackendOverride == Backends{{L"Other device", OutputBackend::WASAPI}});
 }

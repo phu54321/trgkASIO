@@ -183,7 +183,7 @@ void OutputGraph::openOtherOutputs() {
             continue;
         }
         auto deviceName = getDeviceFriendlyName(device);
-        if (_pref->loopbackInputDevice == deviceId || _pref->loopbackInputDevice == deviceName) {
+        if (_pref->loopback.inputDevice == deviceId || _pref->loopback.inputDevice == deviceName) {
             // The loopback source would mix this output's sound back in, louder each time.
             mainlog->warn(L"[OutputGraph] {} is also the loopback input. Skipping.", deviceId);
             _msgWindow.showTrayNotification(
@@ -205,13 +205,13 @@ void OutputGraph::openOtherOutputs() {
 }
 
 void OutputGraph::openSources() {
-    if (!_pref->loopbackInputDevice.empty()) {
+    if (!_pref->loopback.inputDevice.empty()) {
         auto pDevices = getIMMDeviceList();
         for (auto &pDevice: pDevices) {
             auto pDeviceId = getDeviceId(pDevice);
             auto pDeviceFriendlyName = getDeviceFriendlyName(pDevice);
-            if (pDeviceId == _pref->loopbackInputDevice ||
-                pDeviceFriendlyName == _pref->loopbackInputDevice) {
+            if (pDeviceId == _pref->loopback.inputDevice ||
+                pDeviceFriendlyName == _pref->loopback.inputDevice) {
                 if (pDeviceId == getDeviceId(_config.mainDevice)) {
                     // The main output takes the device from other programs, and redirecting
                     // would mute it.
@@ -226,8 +226,8 @@ void OutputGraph::openSources() {
                 try {
                     mainlog->info(L"Initializing WASAPIOutputLoopbackSource with {}", pDeviceId);
                     // Without the main output, redirecting would silence every other program.
-                    bool redirect = _pref->autoChangeOutputToLoopback && _mainOutput;
-                    if (redirect != _pref->autoChangeOutputToLoopback) {
+                    bool redirect = _pref->loopback.redirectDefaultOutput && _mainOutput;
+                    if (redirect != _pref->loopback.redirectDefaultOutput) {
                         mainlog->warn("[OutputGraph] Main output is off. Leaving the Windows default output as is.");
                     }
                     auto notifyFailure = [&window = _msgWindow, name = pDeviceFriendlyName] {
@@ -238,7 +238,7 @@ void OutputGraph::openSources() {
                     };
                     auto source = std::make_shared<WASAPIOutputLoopbackSource>(
                             pDevice, _pref->channelCount, _config.sampleRate,
-                            _config.bufferSize, _pref->loopbackVolume / 100.0, std::move(notifyFailure));
+                            _config.bufferSize, _pref->loopback.volume / 100.0, std::move(notifyFailure));
                     _sources.push_back(source);
                     if (redirect && source->canRenderBlock()) {
                         _redirect = std::make_unique<OutputRedirect>(

@@ -15,9 +15,11 @@
     "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}": "wasapi"
   },
   "channelCount": 2,
-  "loopbackInputDevice": "",
-  "autoChangeOutputToLoopback": false,
-  "loopbackVolume": 100,
+  "loopback": {
+    "inputDevice": "",
+    "redirectDefaultOutput": false,
+    "volume": 100
+  },
   "resetHotkey": "Ctrl+Alt+R",
   "logLevel": "info",
   "oldLogCount": 5
@@ -37,7 +39,7 @@
 시작할 때 메인 출력 장치를 찾지 못하면 드라이버 초기화가 중단됩니다. 함께 낼 장치가 메인 출력을 대신하지 않습니다.
 장치를 연결하거나 시작 메뉴에서 `trgkASIO Configurator`를 열어 메인 출력을 바꿔 주세요.
 
-`(default device)`는 Windows 기본 출력 장치입니다. `autoChangeOutputToLoopback`이 켜져 있으면 바꾸기 전의 기본 출력 장치를 뜻합니다.
+`(default device)`는 Windows 기본 출력 장치입니다. `loopback.redirectDefaultOutput`이 켜져 있으면 바꾸기 전의 기본 출력 장치를 뜻합니다.
 
 ### <a id="mute-on-start"></a>시작 시 음소거
 
@@ -52,11 +54,16 @@
 
 ## 다른 프로그램 소리
 
+아래 항목은 `loopback` 객체 안에 적습니다.
+
 | 항목 | 기본값 | 설명 |
 | --- | --- | --- |
-| `loopbackInputDevice` | `""` | 다른 프로그램 소리를 가져올 장치. 비워두면 가져오지 않습니다. 메인 출력과 같은 장치는 쓸 수 없습니다. |
-| `autoChangeOutputToLoopback` | `false` | ASIO를 쓰는 동안 Windows 기본 출력을 `loopbackInputDevice`로 바꿉니다. 그동안 그 장치는 음소거됩니다. |
-| `loopbackVolume` | `100` | 가져온 소리를 섞을 볼륨(%). 0에서 100 사이입니다. |
+| `inputDevice` | `""` | 다른 프로그램 소리를 가져올 장치. 비워두면 가져오지 않습니다. 메인 출력과 같은 장치는 쓸 수 없습니다. |
+| `redirectDefaultOutput` | `false` | ASIO를 쓰는 동안 Windows 기본 출력을 `inputDevice`로 바꿉니다. 그동안 그 장치는 음소거됩니다. |
+| `volume` | `100` | 가져온 소리를 섞을 볼륨(%). 0에서 100 사이입니다. |
+
+기존 파일에 `loopback`이 없으면 최상위의 `loopbackInputDevice`, `autoChangeOutputToLoopback`, `loopbackVolume`을 읽습니다.
+`loopback`이 있으면 그 안의 설정만 쓰고 생략된 항목에는 기본값을 적용합니다. 설정 창에서 저장하면 새 형식으로만 기록합니다.
 
 ## 기타
 
