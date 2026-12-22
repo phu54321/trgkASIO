@@ -36,6 +36,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fcntl.h>
+#include <io.h>
 
 using Microsoft::WRL::ComPtr;
 
@@ -242,6 +244,9 @@ namespace {
 }
 
 int wmain(int argc, wchar_t **argv) {
+    // Device names can be non-ASCII, which the default C locale prints as "?".
+    _setmode(_fileno(stdout), _O_U8TEXT);
+
     double bufferMs = argc > 1 ? _wtof(argv[1]) : 10;
     double seconds = argc > 2 ? _wtof(argv[2]) : 5;
     double guardMs = argc > 3 ? _wtof(argv[3]) : 0;
