@@ -126,22 +126,21 @@ TEST_CASE("The hotkey box takes the pressed keys, with the Win key", "[prefgui]"
     PrefWindow window(kSettings);
     auto hHotkey = findControl(window.hWnd, IDC_RESET_HOTKEY);
     SetFocus(hHotkey);
-    auto press = [&](std::vector<BYTE> modifiers, WPARAM vk) {
+    auto sendKey = [&](std::vector<BYTE> modifiers, WPARAM vk, UINT message = WM_KEYDOWN) {
         BYTE before[256], state[256] = {};
         GetKeyboardState(before);
         for (auto modifier: modifiers) state[modifier] = 0x80;
         SetKeyboardState(state);
-        SendMessage(hHotkey, WM_KEYDOWN, vk, 0);
+        SendMessage(hHotkey, message, vk, 0);
         SetKeyboardState(before);
         auto text = getWndText(hHotkey);
         pause();
         return text;
     };
     REQUIRE(getWndText(hHotkey) == L"Win+F12");
-    REQUIRE(press({VK_CONTROL, VK_LWIN}, 'K') == L"Ctrl+Win+K");
-    REQUIRE(press({VK_CONTROL}, VK_CONTROL) == L"Ctrl+");
-    SendMessage(hHotkey, WM_KEYUP, VK_CONTROL, 0);
-    REQUIRE(getWndText(hHotkey) == L"Ctrl+Win+K");
+    REQUIRE(sendKey({VK_CONTROL, VK_LWIN}, 'K') == L"Ctrl+Win+K");
+    REQUIRE(sendKey({VK_CONTROL}, VK_CONTROL) == L"Ctrl+");
+    REQUIRE(sendKey({}, VK_CONTROL, WM_KEYUP) == L"Ctrl+Win+K");
     SendMessage(hHotkey, WM_CHAR, 'x', 0);
     REQUIRE(getWndText(hHotkey) == L"Ctrl+Win+K");
 
@@ -149,7 +148,7 @@ TEST_CASE("The hotkey box takes the pressed keys, with the Win key", "[prefgui]"
         REQUIRE(window.save()->resetHotkey == Hotkey{MOD_CONTROL | MOD_WIN, 'K'});
     }
     SECTION("Cleared") {
-        REQUIRE(press({}, VK_BACK) == L"None");
+        REQUIRE(sendKey({}, VK_BACK) == L"None");
         REQUIRE(window.save()->resetHotkey.empty());
     }
     SECTION("Tab, Enter and Esc are left to the dialog") {
