@@ -61,7 +61,8 @@ ASIO 프로그램을 끄지 않고 출력 장치만 다시 열 수 있습니다.
 
 ## 전문가 설정
 
-- 로그는 `C:\Users\[사용자 이름]\trgkASIO.log` 가 이미 있는 경우에, 해당 경로에 적힙니다.
+- 로그는 `%LOCALAPPDATA%\trgksoft\trgkASIO\trgkASIO.log` 에 적힙니다. ASIO 프로그램을 켤 때마다 새로 쓰고,
+  이전 로그는 `trgkASIO.1.log`, `trgkASIO.2.log` 순서로 남습니다. 번호가 클수록 오래된 로그입니다.
 - 프로그램 설정은 `C:\Users\[사용자 이름]\trgkASIO.json` 으로 할 수 있습니다.
 
 설정 파일은 이렇게 쓰면 됩니다.
@@ -87,6 +88,7 @@ ASIO 프로그램을 끄지 않고 출력 장치만 다시 열 수 있습니다.
 
 - `bufferSize`: 일단 지금은 아무 의미 없습니다.
 - `logLevel`: `"trace" | "debug" | "info" | "warn" | "error"`. Trace를 하면 좀 많이 나옵니다. 기본값은 `"debug"`.
+- `oldLogCount`: 남길 이전 로그 수. 0에서 99 사이이고, 기본값은 5입니다.
 - `deviceId`: 출력 디바이스 이름 배열. `(default device)` 는 그 시점의 Windows 기본 출력 디바이스를 뜻합니다.
   `ASIO를 쓰는 동안 Windows 기본 출력을 이 장치로 바꾸기` 가 켜져 있으면 루프백 장치로 바꾸기 전의 기본 출력 디바이스를 뜻합니다.
   첫 번째 디바이스는 드라이버가 켜질 때 정해지고, 출력 리셋을 해도 같은 디바이스를 그대로 씁니다.
@@ -103,7 +105,7 @@ ASIO 프로그램을 끄지 않고 출력 장치만 다시 열 수 있습니다.
 ## 버그 제보
 
 - `logLevel`을 `trace` 로 설정해두고
-- `TrgkASIO.log` 파일을 뽑으신 뒤에
+- 문제를 재현한 뒤 `%LOCALAPPDATA%\trgksoft\trgkASIO\trgkASIO.log` 파일을 뽑으신 뒤에
 - 해당 파일 첨부해서 issues 에 열어주세요
 
 I'm okay with English, so feel free to leave issues even if you don't know Korean.

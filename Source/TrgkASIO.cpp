@@ -104,7 +104,7 @@ ASIOError TrgkASIO::future(long selector, void *opt) {
 ASIOBool TrgkASIO::init(void *sysRef) {
     ZoneScoped;
 
-    initMainLog();
+    initMainLog(LogFile::New);
     mainlog->info("Starting trgkASIO");
     enableHighPrecisionTimer();
 

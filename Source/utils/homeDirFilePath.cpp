@@ -36,11 +36,11 @@ void setHomeDirForTest(const tstring &path) {
     g_testHomeDir = path;
 }
 
-static tstring getHomeDir() {
+static tstring getFolder(int csidl) {
     if (!g_testHomeDir.empty()) return g_testHomeDir;
 
     TCHAR path[MAX_PATH];
-    if (SUCCEEDED(SHGetFolderPath(nullptr, CSIDL_PROFILE, nullptr, 0, path))) {
+    if (SUCCEEDED(SHGetFolderPath(nullptr, csidl, nullptr, 0, path))) {
         return path;
     }
     return TEXT("");
@@ -54,9 +54,15 @@ static void AddTrailingSeparator(tstring &str) {
 
 
 tstring homeDirFilePath(const tstring &filename) {
-    auto homeDir = getHomeDir();
+    auto homeDir = getFolder(CSIDL_PROFILE);
     AddTrailingSeparator(homeDir);
     return homeDir + filename;
+}
+
+tstring localAppDataFilePath(const tstring &relPath) {
+    auto localAppData = getFolder(CSIDL_LOCAL_APPDATA);
+    AddTrailingSeparator(localAppData);
+    return localAppData + relPath;
 }
 
 FILE *homeDirFOpen(const TCHAR *relPath, const TCHAR *mode) {

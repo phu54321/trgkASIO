@@ -163,7 +163,7 @@ HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent) {
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                    PSTR lpCmdLine, int nCmdShow) {
     CoInitialize(nullptr);
-    initMainLog();
+    initMainLog(LogFile::Append);
 
     auto hDlg = createUserPrefEditDialog(hInstance, nullptr);
     if (!hDlg) return 1;

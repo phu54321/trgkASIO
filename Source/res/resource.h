@@ -30,6 +30,7 @@
 #define IDC_LANGUAGE                            40015
 #define IDC_CHANNEL_COUNT                       40016
 #define IDC_LOGLEVEL                            40017
+#define IDC_OLD_LOG_COUNT                       40018
 
 // Strings
 #define IDS_MENU                                40000
@@ -89,3 +90,6 @@
 #define IDS_TOOLTIP_BUFFERS                     40054
 #define IDS_TOOLTIP_LATENCY                     40055
 #define IDS_TOOLTIP_NO_OUTPUT                   40056
+#define IDS_OLD_LOG_COUNT                       40057
+#define IDS_OLD_LOG_COUNT_NOTE                  40058
+#define IDS_ERROR_OLD_LOG_COUNT                 40059

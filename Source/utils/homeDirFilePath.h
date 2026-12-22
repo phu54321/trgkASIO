@@ -24,10 +24,13 @@
 
 using tstring = std::basic_string<TCHAR>;
 
-/** Uses `path` in place of the user's home, so tests don't touch the real files. */
+/** Uses `path` in place of the user's home and local app data folders, so tests don't touch the real files. */
 void setHomeDirForTest(const tstring &path);
 
 tstring homeDirFilePath(const tstring &filename);
+
+/** A path under %LOCALAPPDATA%. */
+tstring localAppDataFilePath(const tstring &relPath);
 
 FILE *homeDirFOpen(const TCHAR *relPath, const TCHAR *mode);
 

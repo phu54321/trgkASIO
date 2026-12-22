@@ -66,7 +66,7 @@ namespace {
     }
 
     const char *kSettings = R"({
-        "language": "en", "channelCount": 2, "logLevel": "warn",
+        "language": "en", "channelCount": 2, "logLevel": "warn", "oldLogCount": 3,
         "deviceId": ["Main device", "Extra 1", "Extra 2"],
         "loopbackInputDevice": "Loopback device", "autoChangeOutputToLoopback": true,
         "resetHotkey": "Win+F12", "outputBackend": {"Other device": "wasapi"}
@@ -261,6 +261,7 @@ TEST_CASE("Saving without edits keeps every setting", "[prefgui]") {
     REQUIRE(pref->language == UiLanguage::English);
     REQUIRE(pref->channelCount == 2);
     REQUIRE(pref->logLevel == spdlog::level::warn);
+    REQUIRE(pref->oldLogCount == 3);
     REQUIRE(pref->deviceIdList == Devices{L"Main device", L"Extra 1", L"Extra 2"});
     REQUIRE(pref->loopbackInputDevice == L"Loopback device");
     REQUIRE(pref->autoChangeOutputToLoopback);
@@ -369,6 +370,15 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
         REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
                 L"The channel count must be between 1 and 8.");
         REQUIRE(IsWindowVisible(hChannels));
+        REQUIRE(readSettings() == kSettings);
+    }
+    SECTION("Old log count") {
+        PrefWindow window(kSettings);
+        showTab(window.hWnd, 1);
+        SetWindowText(findControl(window.hWnd, IDC_OLD_LOG_COUNT), TEXT(""));
+        pause();
+        REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
+                L"The number of old logs must be between 0 and 99.");
         REQUIRE(readSettings() == kSettings);
     }
     SECTION("No loopback device") {
@@ -501,7 +511,7 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
         }
         return found;
     };
-    for (UINT id = IDS_MENU; id <= IDS_TOOLTIP_NO_OUTPUT; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_ERROR_OLD_LOG_COUNT; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);
@@ -530,7 +540,7 @@ int main(int argc, char *argv[]) {
     setHomeDirForTest(home.wstring());
 
     if (FAILED(CoInitialize(nullptr))) return 1;
-    initMainLog();
+    mainlog = std::make_unique<spdlog::logger>("test");
     Catch::Session session;
     session.cli(session.cli() | Catch::clara::Opt(g_pauseMs, "ms")["--pause"]("pause at each step"));
     auto result = session.applyCommandLine(argc, argv);

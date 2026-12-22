@@ -39,6 +39,13 @@ inline bool isValidChannelCount(int channelCount) {
     return kMinChannelCount <= channelCount && channelCount <= kMaxChannelCount;
 }
 
+// Old log files to keep, besides the newest one.
+constexpr int kMaxOldLogCount = 99;
+
+inline bool isValidOldLogCount(int oldLogCount) {
+    return 0 <= oldLogCount && oldLogCount <= kMaxOldLogCount;
+}
+
 // A device with no entry tries WaveRT, then WASAPI exclusive, then KS streaming.
 enum class OutputBackend {
     // WASAPI exclusive mode only.
@@ -62,6 +69,7 @@ struct UserPref {
 
     int channelCount = 2;
     spdlog::level::level_enum logLevel = spdlog::level::info;
+    int oldLogCount = 5;
 
     // additional inputs
     std::wstring loopbackInputDevice;

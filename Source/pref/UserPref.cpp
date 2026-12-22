@@ -105,6 +105,13 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
         if (logLevel == "warn") ret->logLevel = spdlog::level::warn;
         if (logLevel == "error") ret->logLevel = spdlog::level::err;
 
+        ret->oldLogCount = j.value("oldLogCount", UserPref{}.oldLogCount);
+        if (!isValidOldLogCount(ret->oldLogCount)) {
+            mainlog->warn("oldLogCount {} is out of range [0, {}]. Falling back to {}",
+                          ret->oldLogCount, kMaxOldLogCount, UserPref{}.oldLogCount);
+            ret->oldLogCount = UserPref{}.oldLogCount;
+        }
+
         // additional audio inputs
         ret->loopbackInputDevice = utf8_to_wstring(j.value("loopbackInputDevice", ""));
         ret->autoChangeOutputToLoopback = j.value("autoChangeOutputToLoopback", false);
@@ -185,6 +192,7 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
             break;
         default:;
     }
+    j["oldLogCount"] = pref->oldLogCount;
 
     {
         j["loopbackInputDevice"] = wstring_to_utf8(pref->loopbackInputDevice);

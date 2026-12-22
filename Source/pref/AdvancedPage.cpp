@@ -37,10 +37,10 @@ static const struct {
 void AdvancedPage::build() {
     const auto root = DialogLayout::kRoot;
     const auto &pref = _state.saved;
-    DialogLayout::Options close, section, channels;
+    DialogLayout::Options close, section, number;
     close.gap = 4;
     section.gap = 14;
-    channels.width = 48;
+    number.width = 48;
 
     /// Language
     layout().label(root, str(IDS_LANGUAGE), {});
@@ -55,7 +55,7 @@ void AdvancedPage::build() {
     /// Channel count
     layout().label(root, str(IDS_CHANNEL_COUNT), section);
     auto channelRow = layout().row(root, close);
-    auto hChannels = layout().field(channelRow, IDC_CHANNEL_COUNT, WC_EDITW, ES_NUMBER | ES_AUTOHSCROLL, channels);
+    auto hChannels = layout().field(channelRow, IDC_CHANNEL_COUNT, WC_EDITW, ES_NUMBER | ES_AUTOHSCROLL, number);
     layout().label(channelRow, str(IDS_CHANNEL_COUNT_HINT), {});
     layout().note(root, str(IDS_CHANNEL_COUNT_NOTE), close);
     Edit_LimitText(hChannels, 2);
@@ -69,6 +69,14 @@ void AdvancedPage::build() {
         auto index = SendMessageW(hLogLevel, CB_ADDSTRING, 0, (LPARAM) entry.name);
         if (entry.level == pref.logLevel) ComboBox_SetCurSel(hLogLevel, (int) index);
     }
+
+    /// Old logs
+    layout().label(root, str(IDS_OLD_LOG_COUNT), section);
+    auto hOldLogs = layout().field(layout().row(root, close), IDC_OLD_LOG_COUNT, WC_EDITW,
+                                   ES_NUMBER | ES_AUTOHSCROLL, number);
+    layout().note(root, str(IDS_OLD_LOG_COUNT_NOTE), close);
+    Edit_LimitText(hOldLogs, 2);
+    SetDlgItemInt(hWnd(), IDC_OLD_LOG_COUNT, pref.oldLogCount, FALSE);
 }
 
 std::wstring AdvancedPage::apply(UserPref *pref, HWND *hInvalid) {
@@ -84,6 +92,13 @@ std::wstring AdvancedPage::apply(UserPref *pref, HWND *hInvalid) {
 
     auto logLevel = ComboBox_GetCurSel(item(IDC_LOGLEVEL));
     if (logLevel != CB_ERR) pref->logLevel = kLogLevels[logLevel].level;
+
+    auto oldLogCount = (int) GetDlgItemInt(hWnd(), IDC_OLD_LOG_COUNT, &success, FALSE);
+    if (!success || !isValidOldLogCount(oldLogCount)) {
+        *hInvalid = item(IDC_OLD_LOG_COUNT);
+        return fmt::format(fmt::runtime(str(IDS_ERROR_OLD_LOG_COUNT)), 0, kMaxOldLogCount);
+    }
+    pref->oldLogCount = oldLogCount;
 
     return {};
 }
