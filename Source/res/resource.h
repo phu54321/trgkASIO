@@ -39,3 +39,4 @@
 #define IDB_BACKEND_OVERRIDE             40018
 #define IDC_RESET_HOTKEY                        40019
 #define IDC_OUTPUT_BACKEND                      40020
+#define IDC_RESET_HOTKEY_WIN                    40021

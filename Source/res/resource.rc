@@ -122,7 +122,8 @@ FONT 8, "Ms Shell Dlg"
     PUSHBUTTON      "Up", IDB_OUTPUT_DEVICE_MOVE_UP, 119, 217, 32, 14, 0, WS_EX_LEFT
     PUSHBUTTON      "Down", IDB_OUTPUT_DEVICE_MOVE_DOWN, 155, 217, 32, 14, 0, WS_EX_LEFT
     PUSHBUTTON      "Main output backend per device", IDB_BACKEND_OVERRIDE, 67, 233, 125, 14, 0, WS_EX_LEFT
-    LTEXT           "Reset hotkey", 0, 7, 262, 64, 9, SS_LEFT, WS_EX_LEFT
+    LTEXT           "Reset hotkey", 0, 7, 262, 50, 9, SS_LEFT, WS_EX_LEFT
+    AUTOCHECKBOX    "Win +", IDC_RESET_HOTKEY_WIN, 60, 262, 34, 8, 0, WS_EX_LEFT
     CONTROL         "", IDC_RESET_HOTKEY, "msctls_hotkey32", WS_BORDER | WS_TABSTOP, 96, 260, 84, 12, WS_EX_LEFT
     LTEXT           "Press to reopen the output devices, e.g. when the sound cuts out. Backspace or Delete clears the hotkey.", 0, 7, 276, 185, 27, SS_LEFT, WS_EX_LEFT
     LTEXT           "Log level", 0, 7, 307, 30, 9, SS_LEFT, WS_EX_LEFT

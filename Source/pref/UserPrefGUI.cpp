@@ -95,6 +95,8 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
             /// Reset hotkey
             SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_SETHOTKEY, hotkeyToControlValue(pref->resetHotkey), 0);
+            CheckDlgButton(hWnd, IDC_RESET_HOTKEY_WIN,
+                           (pref->resetHotkey.modifiers & MOD_WIN) ? BST_CHECKED : BST_UNCHECKED);
             return TRUE;
         }
 
@@ -165,6 +167,10 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
                         auto hotkeyValue = (WORD) SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_GETHOTKEY, 0, 0);
                         pref->resetHotkey = hotkeyFromControlValue(hotkeyValue);
+                        if (!pref->resetHotkey.empty() &&
+                            IsDlgButtonChecked(hWnd, IDC_RESET_HOTKEY_WIN) == BST_CHECKED) {
+                            pref->resetHotkey.modifiers |= MOD_WIN;
+                        }
 
                         ok = true;
                     } while (false);

@@ -59,7 +59,8 @@ Hotkey hotkeyFromControlValue(WORD value);
 
 /**
  * Converts to the value of a hotkey control (HKM_SETHOTKEY).
- * MOD_WIN is dropped since the control can't show it.
+ * MOD_WIN is dropped since the control can't show it; the settings dialog has
+ * a separate checkbox for it.
  */
 WORD hotkeyToControlValue(const Hotkey &hotkey);
 
