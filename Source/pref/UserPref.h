@@ -90,7 +90,7 @@ struct UserPref {
     // that capture the device still get the sound.
     std::set<std::wstring> mutedOutputs;
     // Per-device settings, keyed by device ID or friendly name; see findDeviceSetting().
-    // Devices not listed use WASAPI. Only the main output uses it.
+    // Only the main output uses it.
     std::map<std::wstring, OutputBackend> outputBackend;
 
     // Reopens the output devices.

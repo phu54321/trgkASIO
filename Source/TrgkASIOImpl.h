@@ -77,7 +77,7 @@ private:
     // The settings file with the channel count fixed at driver start, or the defaults.
     UserPrefSnapshot loadPrefForMainOutput() const;
 
-    // In frames. Falls back to 2 * buffer size if the main output can't be opened.
+    // In frames.
     long predictOutputLatency() const;
 
     // First, so it outlives everything that logs from audio threads.
