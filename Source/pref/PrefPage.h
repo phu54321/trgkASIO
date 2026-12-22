@@ -27,12 +27,14 @@
 
 /** What the pages of the settings window share. */
 struct PrefEditState {
-    explicit PrefEditState(HINSTANCE hInstance, UserPref saved)
-            : devices(hInstance), saved(std::move(saved)) {}
+    PrefEditState(HINSTANCE hInstance, UserPref saved, std::wstring mainOutputId)
+            : devices(hInstance), saved(std::move(saved)), mainOutputId(std::move(mainOutputId)) {}
 
     DeviceList devices;
     // The settings as loaded.
     const UserPref saved;
+    // The device the driver plays to, or empty if it isn't running here.
+    const std::wstring mainOutputId;
 };
 
 /** A tab of the settings window. */

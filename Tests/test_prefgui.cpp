@@ -202,12 +202,12 @@ namespace {
     /** The settings window, owned by a stand-in for the driver's message window. */
     class PrefWindow {
     public:
-        explicit PrefWindow(const std::string &settings) {
+        explicit PrefWindow(const std::string &settings, const std::wstring &mainOutputId = {}) {
             writeSettings(settings);
             _hOwner = CreateWindow(TEXT("STATIC"), nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, g_hInstDLL, nullptr);
             SetWindowLongPtr(_hOwner, GWLP_USERDATA, (LONG_PTR) this);
             SetWindowLongPtr(_hOwner, GWLP_WNDPROC, (LONG_PTR) ownerProc);
-            hWnd = createUserPrefEditDialog(g_hInstDLL, _hOwner);
+            hWnd = createUserPrefEditDialog(g_hInstDLL, _hOwner, mainOutputId);
             REQUIRE(hWnd);
             pause();
         }
@@ -396,6 +396,15 @@ TEST_CASE("Each main output keeps its own connection method", "[prefgui]") {
     REQUIRE(window.save()->outputBackend == Backends{{L"Main device", OutputBackend::WASAPI},
                                                      {L"Other device", OutputBackend::WASAPI},
                                                      {getDeviceId(device), OutputBackend::WdmKs}});
+}
+
+TEST_CASE("The default main output's connection is that of the device being played to", "[prefgui]") {
+    PrefWindow window(R"json({"language": "en", "deviceId": ["(default device)"]})json", L"Playing device");
+    REQUIRE(isEnabled(window.hWnd, IDC_CONNECTION));
+    selectCombo(window.hWnd, IDC_CONNECTION, 2);
+    auto pref = window.save();
+    REQUIRE(pref->deviceIdList == Devices{L"(default device)"});
+    REQUIRE(pref->outputBackend == Backends{{L"Playing device", OutputBackend::WdmKs}});
 }
 
 TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {

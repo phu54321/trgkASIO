@@ -106,6 +106,12 @@ void SoundPage::build() {
 std::optional<DeviceList::Device> SoundPage::mainDevice() const {
     auto value = selectedValue(item(IDC_MAIN_OUTPUT), _mainValues);
     if (value.empty()) return std::nullopt;
+    const auto &pref = _state.saved;
+    // The driver keeps the device it started with, while Windows' default may have
+    // changed since, by the redirect below or by the user.
+    bool savedDefault = !pref.deviceIdList.empty() &&
+                        (pref.deviceIdList[0].empty() || pref.deviceIdList[0] == kDefaultDevice);
+    if (value == kDefaultDevice && savedDefault && !_state.mainOutputId.empty()) value = _state.mainOutputId;
     if (value != kDefaultDevice) {
         if (auto device = _state.devices.find(value)) return *device;
         return DeviceList::Device{value, value};
@@ -116,7 +122,6 @@ std::optional<DeviceList::Device> SoundPage::mainDevice() const {
     DeviceList::Device device{getDeviceId(defaultDevice), getDeviceFriendlyName(defaultDevice)};
     // While other programs are redirected, Windows' default is the loopback device
     // and not the one the driver plays to.
-    const auto &pref = _state.saved;
     if (pref.autoChangeOutputToLoopback &&
         (device.id == pref.loopbackInputDevice || device.name == pref.loopbackInputDevice)) {
         return std::nullopt;

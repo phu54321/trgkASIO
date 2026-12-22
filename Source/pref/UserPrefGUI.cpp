@@ -36,8 +36,9 @@
 namespace {
     class UserPrefDialog : public LayoutDialog {
     public:
-        UserPrefDialog(HINSTANCE hInstance, HWND hWndOwner, const UserPrefPtr &pref)
-                : LayoutDialog(hInstance), _hWndOwner(hWndOwner), _state(hInstance, *pref),
+        UserPrefDialog(HINSTANCE hInstance, HWND hWndOwner, const UserPrefPtr &pref,
+                       const std::wstring &mainOutputId)
+                : LayoutDialog(hInstance), _hWndOwner(hWndOwner), _state(hInstance, *pref, mainOutputId),
                   _soundPage(hInstance, _state), _advancedPage(hInstance, _state) {}
 
     protected:
@@ -145,7 +146,7 @@ namespace {
     };
 }
 
-HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent) {
+HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent, const std::wstring &mainOutputId) {
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_TAB_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
 
@@ -160,7 +161,8 @@ HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent) {
     }
     setUiLanguage(pref->language);
 
-    return LayoutDialog::createModeless(std::make_unique<UserPrefDialog>(hInstance, hwndParent, pref), hwndParent);
+    return LayoutDialog::createModeless(std::make_unique<UserPrefDialog>(hInstance, hwndParent, pref, mainOutputId),
+                                        hwndParent);
 }
 
 #ifdef TRGKASIO_PREFGUI_MAIN
