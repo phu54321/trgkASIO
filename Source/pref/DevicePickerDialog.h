@@ -1,4 +1,4 @@
-// Copyright (C) 2023 Hyunwoo Park
+// Copyright (C) 2026 Hyunwoo Park
 //
 // This file is part of trgkASIO.
 //
@@ -16,16 +16,21 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-//
-// Created by whyask37 on 2023-12-24.
-//
 
-#ifndef TRGKASIO_DLGOUTPUTDEVICE_H
-#define TRGKASIO_DLGOUTPUTDEVICE_H
+#ifndef TRGKASIO_DEVICEPICKERDIALOG_H
+#define TRGKASIO_DEVICEPICKERDIALOG_H
 
+#include <optional>
 #include <string>
 #include <Windows.h>
+#include "DeviceList.h"
+#include "UserPref.h"
 
-BOOL PromptDeviceName(HINSTANCE hInstance, HWND hWndParent, std::wstring *deviceName);
+/**
+ * Lets the user pick an output device.
+ * @param value the current setting value, or empty; receives the choice
+ * @return false if canceled
+ */
+bool pickDevice(HINSTANCE hInstance, HWND hWndParent, const DeviceList &devices, std::wstring *value);
 
-#endif //TRGKASIO_DLGOUTPUTDEVICE_H
+#endif //TRGKASIO_DEVICEPICKERDIALOG_H

@@ -35,12 +35,6 @@ std::wstring getDlgText(HWND hDlgItem, int id, UINT getLengthMsg, UINT getTextMs
     return v.data();
 }
 
-void selectComboText(HWND hCombo, const std::wstring &text) {
-    auto index = SendMessageW(hCombo, CB_FINDSTRINGEXACT, (WPARAM) -1, (LPARAM) text.c_str());
-    if (index == CB_ERR) index = SendMessageW(hCombo, CB_ADDSTRING, 0, (LPARAM) text.c_str());
-    SendMessageW(hCombo, CB_SETCURSEL, index, 0);
-}
-
 static std::atomic<UiLanguage> g_uiLanguage = UiLanguage::Auto;
 
 void setUiLanguage(UiLanguage language) {

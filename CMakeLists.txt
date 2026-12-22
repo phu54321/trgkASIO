@@ -56,14 +56,18 @@ add_library(trgkASIOCore STATIC
         Source/utils/volumeRAII.cpp
         Source/utils/Hotkey.cpp
         Source/utils/DialogLayout.cpp
+        Source/utils/LayoutDialog.cpp
+        Source/utils/VisualStyles.cpp
 
         Source/MessageWindow/MessageWindow.cpp
         Source/MessageWindow/TrayHandler.cpp
 
         Source/pref/UserPref.cpp
         Source/pref/UserPrefGUI.cpp
-        Source/pref/DlgBackendOverrideEditor.cpp
-        Source/pref/DlgOutputDevice.cpp
+        Source/pref/SoundPage.cpp
+        Source/pref/AdvancedPage.cpp
+        Source/pref/DeviceList.cpp
+        Source/pref/DevicePickerDialog.cpp
 
         Source/TrgkASIO.cpp
         Source/TrgkASIOImpl.cpp
@@ -90,7 +94,7 @@ target_include_directories(trgkASIOCore PUBLIC
         Source/include
         Source/tracy/public
         )
-target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib ksuser.lib)
+target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib uxtheme.lib ksuser.lib)
 if (TRACY_ENABLE)
     target_link_libraries(trgkASIOCore PUBLIC Tracy::TracyClient)
 endif ()
@@ -131,17 +135,19 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/pref/UserPref.cpp
             Source/utils/Hotkey.cpp
             Source/utils/DialogLayout.cpp
+            Source/utils/LayoutDialog.cpp
+            Source/utils/VisualStyles.cpp
             Source/utils/homeDirFilePath.cpp
             Source/utils/logger.cpp
             Source/utils/BackgroundLogSink.cpp
             Source/utils/utf8convert.cpp
             Source/utils/WASAPIUtils.cpp
-            Source/pref/DlgOutputDevice.cpp
-            Source/pref/DlgOutputDevice.h
-            Source/pref/DlgBackendOverrideEditor.cpp
-            Source/pref/DlgBackendOverrideEditor.h
+            Source/pref/SoundPage.cpp
+            Source/pref/AdvancedPage.cpp
+            Source/pref/DeviceList.cpp
+            Source/pref/DevicePickerDialog.cpp
     )
-    target_link_libraries(Configurator PRIVATE comctl32.lib)
+    target_link_libraries(Configurator PRIVATE comctl32.lib uxtheme.lib)
     target_include_directories(Configurator PRIVATE
             Source/include
     )

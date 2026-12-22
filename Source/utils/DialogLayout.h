@@ -104,6 +104,9 @@ public:
     /** Switches the font and sizes to a new DPI. Call arrange() afterwards. */
     void setDpi(UINT dpi);
 
+    /** The margin around the root column, in physical pixels. */
+    int margin() const { return scale(_margin); }
+
     /** Converts a length from 96 DPI to physical pixels. */
     int scale(int length) const { return MulDiv(length, (int) _dpi, 96); }
 

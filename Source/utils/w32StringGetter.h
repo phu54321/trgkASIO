@@ -26,9 +26,6 @@ std::wstring getDlgText(HWND hDlgItem, int id, UINT getLengthMsg, UINT getTextMs
 
 std::wstring getWndText(HWND hWnd);
 
-/** Selects `text` in a combo box, adding it as the last item if it isn't there. */
-void selectComboText(HWND hCombo, const std::wstring &text);
-
 enum class UiLanguage {
     // Korean if Windows displays Korean, English otherwise.
     Auto,

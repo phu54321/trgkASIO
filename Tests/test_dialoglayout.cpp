@@ -95,3 +95,20 @@ TEST_CASE("DialogLayout keeps the width of a right-aligned item", "[layout]") {
     auto rect = window.rectOf(item);
     REQUIRE((rect.left == 160 && rect.right == 200));
 }
+
+TEST_CASE("DialogLayout makes a nested column as wide as its widest item", "[layout]") {
+    TestWindow window;
+    DialogLayout layout(window.hWnd);
+    layout.setDpi(96);
+    auto row = layout.row(DialogLayout::kRoot, {});
+    auto list = layout.listBox(row, 1, {0, 0, true, 0, 60});
+    auto column = layout.column(row, {});
+    auto narrow = layout.button(column, 2, L"OK", {});
+    auto wide = layout.button(column, 3, L"A button with a long text", {});
+
+    layout.arrange(400);
+    auto a = window.rectOf(list), b = window.rectOf(narrow), c = window.rectOf(wide);
+    REQUIRE((c.right == 400 && c.right - c.left > 76));
+    REQUIRE((b.left == c.left && b.right == c.right));
+    REQUIRE(a.right == b.left - 8);
+}

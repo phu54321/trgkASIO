@@ -231,7 +231,8 @@ int DialogLayout::arrange(int width) {
         } else {
             behave = options.width ? LAY_LEFT : LAY_HFILL;
         }
-        if ((behave & LAY_HFILL) == LAY_HFILL) size.cx = 0;
+        // In a row, an item with its own width would not stretch.
+        if (inRow && options.fill) size.cx = 0;
         lay_set_behave(&ctx, id, behave);
         lay_set_size_xy(&ctx, id, (lay_scalar) size.cx, (lay_scalar) size.cy);
 

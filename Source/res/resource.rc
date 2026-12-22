@@ -14,6 +14,7 @@
 
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 IDR_LICENSE_TEXT   RT_USERDATA    "..\\..\\LICENSE.txt"
+IDR_VISUAL_STYLES  RT_MANIFEST    ".\\visual_styles.manifest"
 
 
 
@@ -50,91 +51,18 @@ FONT 8, "Ms Shell Dlg"
 
 
 
+// Empty windows for LayoutDialog, which creates the controls.
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
-IDD_BACKEND_OVERRIDE_EDIT DIALOG 0, 0, 300, 160
-STYLE DS_3DLOOK | DS_CENTER | DS_MODALFRAME | DS_SHELLFONT | WS_CAPTION | WS_VISIBLE | WS_POPUP | WS_SYSMENU
-CAPTION "Device Output Settings"
-FONT 8, "Ms Shell Dlg"
+IDD_LAYOUT_DIALOG DIALOG 0, 0, 100, 100
+STYLE DS_3DLOOK | DS_MODALFRAME | WS_CAPTION | WS_POPUP | WS_SYSMENU
 {
-    GROUPBOX        "Backend per device", IDB_ADD, 7, 7, 286, 127, 0, WS_EX_LEFT
-    LISTBOX         IDC_BACKEND_OVERRIDE_TABLE, 13, 18, 275, 92, WS_TABSTOP | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_SORT | LBS_NOTIFY, WS_EX_LEFT
-    PUSHBUTTON      "Add", IDB_ADD, 203, 115, 40, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Remove", IDB_REMOVE, 248, 115, 40, 14, 0, WS_EX_LEFT
-    DEFPUSHBUTTON   "OK", IDOK, 188, 139, 50, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Cancel", IDCANCEL, 243, 139, 50, 14, 0, WS_EX_LEFT
 }
 
-
-
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
-IDD_BACKEND_OVERRIDE_ENTRY_EDIT DIALOG 0, 0, 230, 168
-STYLE DS_3DLOOK | DS_CENTER | DS_MODALFRAME | DS_SHELLFONT | WS_CAPTION | WS_VISIBLE | WS_POPUP | WS_SYSMENU
-CAPTION "Device Output Settings"
-FONT 8, "Ms Shell Dlg"
+IDD_LAYOUT_PAGE DIALOGEX 0, 0, 100, 100
+STYLE DS_3DLOOK | DS_CONTROL | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
 {
-    COMBOBOX        IDC_DEVICE, 44, 8, 179, 300, WS_VSCROLL | CBS_DROPDOWNLIST | CBS_HASSTRINGS, WS_EX_LEFT
-    LTEXT           "Device", 0, 12, 10, 24, 9, SS_LEFT, WS_EX_LEFT
-    LTEXT           "(Unknown  device)", IDC_DEVICE_FRIENDLY_NAME, 44, 24, 179, 9, SS_LEFT | SS_WORDELLIPSIS, WS_EX_LEFT
-    COMBOBOX        IDC_OUTPUT_BACKEND, 44, 40, 179, 100, WS_VSCROLL | WS_TABSTOP | CBS_DROPDOWNLIST | CBS_HASSTRINGS, WS_EX_LEFT
-    LTEXT           "Only while this device is the main output.", 0, 44, 55, 179, 9, SS_LEFT, WS_EX_LEFT
-    LTEXT           "Backend", 0, 12, 42, 30, 9, SS_LEFT, WS_EX_LEFT
-    GROUPBOX        "Note", 0, 7, 70, 216, 74, 0, WS_EX_LEFT
-    LTEXT           "- The main output's buffer period is the ASIO buffer, and the device paces the host. Its latency is about one ASIO buffer.", 0, 13, 81, 202, 17, SS_LEFT, WS_EX_LEFT
-    LTEXT           "- WASAPI exclusive needs an ASIO buffer of at least the device's minimum period, often 3ms. WDM-KS writes to the device directly, through WaveRT if the driver supports it.", 0, 13, 101, 202, 25, SS_LEFT, WS_EX_LEFT
-    LTEXT           "- Other outputs always use WASAPI shared mode.", 0, 13, 129, 202, 9, SS_LEFT, WS_EX_LEFT
-    DEFPUSHBUTTON   "OK", IDOK, 121, 149, 50, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Cancel", IDCANCEL, 173, 149, 50, 14, 0, WS_EX_LEFT
-}
-
-
-
-LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
-IDD_USERPREF_EDIT DIALOG 0, 0, 199, 369
-STYLE DS_3DLOOK | DS_CENTER | DS_MODALFRAME | DS_SHELLFONT | WS_CAPTION | WS_VISIBLE | WS_POPUP | WS_SYSMENU
-EXSTYLE WS_EX_WINDOWEDGE
-CAPTION "trgkASIO Preference"
-FONT 8, "Ms Shell Dlg"
-{
-    LTEXT           "# of audio channels", 0, 7, 7, 64, 9, SS_LEFT, WS_EX_LEFT
-    EDITTEXT        IDC_CHANNEL_COUNT, 96, 7, 29, 12, ES_AUTOHSCROLL | ES_NUMBER, WS_EX_LEFT
-    LTEXT           "(1: mono, 2: stereo)", 0, 130, 7, 62, 9, SS_LEFT, WS_EX_LEFT
-    GROUPBOX        "Additional audio inputs", 0, 7, 29, 185, 62, 0, WS_EX_LEFT
-    AUTOCHECKBOX    "Loopback input from device", IDC_LOOPBACK_INPUT_TOGGLE, 14, 44, 103, 8, 0, WS_EX_LEFT
-    COMBOBOX        IDC_LOOPBACK_INPUT_DEVICE, 14, 56, 173, 300, WS_VSCROLL | WS_DISABLED | CBS_DROPDOWNLIST | CBS_HASSTRINGS, WS_EX_LEFT
-    AUTOCHECKBOX    "Automatically redirect other audio to this device", IDC_REDIRECT_AUDIO, 14, 72, 173, 8, 0, WS_EX_LEFT
-    GROUPBOX        "Audio outputs", 0, 7, 96, 185, 140, 0, WS_EX_LEFT
-    LISTBOX         IDC_OUTPUT_DEVICE_LIST, 14, 109, 173, 55, WS_TABSTOP | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY, WS_EX_LEFT
-    LTEXT           "Only the first output gets the lowest-latency mode.", 0, 14, 166, 157, 9, SS_LEFT, WS_EX_LEFT
-    LTEXT           "(default device) stays the device that was the default output when the driver started.", 0, 14, 176, 173, 17, SS_LEFT, WS_EX_LEFT
-    PUSHBUTTON      "Add", IDB_OUTPUT_DEVICE_ADD, 33, 200, 40, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Remove", IDB_OUTPUT_DEVICE_REMOVE, 75, 200, 40, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Up", IDB_OUTPUT_DEVICE_MOVE_UP, 119, 200, 32, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Down", IDB_OUTPUT_DEVICE_MOVE_DOWN, 155, 200, 32, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Main output backend per device", IDB_BACKEND_OVERRIDE, 67, 216, 125, 14, 0, WS_EX_LEFT
-    LTEXT           "Reset hotkey", 0, 7, 245, 50, 9, SS_LEFT, WS_EX_LEFT
-    AUTOCHECKBOX    "Win +", IDC_RESET_HOTKEY_WIN, 60, 245, 34, 8, 0, WS_EX_LEFT
-    CONTROL         "", IDC_RESET_HOTKEY, "msctls_hotkey32", WS_BORDER | WS_TABSTOP, 96, 243, 84, 12, WS_EX_LEFT
-    LTEXT           "Press to reopen the output devices, e.g. when the sound cuts out. Backspace or Delete clears the hotkey.", 0, 7, 259, 185, 27, SS_LEFT, WS_EX_LEFT
-    LTEXT           "Log level", 0, 7, 290, 30, 9, SS_LEFT, WS_EX_LEFT
-    COMBOBOX        IDC_LOGLEVEL, 96, 290, 84, 62, CBS_DROPDOWNLIST | CBS_HASSTRINGS, WS_EX_LEFT
-    LTEXT           "Note: log is written to '~/trgkASIO.log', if the file exists. Beware of LARGE file size when using debug/trace.", 0, 7, 310, 173, 17, SS_LEFT, WS_EX_LEFT
-    LTEXT           "Note: restart ASIO application to apply the changes.", 0, 7, 331, 164, 9, SS_LEFT, WS_EX_LEFT
-    DEFPUSHBUTTON   "OK", IDOK, 87, 346, 50, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Cancel", IDCANCEL, 142, 346, 50, 14, 0, WS_EX_LEFT
-}
-
-
-
-LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
-IDD_USERPREF_OUTPUT_DEVICE DIALOG 0, 0, 220, 45
-STYLE DS_3DLOOK | DS_CENTER | DS_MODALFRAME | DS_SHELLFONT | WS_CAPTION | WS_VISIBLE | WS_POPUP | WS_SYSMENU
-CAPTION "Output Device"
-FONT 8, "Ms Shell Dlg"
-{
-    COMBOBOX        IDC_DEVICE, 44, 7, 169, 300, WS_VSCROLL | CBS_DROPDOWNLIST | CBS_HASSTRINGS, WS_EX_LEFT
-    LTEXT           "Device", 0, 9, 9, 24, 9, SS_LEFT, WS_EX_LEFT
-    PUSHBUTTON      "Cancel", IDCANCEL, 163, 24, 50, 14, 0, WS_EX_LEFT
-    DEFPUSHBUTTON   "OK", IDOK, 111, 24, 50, 14, 0, WS_EX_LEFT
 }
 
 
@@ -149,6 +77,46 @@ STRINGTABLE
     IDS_ABOUT                     "About"
     IDS_PREFERENCE                "Preference"
     IDS_RESET_OUTPUT              "Reset output (reopen devices)"
+    IDS_OK                        "OK"
+    IDS_CANCEL                    "Cancel"
+    IDS_ADD                       "Add"
+    IDS_EDIT                      "Edit"
+    IDS_REMOVE                    "Remove"
+    IDS_PREFERENCE_TITLE          "trgkASIO Preferences"
+    IDS_TAB_SOUND                 "Sound"
+    IDS_TAB_ADVANCED              "Advanced"
+    IDS_DEFAULT_DEVICE            "Windows default output"
+    IDS_NOT_CONNECTED             "{} (not connected)"
+    IDS_MAIN_OUTPUT               "Main output"
+    IDS_MAIN_OUTPUT_NOTE          "The device that plays the ASIO sound with the lowest latency. Restart the ASIO application after changing it."
+    IDS_CONNECTION                "Main output connection"
+    IDS_CONNECTION_AUTO           "Automatic (recommended)"
+    IDS_CONNECTION_WASAPI         "WASAPI exclusive"
+    IDS_CONNECTION_WDMKS          "WDM-KS (experimental)"
+    IDS_CONNECTION_UNKNOWN        "Choose a specific main output to change this"
+    IDS_CONNECTION_NOTE           "Try another one if there is no sound or it cuts out. Saved for this device only."
+    IDS_EXTRA_OUTPUTS             "Also play the same sound on"
+    IDS_EXTRA_OUTPUTS_NOTE        "For streaming or recording, for example. These play slightly later than the main output."
+    IDS_LOOPBACK                  "Also play sound from other programs"
+    IDS_LOOPBACK_NOTE             "Mixes what other programs play on the device below into the ASIO sound. Choose a device other than the main output."
+    IDS_REDIRECT_AUDIO            "Make it the Windows default output while ASIO is in use"
+    IDS_RESET_HOTKEY              "Reset hotkey"
+    IDS_RESET_HOTKEY_NOTE         "Press it when the sound cuts out or is wrong. It reopens the output devices without closing the ASIO application; the sound stops briefly and comes back. Backspace clears the hotkey."
+    IDS_LANGUAGE                  "Language / 언어"
+    IDS_LANGUAGE_AUTO             "Automatic (Windows display language)"
+    IDS_LANGUAGE_NOTE             "This window changes the next time it opens."
+    IDS_CHANNEL_COUNT             "Channels"
+    IDS_CHANNEL_COUNT_HINT        "1: mono, 2: stereo"
+    IDS_CHANNEL_COUNT_NOTE        "Restart the ASIO application after changing it."
+    IDS_LOG_LEVEL                 "Log level"
+    IDS_LOG_LEVEL_NOTE            "Written only if trgkASIO.log exists in your user folder. The debug and trace levels can make the file very large."
+    IDS_DEVICE_TITLE              "Choose a device"
+    IDS_DEVICE                    "Device"
+    IDS_ERROR_SELECT_DEVICE       "Select a device."
+    IDS_ERROR_MAIN_OUTPUT         "Select the main output."
+    IDS_ERROR_LOOPBACK_DEVICE     "Select the device that other programs play on."
+    IDS_ERROR_CHANNEL_COUNT       "The channel count must be between {} and {}."
+    IDS_ERROR_READ_SETTINGS       "Cannot read {}: {}\n\nFix or delete the file, then try again."
 }
 
 LANGUAGE LANG_KOREAN, SUBLANG_KOREAN
@@ -158,6 +126,46 @@ STRINGTABLE
     IDS_ABOUT                     "정보"
     IDS_PREFERENCE                "설정"
     IDS_RESET_OUTPUT              "출력 리셋 (장치 다시 열기)"
+    IDS_OK                        "확인"
+    IDS_CANCEL                    "취소"
+    IDS_ADD                       "추가"
+    IDS_EDIT                      "변경"
+    IDS_REMOVE                    "삭제"
+    IDS_PREFERENCE_TITLE          "trgkASIO 설정"
+    IDS_TAB_SOUND                 "소리"
+    IDS_TAB_ADVANCED              "고급"
+    IDS_DEFAULT_DEVICE            "Windows 기본 출력 장치"
+    IDS_NOT_CONNECTED             "{} (연결 안 됨)"
+    IDS_MAIN_OUTPUT               "메인 출력"
+    IDS_MAIN_OUTPUT_NOTE          "ASIO 소리가 가장 빠르게 나오는 장치입니다. 바꾼 뒤에는 ASIO 프로그램을 다시 켜야 적용됩니다."
+    IDS_CONNECTION                "메인 출력 연결 방식"
+    IDS_CONNECTION_AUTO           "자동 (권장)"
+    IDS_CONNECTION_WASAPI         "WASAPI 독점"
+    IDS_CONNECTION_WDMKS          "WDM-KS (실험적)"
+    IDS_CONNECTION_UNKNOWN        "메인 출력을 직접 고르면 바꿀 수 있습니다"
+    IDS_CONNECTION_NOTE           "소리가 안 나오거나 끊길 때 바꿔 보세요. 지금 고른 장치에만 저장됩니다."
+    IDS_EXTRA_OUTPUTS             "같은 소리를 함께 낼 장치"
+    IDS_EXTRA_OUTPUTS_NOTE        "방송이나 녹음용으로 쓸 수 있습니다. 메인 출력보다 조금 늦게 나옵니다."
+    IDS_LOOPBACK                  "다른 프로그램 소리도 함께 내기"
+    IDS_LOOPBACK_NOTE             "다른 프로그램이 아래 장치로 내는 소리를 ASIO 소리에 섞습니다. 메인 출력과 다른 장치를 고르세요."
+    IDS_REDIRECT_AUDIO            "ASIO를 쓰는 동안 Windows 기본 출력을 이 장치로 바꾸기"
+    IDS_RESET_HOTKEY              "리셋 단축키"
+    IDS_RESET_HOTKEY_NOTE         "소리가 끊기거나 이상할 때 누르세요. ASIO 프로그램을 끄지 않고 출력 장치를 다시 엽니다. 소리가 잠깐 멈췄다가 돌아옵니다. Backspace를 누르면 단축키가 지워집니다."
+    IDS_LANGUAGE                  "언어 / Language"
+    IDS_LANGUAGE_AUTO             "자동 (Windows 표시 언어)"
+    IDS_LANGUAGE_NOTE             "이 창은 다음에 열 때 바뀝니다."
+    IDS_CHANNEL_COUNT             "채널 수"
+    IDS_CHANNEL_COUNT_HINT        "1: 모노, 2: 스테레오"
+    IDS_CHANNEL_COUNT_NOTE        "바꾼 뒤에는 ASIO 프로그램을 다시 켜야 적용됩니다."
+    IDS_LOG_LEVEL                 "로그 수준"
+    IDS_LOG_LEVEL_NOTE            "사용자 폴더에 trgkASIO.log 파일이 있을 때만 기록합니다. debug와 trace는 파일이 아주 커질 수 있습니다."
+    IDS_DEVICE_TITLE              "장치 선택"
+    IDS_DEVICE                    "장치"
+    IDS_ERROR_SELECT_DEVICE       "장치를 골라 주세요."
+    IDS_ERROR_MAIN_OUTPUT         "메인 출력을 골라 주세요."
+    IDS_ERROR_LOOPBACK_DEVICE     "다른 프로그램 소리를 가져올 장치를 골라 주세요."
+    IDS_ERROR_CHANNEL_COUNT       "채널 수는 {}에서 {} 사이여야 합니다."
+    IDS_ERROR_READ_SETTINGS       "{} 파일을 읽을 수 없습니다: {}\n\n파일을 고치거나 지운 뒤 다시 열어 주세요."
 }
 
 

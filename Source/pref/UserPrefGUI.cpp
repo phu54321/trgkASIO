@@ -16,308 +16,144 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include <thread>
-
 #include "UserPref.h"
+#include "UserPrefGUI.h"
+#include "AdvancedPage.h"
+#include "SoundPage.h"
 
 #include "../utils/AppException.h"
-#include "../utils/dpiRaii.h"
 #include "../utils/homeDirFilePath.h"
 #include "../utils/logger.h"
 #include "../utils/utf8convert.h"
 #include "../utils/w32StringGetter.h"
 
-#include "DlgOutputDevice.h"
-#include "DlgBackendOverrideEditor.h"
-
 #include "../res/resource.h"
 #include "../MessageWindow/MessageWindow.h"
-#include "../utils/WASAPIUtils.h"
 
+#include <spdlog/fmt/xchar.h>
 #include <windowsx.h>
-#include <CommCtrl.h>
 
-static std::vector<std::pair<spdlog::level::level_enum, LPCTSTR >> g_errorLevels = {
-        {spdlog::level::err,   TEXT("error")},
-        {spdlog::level::warn,  TEXT("warning")},
-        {spdlog::level::info,  TEXT("info")},
-        {spdlog::level::debug, TEXT("debug (VERBOSE)")},
-        {spdlog::level::trace, TEXT("trace (VERY VERBOSE)")},
-};
+namespace {
+    class UserPrefDialog : public LayoutDialog {
+    public:
+        UserPrefDialog(HINSTANCE hInstance, HWND hWndOwner, const UserPrefPtr &pref)
+                : LayoutDialog(hInstance), _hWndOwner(hWndOwner), _state(hInstance, *pref),
+                  _soundPage(hInstance, _state), _advancedPage(hInstance, _state) {}
 
+    protected:
+        void build() override {
+            SetWindowTextW(hWnd(), str(IDS_PREFERENCE_TITLE).c_str());
 
-INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    auto hInstance = (HINSTANCE) GetWindowLongPtr(hWnd, GWLP_HINSTANCE);
-
-    switch (uMsg) {
-        case WM_INITDIALOG: {
-            const auto &pref = *reinterpret_cast<const UserPrefPtr *>(lParam);
-            // Convert to raw pointer to be stored on GWLP_USERDATA
-            auto prefPtr = new UserPrefPtr(pref);
-            SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR) prefPtr);
-
-            SetDlgItemInt(hWnd, IDC_CHANNEL_COUNT, pref->channelCount, FALSE);
-            auto hLogLevel = GetDlgItem(hWnd, IDC_LOGLEVEL);
-            for (int i = 0; i < g_errorLevels.size(); i++) {
-                const auto &p = g_errorLevels[i];
-                ComboBox_AddString(hLogLevel, p.second);
-                if (pref->logLevel == p.first) {
-                    ComboBox_SetCurSel(hLogLevel, i);
-                }
+            _hTab = layout().control(DialogLayout::kRoot, IDC_TAB, WC_TABCONTROLW, WS_TABSTOP | WS_CLIPSIBLINGS, {});
+            for (auto id: {IDS_TAB_SOUND, IDS_TAB_ADVANCED}) {
+                auto text = str(id);
+                TCITEMW tab = {TCIF_TEXT};
+                tab.pszText = text.data();
+                SendMessageW(_hTab, TCM_INSERTITEMW, TabCtrl_GetItemCount(_hTab), (LPARAM) &tab);
             }
+            for (auto page: _pages) page->createPage(hWnd());
 
-            /// Additional audio inputs
-            auto hLoopbackInputDeviceList = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_DEVICE);
-            for (auto &pDevice: getIMMDeviceList()) {
-                auto friendlyName = getDeviceFriendlyName(pDevice);
-                SendMessageW(hLoopbackInputDeviceList, CB_ADDSTRING, 0, (LPARAM) friendlyName.c_str());
-            }
-            if (pref->loopbackInputDevice.empty()) {
-                auto hLoopbackInputToggle = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_TOGGLE);
-                Button_SetCheck(hLoopbackInputToggle, BST_UNCHECKED);
-                auto hRedirectAudio = GetDlgItem(hWnd, IDC_REDIRECT_AUDIO);
-                EnableWindow(hRedirectAudio, FALSE);
-                ComboBox_SetCurSel(hLoopbackInputDeviceList, 0);
-            } else {
-                auto hLoopbackInputToggle = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_TOGGLE);
-                Button_SetCheck(hLoopbackInputToggle, BST_CHECKED);
-                auto hRedirectAudio = GetDlgItem(hWnd, IDC_REDIRECT_AUDIO);
-                EnableWindow(hRedirectAudio, TRUE);
-                Button_SetCheck(hRedirectAudio, pref->autoChangeOutputToLoopback ? BST_CHECKED : BST_UNCHECKED);
-                selectComboText(hLoopbackInputDeviceList, pref->loopbackInputDevice);
-                EnableWindow(hLoopbackInputDeviceList, TRUE);
-            }
+            DialogLayout::Options right;
+            right.gap = 12;
+            right.alignRight = true;
+            auto buttons = layout().row(DialogLayout::kRoot, right);
+            layout().button(buttons, IDOK, str(IDS_OK), {}, true);
+            layout().button(buttons, IDCANCEL, str(IDS_CANCEL), {});
 
-            /// Audio outputs
-            auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
-            for (const auto &s: pref->deviceIdList) {
-                SendMessageW(hOutputDeviceList, LB_ADDSTRING, 0, (LPARAM) s.c_str());
-            }
-
-            /// Reset hotkey
-            SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_SETHOTKEY, hotkeyToControlValue(pref->resetHotkey), 0);
-            CheckDlgButton(hWnd, IDC_RESET_HOTKEY_WIN,
-                           (pref->resetHotkey.modifiers & MOD_WIN) ? BST_CHECKED : BST_UNCHECKED);
-            return TRUE;
+            showPage(0);
         }
 
-        case WM_CLOSE: {
-            DestroyWindow(hWnd);
-            return TRUE;
-        }
+        void arrange() override {
+            // The tab control and the window are as big as the biggest page needs.
+            auto pageWidth = layout().scale(500);
+            int pageHeight = 0;
+            for (auto page: _pages) pageHeight = std::max(pageHeight, page->layout().arrange(pageWidth));
 
-        case WM_DESTROY: {
-            auto prefPtr = reinterpret_cast<UserPrefPtr *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
-            delete prefPtr;
-            SetWindowLongPtr(hWnd, GWLP_USERDATA, 0);
+            RECT rect = {0, 0, pageWidth, pageHeight};
+            TabCtrl_AdjustRect(_hTab, TRUE, &rect);
+            SIZE tabSize = {rect.right - rect.left, rect.bottom - rect.top};
+            layout().setPixelSize(_hTab, tabSize);
+            auto width = tabSize.cx + 2 * layout().margin();
+            resizeClient(width, layout().arrange(width));
 
-            auto parentWindow = (HWND) GetWindowLongPtr(hWnd, GWLP_HWNDPARENT);
-            if (parentWindow) {
-                SendMessage(parentWindow, WM_USER_REMOVEDLG, 0, (LPARAM) hWnd);
+            GetWindowRect(_hTab, &rect);
+            MapWindowPoints(nullptr, hWnd(), (POINT *) &rect, 2);
+            TabCtrl_AdjustRect(_hTab, FALSE, &rect);
+            for (auto page: _pages) {
+                // In front of the tab control, which also comes later in the tab order.
+                SetWindowPos(page->hWnd(), HWND_TOP, rect.left, rect.top, pageWidth, pageHeight, SWP_NOACTIVATE);
             }
-            return TRUE;
         }
 
-        case WM_COMMAND: {
-            WORD id = LOWORD(wParam);
-            switch (id) {
-                case IDOK: {
-                    bool ok = false;
-                    std::wstring errorMessage = TEXT("Error parsing preference");
-                    auto pref = *reinterpret_cast<UserPrefPtr *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
-                    do {
-                        BOOL success;
-                        auto channelCount = GetDlgItemInt(hWnd, IDC_CHANNEL_COUNT, &success, FALSE);
-                        if (!success || !isValidChannelCount((int) channelCount)) {
-                            errorMessage = fmt::format(L"Channel count must be between {} and {}.",
-                                                       kMinChannelCount, kMaxChannelCount);
-                            break;
-                        }
-                        pref->channelCount = (int) channelCount;
+        void onDpiChanged(UINT dpi) override {
+            LayoutDialog::onDpiChanged(dpi);
+            for (auto page: _pages) page->setDpi(dpi);
+        }
 
-                        auto hLogLevel = GetDlgItem(hWnd, IDC_LOGLEVEL);
-                        auto errorLevelSel = ComboBox_GetCurSel(hLogLevel);
-                        if (errorLevelSel != CB_ERR) {
-                            pref->logLevel = g_errorLevels[errorLevelSel].first;
-                        }
+        void onNotify(const NMHDR &header) override {
+            if (header.hwndFrom == _hTab && header.code == TCN_SELCHANGE) showPage(TabCtrl_GetCurSel(_hTab));
+        }
 
-                        ///
-                        if (IsDlgButtonChecked(hWnd, IDC_LOOPBACK_INPUT_TOGGLE) == BST_CHECKED) {
-                            auto hLoopbackInputDeviceList = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_DEVICE);
-                            pref->loopbackInputDevice = getWndText(hLoopbackInputDeviceList);
-                            if (pref->loopbackInputDevice.empty()) {
-                                errorMessage = TEXT("Select a loopback input device.");
-                                break;
-                            }
-                            pref->autoChangeOutputToLoopback = (IsDlgButtonChecked(hWnd, IDC_REDIRECT_AUDIO) == BST_CHECKED);
-                        } else {
-                            pref->loopbackInputDevice = L"";
-                            pref->autoChangeOutputToLoopback = false;
-                        }
+        void onCommand(int id, int code) override {
+            if (id == IDCANCEL) close(false);
+            if (id == IDOK) save();
+        }
 
-                        ///
+        void onDestroy() override {
+            if (_hWndOwner) SendMessage(_hWndOwner, WM_USER_REMOVEDLG, 0, (LPARAM) hWnd());
+        }
 
-                        pref->deviceIdList.clear();
-                        auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
-                        int lbCount = SendMessage(hOutputDeviceList, LB_GETCOUNT, 0, 0);
-                        if (lbCount <= 0) {
-                            errorMessage = TEXT("Add at least one output device.");
-                            break;
-                        }
-                        for (int i = 0; i < lbCount; i++) {
-                            pref->deviceIdList.push_back(ListBox_GetWString(hOutputDeviceList, i));
-                        }
-
-                        auto hotkeyValue = (WORD) SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_GETHOTKEY, 0, 0);
-                        pref->resetHotkey = hotkeyFromControlValue(hotkeyValue);
-                        if (!pref->resetHotkey.empty() &&
-                            IsDlgButtonChecked(hWnd, IDC_RESET_HOTKEY_WIN) == BST_CHECKED) {
-                            pref->resetHotkey.modifiers |= MOD_WIN;
-                        }
-
-                        ok = true;
-                    } while (false);
-
-                    if (ok) {
-                        saveUserPref(pref);
-                        auto parentWindow = (HWND) GetWindowLongPtr(hWnd, GWLP_HWNDPARENT);
-                        if (parentWindow) {
-                            SendMessage(parentWindow, WM_USER_PREF_SAVED, 0, 0);
-                        }
-                        DestroyWindow(hWnd);
-                    } else {
-                        MessageBox(hWnd, errorMessage.c_str(), TEXT("ERROR"), MB_OK);
-                    }
-
-                    break;
-                }
-
-                case IDCANCEL:
-                    DestroyWindow(hWnd);
-                    break;
-
-                case IDC_RESET_HOTKEY: {
-                    // Show Backspace and Delete as "None" right away.
-                    if (HIWORD(wParam) == EN_CHANGE) {
-                        auto value = (WORD) SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_GETHOTKEY, 0, 0);
-                        if (value != 0 && hotkeyFromControlValue(value).empty()) {
-                            SendDlgItemMessage(hWnd, IDC_RESET_HOTKEY, HKM_SETHOTKEY, 0, 0);
-                        }
-                    }
-                    break;
-                }
-
-                case IDC_LOOPBACK_INPUT_TOGGLE: {
-                    if (HIWORD(wParam) == BN_CLICKED) {
-                        auto hLoopbackInputToggle = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_TOGGLE);
-                        auto hRedirectAudio = GetDlgItem(hWnd, IDC_REDIRECT_AUDIO);
-                        auto hLoopbackInputDeviceList = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_DEVICE);
-                        auto newCheck = Button_GetCheck(hLoopbackInputToggle);
-                        if (newCheck) {
-                            EnableWindow(hRedirectAudio, TRUE);
-                            EnableWindow(hLoopbackInputDeviceList, TRUE);
-                        } else {
-                            EnableWindow(hRedirectAudio, FALSE);
-                            EnableWindow(hLoopbackInputDeviceList, FALSE);
-                        }
-                    }
-                    break;
-                }
-
-
-                case IDB_OUTPUT_DEVICE_ADD: {
-                    std::wstring deviceName;
-                    if (PromptDeviceName(hInstance, hWnd, &deviceName)) {
-                        auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
-                        SendMessageW(hOutputDeviceList, LB_ADDSTRING, 0, (LPARAM) deviceName.c_str());
-                    }
-                    break;
-                }
-
-                case IDB_OUTPUT_DEVICE_REMOVE: {
-                    auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
-                    auto curSel = ListBox_GetCurSel(hOutputDeviceList);
-                    if (curSel != LB_ERR) {
-                        SendMessageW(hOutputDeviceList, LB_DELETESTRING, curSel, 0);
-                    }
-                    break;
-                }
-
-                case IDB_OUTPUT_DEVICE_MOVE_UP: {
-                    auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
-                    auto curSel = ListBox_GetCurSel(hOutputDeviceList);
-                    if (curSel != LB_ERR && curSel != 0) {
-                        auto content = ListBox_GetWString(hOutputDeviceList, curSel);
-                        SendMessageW(hOutputDeviceList, LB_DELETESTRING, curSel, 0);
-                        SendMessageW(hOutputDeviceList, LB_INSERTSTRING, curSel - 1, (LPARAM) content.c_str());
-                        ListBox_SetCurSel(hOutputDeviceList, curSel - 1);
-                    }
-                    break;
-                }
-
-                case IDB_OUTPUT_DEVICE_MOVE_DOWN: {
-                    auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
-                    auto curSel = ListBox_GetCurSel(hOutputDeviceList);
-                    auto listLen = ListBox_GetCount(hOutputDeviceList);
-                    if (curSel != LB_ERR && curSel != listLen - 1) {
-                        auto content = ListBox_GetWString(hOutputDeviceList, curSel);
-                        SendMessageW(hOutputDeviceList, LB_DELETESTRING, curSel, 0);
-                        SendMessageW(hOutputDeviceList, LB_INSERTSTRING, curSel + 1, (LPARAM) content.c_str());
-                        ListBox_SetCurSel(hOutputDeviceList, curSel + 1);
-                    }
-                    break;
-                }
-
-                case IDC_OUTPUT_DEVICE_LIST: {
-                    auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
-                    switch (HIWORD(wParam)) {
-                        case LBN_DBLCLK: {
-                            auto curSel = ListBox_GetCurSel(hOutputDeviceList);
-                            if (curSel != LB_ERR) {
-                                auto deviceName = ListBox_GetWString(hOutputDeviceList, curSel);
-                                if (PromptDeviceName(hInstance, hWnd, &deviceName)) {
-                                    SendMessageW(hOutputDeviceList, LB_DELETESTRING, curSel, 0);
-                                    SendMessageW(hOutputDeviceList, LB_INSERTSTRING, curSel,
-                                                 (LPARAM) deviceName.c_str());
-                                }
-                            }
-                        }
-                    }
-                    break;
-                }
-
-                case IDB_BACKEND_OVERRIDE: {
-                    auto prefPtr = reinterpret_cast<UserPrefPtr *>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
-                    DialogBackendOverrideEditor(hInstance, hWnd, *prefPtr);
-                }
+    private:
+        void showPage(int index) {
+            TabCtrl_SetCurSel(_hTab, index);
+            for (int i = 0; i < (int) std::size(_pages); i++) {
+                ShowWindow(_pages[i]->hWnd(), i == index ? SW_SHOW : SW_HIDE);
             }
-            return TRUE;
         }
 
-        default:
-            return FALSE;
-    }
+        void save() {
+            auto pref = std::make_shared<UserPref>(_state.saved);
+            for (int i = 0; i < (int) std::size(_pages); i++) {
+                HWND hInvalid = nullptr;
+                auto error = _pages[i]->apply(pref.get(), &hInvalid);
+                if (error.empty()) continue;
+                showPage(i);
+                showError(error);
+                SetFocus(hInvalid);
+                return;
+            }
+
+            saveUserPref(pref);
+            setUiLanguage(pref->language);
+            if (_hWndOwner) SendMessage(_hWndOwner, WM_USER_PREF_SAVED, 0, 0);
+            close(true);
+        }
+
+        HWND _hWndOwner;
+        HWND _hTab = nullptr;
+        PrefEditState _state;
+        SoundPage _soundPage;
+        AdvancedPage _advancedPage;
+        PrefPage *_pages[2] = {&_soundPage, &_advancedPage};
+    };
 }
 
-
-HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent = nullptr) {
-    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_HOTKEY_CLASS};
+HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent) {
+    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_HOTKEY_CLASS | ICC_TAB_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
-
-    DpiRAII dpiRaii;
 
     UserPrefPtr pref;
     try {
         pref = loadUserPref();
     } catch (AppException &e) {
-        auto message = fmt::format(L"Cannot read {}: {}.\n\nFix or delete the file, then try again.",
+        auto message = fmt::format(fmt::runtime(getResourceString(hInstance, IDS_ERROR_READ_SETTINGS)),
                                    homeDirFilePath(TEXT("trgkASIO.json")), utf8_to_wstring(e.what()));
         MessageBox(hwndParent, message.c_str(), TEXT("trgkASIO"), MB_OK | MB_ICONERROR);
         return nullptr;
     }
+    setUiLanguage(pref->language);
 
-    return CreateDialogParam(hInstance, MAKEINTRESOURCE(IDD_USERPREF_EDIT), hwndParent, DlgUserPrefEditWndProc,
-                             (LPARAM) &pref);
+    return LayoutDialog::createModeless(std::make_unique<UserPrefDialog>(hInstance, hwndParent, pref), hwndParent);
 }
 
 #ifdef TRGKASIO_PREFGUI_MAIN

@@ -1,4 +1,4 @@
-// Copyright (C) 2023 Hyunwoo Park
+// Copyright (C) 2026 Hyunwoo Park
 //
 // This file is part of trgkASIO.
 //
@@ -16,16 +16,31 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-//
-// Created by whyask37 on 2023-12-24.
-//
 
-#ifndef TRGKASIO_DLGBACKENDOVERRIDEEDITOR_H
-#define TRGKASIO_DLGBACKENDOVERRIDEEDITOR_H
+#ifndef TRGKASIO_VISUALSTYLES_H
+#define TRGKASIO_VISUALSTYLES_H
 
 #include <Windows.h>
-#include "UserPref.h"
 
-BOOL DialogBackendOverrideEditor(HINSTANCE hInstance, HWND hWndParent, UserPrefPtr pref);
+/**
+ * Controls created in the scope use Common Controls 6, the themed ones, even if
+ * the host process doesn't.
+ */
+class VisualStylesRAII {
+public:
+    /** @param hInstance the module with the IDR_VISUAL_STYLES manifest */
+    explicit VisualStylesRAII(HINSTANCE hInstance);
 
-#endif //TRGKASIO_DLGBACKENDOVERRIDEEDITOR_H
+    ~VisualStylesRAII();
+
+    VisualStylesRAII(const VisualStylesRAII &) = delete;
+
+    VisualStylesRAII &operator=(const VisualStylesRAII &) = delete;
+
+private:
+    HANDLE _context;
+    ULONG_PTR _cookie = 0;
+    bool _active = false;
+};
+
+#endif //TRGKASIO_VISUALSTYLES_H
