@@ -37,7 +37,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "..\\Build-RelWithDebInfo\\x64\trgkASIO64.dll"; DestDir: "{autopf}\\{#MyAppName}"; DestName: "trgkASIO.dll"; Flags: ignoreversion regserver; Check: Is64BitInstallMode
-Source: "..\\Build-RelWithDebInfo\\trgkASIO.dll"; DestDir: "{autopf}\\{#MyAppName}"; Flags: ignoreversion regserver 32bit; Check: not Is64BitInstallMode
+Source: "..\\Build-RelWithDebInfo\\trgkASIO.dll"; DestDir: "{autopf32}\\{#MyAppName}"; Flags: ignoreversion regserver 32bit
 Source: "..\\LICENSE.txt"; DestDir: "{autopf}\{#MyAppName}"; Flags: ignoreversion
 Source: "..\\Build-RelWithDebInfo\\Configurator.exe"; DestDir: "{autopf}\{#MyAppName}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
