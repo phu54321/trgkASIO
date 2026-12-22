@@ -88,7 +88,7 @@ ASIO 프로그램을 끄지 않고 출력 장치만 다시 열 수 있습니다.
 ```
 
 - `bufferSize`: 일단 지금은 아무 의미 없습니다.
-- `logLevel`: `"trace" | "debug" | "info" | "warn" | "error"`. Trace를 하면 좀 많이 나옵니다. 기본값은 `"debug"`.
+- `logLevel`: `"trace" | "debug" | "info" | "warn" | "error"`. Trace를 하면 좀 많이 나옵니다. 기본값은 `"info"`.
 - `oldLogCount`: 남길 이전 로그 수. 0에서 99 사이이고, 기본값은 5입니다.
 - `deviceId`: 출력 디바이스 이름 배열. `(default device)` 는 그 시점의 Windows 기본 출력 디바이스를 뜻합니다.
   `ASIO를 쓰는 동안 Windows 기본 출력을 이 장치로 바꾸기` 가 켜져 있으면 루프백 장치로 바꾸기 전의 기본 출력 디바이스를 뜻합니다.
