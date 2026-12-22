@@ -21,8 +21,7 @@
 // are read from and written to a temporary folder, never the user's own file.
 // Devices here are made up, so the result doesn't depend on the computer's.
 //
-// The windows show up on the desktop, with a pause at each step to follow along.
-// `--pause 0` runs at full speed.
+// The windows run at full speed by default. Use `--pause 250` to follow along.
 
 #define CATCH_CONFIG_RUNNER
 #define CATCH_CONFIG_EXTERNAL_INTERFACES
@@ -72,7 +71,7 @@ namespace {
         "resetHotkey": "Win+F12", "outputBackendOverride": {"Other device": "wasapi"}
     })";
 
-    int g_pauseMs = 250;
+    int g_pauseMs = 0;
 
     /** Lets the windows draw, and the person watching see it. */
     void pause() {
@@ -614,7 +613,7 @@ int main(int argc, char *argv[]) {
     if (FAILED(CoInitialize(nullptr))) return 1;
     mainlog = std::make_unique<spdlog::logger>("test");
     Catch::Session session;
-    session.cli(session.cli() | Catch::clara::Opt(g_pauseMs, "ms")["--pause"]("pause at each step"));
+    session.cli(session.cli() | Catch::clara::Opt(g_pauseMs, "ms")["--pause"]("pause at each step (default: 0 ms)"));
     auto result = session.applyCommandLine(argc, argv);
     if (result == 0) result = session.run();
     CoUninitialize();
