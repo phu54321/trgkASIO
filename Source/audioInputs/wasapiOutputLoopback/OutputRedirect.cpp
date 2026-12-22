@@ -22,14 +22,15 @@
 #include "../../utils/raiiUtils.h"
 #include "../../utils/volumeRAII.h"
 
-OutputRedirect::OutputRedirect(const IMMDevicePtr &loopback, const IMMDevicePtr &mainDevice)
+OutputRedirect::OutputRedirect(const IMMDevicePtr &loopback, const IMMDevicePtr &mainDevice,
+                               std::function<bool()> captureFailed)
         : _volumeEvent(make_autoclose(CreateEventW(nullptr, FALSE, FALSE, nullptr))) {
     if (!_volumeEvent) {
         mainlog->warn("Cannot create the volume event. Skipping redirect.");
         return;
     }
     try {
-        _worker = std::thread(&OutputRedirect::run, this, loopback, mainDevice);
+        _worker = std::thread(&OutputRedirect::run, this, loopback, mainDevice, std::move(captureFailed));
         _pending = true;
     } catch (const std::system_error &e) {
         mainlog->warn("Cannot start the redirect worker: {}", e.what());
@@ -49,9 +50,10 @@ void OutputRedirect::onMainOutputStarted() {
     SetEvent(_volumeEvent.get());
 }
 
-void OutputRedirect::run(IMMDevicePtr loopback, IMMDevicePtr mainDevice) {
+void OutputRedirect::run(IMMDevicePtr loopback, IMMDevicePtr mainDevice, std::function<bool()> captureFailed) {
     // Keep endpoint activation and policy changes off the audio thread.
     if (WaitForSingleObject(_volumeEvent.get(), INFINITE) != WAIT_OBJECT_0 || _stopping) return;
+    if (captureFailed()) return;
     ComInitializer com;
     if (!com.initialized()) {
         mainlog->warn("Cannot initialize COM. Skipping redirect.");
@@ -72,7 +74,7 @@ void OutputRedirect::run(IMMDevicePtr loopback, IMMDevicePtr mainDevice) {
         return;
     }
     if (!source.setVolume(mainMuted ? 0.0f : mainVolume)) return;
-    if (_stopping) return;
+    if (_stopping || captureFailed()) return;
     if (!setDefaultOutputDeviceId(loopbackId)) {
         mainlog->warn("Cannot redirect the Windows default output.");
         return;
@@ -80,7 +82,7 @@ void OutputRedirect::run(IMMDevicePtr loopback, IMMDevicePtr mainDevice) {
     source.notifyChanges(_volumeEvent);
     float prevVolume = -1e9;
 
-    while (!_stopping) {
+    while (!_stopping && !captureFailed()) {
         bool muted;
         float volume;
         if (source.get(&muted, &volume)) {

@@ -106,3 +106,4 @@
 #define IDS_ERROR_LOOPBACK_VOLUME               40067
 #define IDS_MUTE_ON_START                       40068
 #define IDS_MUTED                               40069
+#define IDS_NOTIFY_LOOPBACK_STOPPED             40070

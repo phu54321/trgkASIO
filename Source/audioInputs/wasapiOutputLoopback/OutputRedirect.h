@@ -20,19 +20,21 @@
 
 #include "../../utils/WASAPIUtils.h"
 #include <atomic>
+#include <functional>
 #include <thread>
 
 // Owns one temporary change to the Windows default output. The graph calls
 // onMainOutputStarted from the poll thread and stops the worker off that thread.
 class OutputRedirect {
 public:
-    OutputRedirect(const IMMDevicePtr &loopback, const IMMDevicePtr &mainDevice);
+    OutputRedirect(const IMMDevicePtr &loopback, const IMMDevicePtr &mainDevice,
+                   std::function<bool()> captureFailed);
     ~OutputRedirect();
 
     void onMainOutputStarted();
 
 private:
-    void run(IMMDevicePtr loopback, IMMDevicePtr mainDevice);
+    void run(IMMDevicePtr loopback, IMMDevicePtr mainDevice, std::function<bool()> captureFailed);
 
     std::shared_ptr<void> _volumeEvent;
     std::thread _worker;

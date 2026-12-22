@@ -22,6 +22,7 @@
 
 #include <Audioclient.h>
 #include "WASAPIOutputLoopbackSource.h"
+#include "CapturePacket.h"
 #include "../../utils/logger.h"
 #include "../../utils/raiiUtils.h"
 #include <tracy/Tracy.hpp>
@@ -31,9 +32,9 @@
 
 WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice,
                                                        int channelCount, int sampleRate, int blockFrames,
-                                                       double gain)
-        : _channelCount(channelCount), _sampleRate(sampleRate), _gain(gain),
-          _pSourceDeviceId(getDeviceId(pSourceDevice)) {
+                                                       double gain, std::function<void()> onFailure)
+        : _onFailure(std::move(onFailure)), _pSourceDeviceId(getDeviceId(pSourceDevice)),
+          _sampleRate(sampleRate), _channelCount(channelCount), _gain(gain) {
 
 
     IAudioClient *pAudioClient_ = nullptr;
@@ -122,16 +123,13 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
 WASAPIOutputLoopbackSource::~WASAPIOutputLoopbackSource() {
     _stopFetch = true;
     _fetchThread->join();
-    _pAudioClient->Stop();
+    if (!_failed) _pAudioClient->Stop();
 }
 
 void WASAPIOutputLoopbackSource::_fetchThreadProc() {
     ZoneScoped;
 
-    UINT32 numFramesAvailable;
-    UINT32 packetLength = 0;
-    BYTE *pData;
-    DWORD flags;
+    ComInitializer com;
 
     std::vector<double *> outputSamples(_channelCount);
     std::vector<int> outputLength(_channelCount);
@@ -142,22 +140,15 @@ void WASAPIOutputLoopbackSource::_fetchThreadProc() {
         channelBuffer.resize(_bufferSize);
     }
 
-    // Fetch all
     while (!_stopFetch) {
-        _pAudioCaptureClient->GetNextPacketSize(&packetLength);
-        mainlog->debug(L"{} WASAPIOutputLoopbackSource::render: GetNextPacketSize {}", _pSourceDeviceId, packetLength);
-        while (packetLength != 0) {
-            _pAudioCaptureClient->GetBuffer(
-                    &pData,
-                    &numFramesAvailable,
-                    &flags, nullptr, nullptr);
-
-            // Buffer upgrade..
+        UINT32 numFramesAvailable = 0;
+        auto hr = readCapturePacket(*_pAudioCaptureClient, [&](BYTE *pData, UINT32 frames, DWORD flags) {
+            numFramesAvailable = frames;
             if (audioInputBuffers[0].size() < numFramesAvailable) {
                 ZoneScopedN("Buffer upgrade");
                 mainlog->warn(
                         L"{} WASAPIOutputLoopbackSource::render: buffer size inadequate: tempBuffer.size({}) < numFramesAvailable({})",
-                        _pSourceDeviceId, audioInputBuffers.size(), numFramesAvailable);
+                        _pSourceDeviceId, audioInputBuffers[0].size(), numFramesAvailable);
                 for (auto &channelBuffer: audioInputBuffers) {
                     channelBuffer.resize(numFramesAvailable);
                 }
@@ -186,47 +177,56 @@ void WASAPIOutputLoopbackSource::_fetchThreadProc() {
                 mainlog->debug(L"{} WASAPIOutputLoopbackSource::render fetched buffer size {}", _pSourceDeviceId,
                                numFramesAvailable);
             }
-
-            {
-                ZoneScopedN("Resample & enqueue");
-                UINT32 resamplerInputPos = 0;
-                while (resamplerInputPos < numFramesAvailable) {
-                    auto packetSize = std::min(numFramesAvailable - resamplerInputPos, _bufferSize);
-
-                    // Resample outputs
-                    for (int ch = 0; ch < _channelCount; ch++) {
-                        outputLength[ch] = _resamplers[ch]->process(
-                                audioInputBuffers[ch].data() + resamplerInputPos,
-                                packetSize,
-                                outputSamples[ch]);
-                    }
-
-                    // Enqueue
-                    {
-                        std::lock_guard guard(_audioBufferLock);
-                        for (int ch = 0; ch < _channelCount; ch++) {
-                            if (!_audioBuffer[ch].push(outputSamples[ch], outputLength[ch])) {
-                                mainlog->debug(
-                                        L"{} WASAPIOutputLoopbackSource::render: ringbuffer[{}] overflow - capacity {}, size {}, new {}",
-                                        _pSourceDeviceId, ch, _audioBuffer[0].capacity(), _audioBuffer[0].size(),
-                                        outputLength[ch]);
-                            }
-                        }
-                    }
-
-                    resamplerInputPos += packetSize;
-                }
-            }
-
-            _pAudioCaptureClient->ReleaseBuffer(numFramesAvailable);
-            _pAudioCaptureClient->GetNextPacketSize(&packetLength);
+        });
+        if (hr == AUDCLNT_S_BUFFER_EMPTY) {
+            Sleep(1);
+            continue;
+        }
+        if (FAILED(hr)) {
+            if (_stopFetch) return;
+            _failed = true;
+            _pAudioClient->Stop();
+            mainlog->error(L"{} Loopback capture stopped (0x{:08X}). Reset output to retry.",
+                           _pSourceDeviceId, (uint32_t) hr);
+            _onFailure();
+            return;
         }
 
-        Sleep(1);
+        {
+            ZoneScopedN("Resample & enqueue");
+            UINT32 resamplerInputPos = 0;
+            while (resamplerInputPos < numFramesAvailable) {
+                auto packetSize = std::min(numFramesAvailable - resamplerInputPos, _bufferSize);
+
+                // Resample outputs
+                for (int ch = 0; ch < _channelCount; ch++) {
+                    outputLength[ch] = _resamplers[ch]->process(
+                            audioInputBuffers[ch].data() + resamplerInputPos,
+                            packetSize,
+                            outputSamples[ch]);
+                }
+
+                // Enqueue
+                {
+                    std::lock_guard guard(_audioBufferLock);
+                    for (int ch = 0; ch < _channelCount; ch++) {
+                        if (!_audioBuffer[ch].push(outputSamples[ch], outputLength[ch])) {
+                            mainlog->debug(
+                                    L"{} WASAPIOutputLoopbackSource::render: ringbuffer[{}] overflow - capacity {}, size {}, new {}",
+                                    _pSourceDeviceId, ch, _audioBuffer[0].capacity(), _audioBuffer[0].size(),
+                                    outputLength[ch]);
+                        }
+                    }
+                }
+
+                resamplerInputPos += packetSize;
+            }
+        }
     }
 }
 
 void WASAPIOutputLoopbackSource::render(int64_t currentFrame, std::vector<std::vector<int32_t>> *outputBuffer) {
+    if (_failed) return;
     const auto outputSize = outputBuffer->at(0).size();
     if (outputSize != _tempBuffers[0].size()) return;
 

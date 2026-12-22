@@ -25,6 +25,7 @@
 
 #include <Audioclient.h>
 #include <mutex>
+#include <functional>
 #include "../AudioSource.h"
 #include "../../utils/WASAPIUtils.h"
 #include "../../utils/RingBuffer.h"
@@ -38,19 +39,22 @@
 class WASAPIOutputLoopbackSource : public AudioSource {
 public:
     WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, int channelCount, int sampleRate,
-                               int blockFrames, double gain);
+                               int blockFrames, double gain, std::function<void()> onFailure);
 
     ~WASAPIOutputLoopbackSource() override;
 
     void render(int64_t currentFrame, std::vector<std::vector<int32_t>> *outputBuffer) override;
 
     bool canRenderBlock() const { return _audioBuffer[0].capacity() >= _tempBuffers[0].size(); }
+    bool failed() const { return _failed; }
 
 private:
     void _fetchThreadProc();
 
     std::unique_ptr<std::thread> _fetchThread;
     std::atomic<bool> _stopFetch = false;
+    std::atomic<bool> _failed = false;
+    std::function<void()> _onFailure;
     std::wstring _pSourceDeviceId;
 
     std::shared_ptr<IAudioCaptureClient> _pAudioCaptureClient;

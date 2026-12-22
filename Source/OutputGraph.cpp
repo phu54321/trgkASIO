@@ -230,12 +230,19 @@ void OutputGraph::openSources() {
                     if (redirect != _pref->autoChangeOutputToLoopback) {
                         mainlog->warn("[OutputGraph] Main output is off. Leaving the Windows default output as is.");
                     }
+                    auto notifyFailure = [&window = _msgWindow, name = pDeviceFriendlyName] {
+                        window.showTrayNotification(
+                                getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF_TITLE),
+                                fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_STOPPED)),
+                                            name));
+                    };
                     auto source = std::make_shared<WASAPIOutputLoopbackSource>(
                             pDevice, _pref->channelCount, _config.sampleRate,
-                            _config.bufferSize, _pref->loopbackVolume / 100.0);
+                            _config.bufferSize, _pref->loopbackVolume / 100.0, std::move(notifyFailure));
                     _sources.push_back(source);
                     if (redirect && source->canRenderBlock()) {
-                        _redirect = std::make_unique<OutputRedirect>(pDevice, _config.mainDevice);
+                        _redirect = std::make_unique<OutputRedirect>(
+                                pDevice, _config.mainDevice, [source] { return source->failed(); });
                     }
                 } catch (AppException &e) {
                     mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
