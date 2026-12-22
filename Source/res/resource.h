@@ -83,3 +83,5 @@
 #define IDS_NOTIFY_NOT_CONNECTED                40048
 #define IDS_NOTIFY_CANNOT_START                 40049
 #define IDS_NOTIFY_STOPPED                      40050
+#define IDS_NOTIFY_FEEDBACK_TITLE               40051
+#define IDS_NOTIFY_FEEDBACK                     40052

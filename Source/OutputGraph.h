@@ -97,7 +97,8 @@ private:
 
     /**
      * Resolves the targets after the first in _pref and appends them to _outputs,
-     * null for those that fail to open. `loopbackSource` is the one still running, if any.
+     * null for those that fail to open. The loopback input device is left out, as it
+     * would feed back. `loopbackSource` is the one still running, if any.
      */
     void openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSource);
 

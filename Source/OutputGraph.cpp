@@ -183,6 +183,15 @@ void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSou
             mainlog->warn(L"[OutputGraph] {} is already the main output. Skipping.", deviceId);
             continue;
         }
+        auto deviceName = getDeviceFriendlyName(device);
+        if (_pref->loopbackInputDevice == deviceId || _pref->loopbackInputDevice == deviceName) {
+            // The loopback source would mix this output's sound back in, louder each time.
+            mainlog->warn(L"[OutputGraph] {} is also the loopback input. Skipping.", deviceId);
+            _msgWindow.showTrayNotification(
+                    getResourceString(g_hInstDLL, IDS_NOTIFY_FEEDBACK_TITLE),
+                    fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_FEEDBACK)), deviceName));
+            continue;
+        }
         try {
             _outputs.push_back(openSharedOutput(device));
         } catch (AppException &e) {

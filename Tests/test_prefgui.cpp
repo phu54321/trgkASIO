@@ -499,7 +499,7 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
         for (auto at = text.find(L"{}"); at != std::wstring::npos; at = text.find(L"{}", at + 2)) count++;
         return count;
     };
-    for (UINT id = IDS_MENU; id <= IDS_NOTIFY_STOPPED; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_NOTIFY_FEEDBACK; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);

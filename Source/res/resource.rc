@@ -124,6 +124,8 @@ STRINGTABLE
     IDS_NOTIFY_NOT_CONNECTED      "{} is not connected."
     IDS_NOTIFY_CANNOT_START       "{} can't start through {}. Details are in the log."
     IDS_NOTIFY_STOPPED            "{} stopped playing through {}, and is being reopened. Details are in the log."
+    IDS_NOTIFY_FEEDBACK_TITLE     "trgkASIO: an output was left out"
+    IDS_NOTIFY_FEEDBACK           "{} is also the device that other programs play on, so the sound would feed back. Choose a different device in Preferences."
 }
 
 LANGUAGE LANG_KOREAN, SUBLANG_KOREAN
@@ -180,6 +182,8 @@ STRINGTABLE
     IDS_NOTIFY_NOT_CONNECTED      "{} 장치가 연결되어 있지 않습니다."
     IDS_NOTIFY_CANNOT_START       "{} 장치를 {} 방식으로 시작할 수 없습니다. 자세한 내용은 로그에 있습니다."
     IDS_NOTIFY_STOPPED            "{} 장치의 {} 재생이 멈춰서 다시 여는 중입니다. 자세한 내용은 로그에 있습니다."
+    IDS_NOTIFY_FEEDBACK_TITLE     "trgkASIO: 함께 낼 장치 하나를 껐습니다"
+    IDS_NOTIFY_FEEDBACK           "{} 장치는 다른 프로그램 소리를 받는 장치이기도 해서, 함께 쓰면 소리가 되돌아와 하울링이 생깁니다. 설정에서 다른 장치를 고르세요."
 }
 
 
