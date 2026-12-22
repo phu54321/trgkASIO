@@ -104,7 +104,8 @@ private:
 
     /**
      * Creates the additional sources in _pref (loopback input).
-     * Sources that fail to start are skipped.
+     * Sources that fail to start are skipped, and so is a loopback input that is
+     * the main output.
      */
     void openSources();
 

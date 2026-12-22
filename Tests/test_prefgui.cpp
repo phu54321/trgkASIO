@@ -511,7 +511,7 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
         }
         return found;
     };
-    for (UINT id = IDS_MENU; id <= IDS_OPEN_LOG_FOLDER; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_NOTIFY_LOOPBACK_OFF; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);

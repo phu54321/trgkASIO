@@ -203,10 +203,6 @@ void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSou
 }
 
 void OutputGraph::openSources() {
-    // Note: `loopbackInputDevice` might be the same device with `mainOutput`.
-    // In this case, it's advisable to just ignore `loopbackInputDevice` rather than
-    // not outputing anything to `mainOutput`. For that, `mainOutput` variable should
-    // be initialized in prior to `WASAPIOutputLoopbackSource` initialization.
     if (!_pref->loopbackInputDevice.empty()) {
         auto pDevices = getIMMDeviceList();
         for (auto &pDevice: pDevices) {
@@ -214,6 +210,17 @@ void OutputGraph::openSources() {
             auto pDeviceFriendlyName = getDeviceFriendlyName(pDevice);
             if (pDeviceId == _pref->loopbackInputDevice ||
                 pDeviceFriendlyName == _pref->loopbackInputDevice) {
+                if (pDeviceId == getDeviceId(_config.mainDevice)) {
+                    // The main output takes the device from other programs, and redirecting
+                    // would mute it.
+                    mainlog->warn(L"[OutputGraph] {} is also the main output. Leaving the loopback input off.",
+                                  pDeviceId);
+                    _msgWindow.showTrayNotification(
+                            getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF_TITLE),
+                            fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF)),
+                                        pDeviceFriendlyName));
+                    break;
+                }
                 try {
                     mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
                     // Without the main output, redirecting would silence every other program.

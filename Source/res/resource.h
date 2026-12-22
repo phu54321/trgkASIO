@@ -96,3 +96,5 @@
 #define IDS_ERROR_OLD_LOG_COUNT                 40059
 #define IDS_VIEW_LOG                            40060
 #define IDS_OPEN_LOG_FOLDER                     40061
+#define IDS_NOTIFY_LOOPBACK_OFF_TITLE           40062
+#define IDS_NOTIFY_LOOPBACK_OFF                 40063
