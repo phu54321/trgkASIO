@@ -10,6 +10,9 @@ add_compile_definitions(
         NOMINMAX  # disable min/max macros
 )
 
+# Read sources as UTF-8 whatever the system code page is.
+add_compile_options("$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<COMPILE_LANGUAGE:C,CXX>>:/utf-8>")
+
 #set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
