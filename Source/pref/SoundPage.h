@@ -54,6 +54,7 @@ private:
 
     // Holds every device's backend, so the choice for each main output is kept.
     std::map<std::wstring, OutputBackend> _outputBackend = _state.saved.outputBackend;
+    Hotkey _resetHotkey = _state.saved.resetHotkey;
     std::vector<std::wstring> _mainValues;
     // In the order of the list box.
     std::vector<std::wstring> _extraValues;

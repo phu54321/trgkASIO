@@ -51,17 +51,10 @@ std::wstring hotkeyToString(const Hotkey &hotkey);
  */
 std::optional<Hotkey> parseHotkey(const std::wstring &str);
 
-/**
- * Converts the value of a hotkey control (HKM_GETHOTKEY).
- * Backspace or Delete means "no hotkey".
- */
-Hotkey hotkeyFromControlValue(WORD value);
+/** Formats modifiers alone, e.g. "Ctrl+Alt+". */
+std::wstring modifiersToString(UINT modifiers);
 
-/**
- * Converts to the value of a hotkey control (HKM_SETHOTKEY).
- * MOD_WIN is dropped since the control can't show it; the settings dialog has
- * a separate checkbox for it.
- */
-WORD hotkeyToControlValue(const Hotkey &hotkey);
+/** Like hotkeyToString, but with a key name to read where the settings file has a key code. */
+std::wstring hotkeyDisplayName(const Hotkey &hotkey);
 
 #endif //TRGKASIO_HOTKEY_H

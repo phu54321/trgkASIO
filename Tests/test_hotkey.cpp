@@ -18,7 +18,6 @@
 
 #include "catch.hpp"
 #include "../Source/utils/Hotkey.h"
-#include <CommCtrl.h>
 
 TEST_CASE("Hotkey formats to string", "[hotkey]") {
     REQUIRE(hotkeyToString(Hotkey{}) == L"");
@@ -54,17 +53,13 @@ TEST_CASE("Hotkey parsing rejects malformed strings", "[hotkey]") {
     REQUIRE(!parseHotkey(L"0xZZ").has_value());
 }
 
-TEST_CASE("Hotkey converts to and from the hotkey control value", "[hotkey]") {
-    Hotkey hotkey{MOD_CONTROL | MOD_SHIFT, 'K'};
-    WORD value = hotkeyToControlValue(hotkey);
-    REQUIRE(value == MAKEWORD('K', HOTKEYF_CONTROL | HOTKEYF_SHIFT));
-    REQUIRE(hotkeyFromControlValue(value) == hotkey);
-
-    REQUIRE(hotkeyToControlValue(Hotkey{}) == 0);
-    REQUIRE(hotkeyFromControlValue(0).empty());
-}
-
-TEST_CASE("Backspace and Delete in the hotkey control mean no hotkey", "[hotkey]") {
-    REQUIRE(hotkeyFromControlValue(MAKEWORD(VK_BACK, 0)).empty());
-    REQUIRE(hotkeyFromControlValue(MAKEWORD(VK_DELETE, HOTKEYF_CONTROL)).empty());
+TEST_CASE("Hotkey display name has no key codes", "[hotkey]") {
+    REQUIRE(hotkeyDisplayName(Hotkey{}) == L"");
+    REQUIRE(hotkeyDisplayName({MOD_WIN | MOD_CONTROL, VK_F12}) == L"Ctrl+Win+F12");
+    // Key names depend on the keyboard layout.
+    for (UINT vk: {VK_HOME, VK_INSERT, VK_LEFT, VK_PRIOR, VK_SPACE}) {
+        CAPTURE(vk);
+        REQUIRE(hotkeyDisplayName({MOD_CONTROL, vk}).find(L"0x") == std::wstring::npos);
+    }
+    REQUIRE(hotkeyDisplayName({0, VK_HOME}) != hotkeyDisplayName({0, VK_NUMPAD7}));
 }

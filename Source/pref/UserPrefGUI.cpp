@@ -139,7 +139,7 @@ namespace {
 }
 
 HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent) {
-    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_HOTKEY_CLASS | ICC_TAB_CLASSES | ICC_STANDARD_CLASSES};
+    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_TAB_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
 
     UserPrefPtr pref;

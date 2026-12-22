@@ -18,7 +18,6 @@
 
 #include "Hotkey.h"
 
-#include <CommCtrl.h>
 #include <cwctype>
 #include <cstdio>
 #include <vector>
@@ -90,17 +89,34 @@ namespace {
     }
 }
 
-std::wstring hotkeyToString(const Hotkey &hotkey) {
-    if (hotkey.empty()) return L"";
-
+std::wstring modifiersToString(UINT modifiers) {
     std::wstring ret;
     for (const auto &m: modifierNames) {
-        if (hotkey.modifiers & m.modifier) {
+        if (modifiers & m.modifier) {
             ret += m.name;
             ret += L"+";
         }
     }
-    return ret + keyName(hotkey.vk);
+    return ret;
+}
+
+std::wstring hotkeyToString(const Hotkey &hotkey) {
+    if (hotkey.empty()) return L"";
+    return modifiersToString(hotkey.modifiers) + keyName(hotkey.vk);
+}
+
+std::wstring hotkeyDisplayName(const Hotkey &hotkey) {
+    if (hotkey.empty()) return L"";
+    auto name = keyName(hotkey.vk);
+    if (name.rfind(L"0x", 0) == 0) {
+        auto scanCode = MapVirtualKeyW(hotkey.vk, MAPVK_VK_TO_VSC_EX);
+        bool extended = (scanCode & 0xFF00) != 0;
+        wchar_t buf[64];
+        if (scanCode && GetKeyNameTextW((LONG) ((scanCode & 0xFF) << 16 | (extended ? 1 << 24 : 0)), buf, 64) > 0) {
+            name = buf;
+        }
+    }
+    return modifiersToString(hotkey.modifiers) + name;
 }
 
 std::optional<Hotkey> parseHotkey(const std::wstring &str) {
@@ -133,27 +149,4 @@ std::optional<Hotkey> parseHotkey(const std::wstring &str) {
     if (!vk) return std::nullopt;
     hotkey.vk = *vk;
     return hotkey;
-}
-
-Hotkey hotkeyFromControlValue(WORD value) {
-    UINT vk = LOBYTE(value);
-    BYTE flags = HIBYTE(value);
-    if (vk == 0 || vk == VK_BACK || vk == VK_DELETE) return Hotkey{};
-
-    Hotkey hotkey;
-    hotkey.vk = vk;
-    if (flags & HOTKEYF_CONTROL) hotkey.modifiers |= MOD_CONTROL;
-    if (flags & HOTKEYF_ALT) hotkey.modifiers |= MOD_ALT;
-    if (flags & HOTKEYF_SHIFT) hotkey.modifiers |= MOD_SHIFT;
-    return hotkey;
-}
-
-WORD hotkeyToControlValue(const Hotkey &hotkey) {
-    if (hotkey.empty()) return 0;
-
-    BYTE flags = 0;
-    if (hotkey.modifiers & MOD_CONTROL) flags |= HOTKEYF_CONTROL;
-    if (hotkey.modifiers & MOD_ALT) flags |= HOTKEYF_ALT;
-    if (hotkey.modifiers & MOD_SHIFT) flags |= HOTKEYF_SHIFT;
-    return MAKEWORD(hotkey.vk, flags);
 }

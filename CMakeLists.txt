@@ -55,6 +55,7 @@ add_library(trgkASIOCore STATIC
         Source/utils/clampSample.cpp
         Source/utils/volumeRAII.cpp
         Source/utils/Hotkey.cpp
+        Source/utils/HotkeyBox.cpp
         Source/utils/DialogLayout.cpp
         Source/utils/LayoutDialog.cpp
         Source/utils/VisualStyles.cpp
@@ -94,7 +95,7 @@ target_include_directories(trgkASIOCore PUBLIC
         Source/include
         Source/tracy/public
         )
-target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib uxtheme.lib ksuser.lib)
+target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib uxtheme.lib imm32.lib ksuser.lib)
 if (TRACY_ENABLE)
     target_link_libraries(trgkASIOCore PUBLIC Tracy::TracyClient)
 endif ()
@@ -141,6 +142,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/utils/w32StringGetter.cpp
             Source/pref/UserPref.cpp
             Source/utils/Hotkey.cpp
+            Source/utils/HotkeyBox.cpp
             Source/utils/DialogLayout.cpp
             Source/utils/LayoutDialog.cpp
             Source/utils/VisualStyles.cpp
@@ -154,7 +156,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/pref/DeviceList.cpp
             Source/pref/DevicePickerDialog.cpp
     )
-    target_link_libraries(Configurator PRIVATE comctl32.lib uxtheme.lib)
+    target_link_libraries(Configurator PRIVATE comctl32.lib uxtheme.lib imm32.lib)
     target_include_directories(Configurator PRIVATE
             Source/include
     )

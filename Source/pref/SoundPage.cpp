@@ -19,6 +19,7 @@
 
 #include "SoundPage.h"
 #include "DevicePickerDialog.h"
+#include "../utils/HotkeyBox.h"
 #include "../utils/WASAPIUtils.h"
 #include <windowsx.h>
 
@@ -84,15 +85,10 @@ void SoundPage::build() {
     layout().label(hotkeyRow, str(IDS_RESET_HOTKEY), {});
     DialogLayout::Options hotkey;
     hotkey.gap = 16;
-    layout().checkbox(hotkeyRow, IDC_RESET_HOTKEY_WIN, L"Win +", hotkey);
-    hotkey.gap = 4;
-    hotkey.width = 150;
-    layout().field(hotkeyRow, IDC_RESET_HOTKEY, HOTKEY_CLASSW, 0, hotkey);
+    hotkey.width = 180;
+    auto hHotkey = layout().field(hotkeyRow, IDC_RESET_HOTKEY, WC_EDITW, ES_AUTOHSCROLL, hotkey);
     layout().note(root, str(IDS_RESET_HOTKEY_NOTE), close);
-
-    SendDlgItemMessage(hWnd(), IDC_RESET_HOTKEY, HKM_SETHOTKEY, hotkeyToControlValue(pref.resetHotkey), 0);
-    CheckDlgButton(hWnd(), IDC_RESET_HOTKEY_WIN,
-                   (pref.resetHotkey.modifiers & MOD_WIN) ? BST_CHECKED : BST_UNCHECKED);
+    makeHotkeyBox(hHotkey, &_resetHotkey, str(IDS_HOTKEY_NONE));
 
     updateConnection();
 }
@@ -220,16 +216,6 @@ void SoundPage::onCommand(int id, int code) {
             updateLoopbackControls();
             break;
 
-        case IDC_RESET_HOTKEY:
-            // Show Backspace and Delete as "None" right away.
-            if (code == EN_CHANGE) {
-                auto value = (WORD) SendMessage(item(IDC_RESET_HOTKEY), HKM_GETHOTKEY, 0, 0);
-                if (value != 0 && hotkeyFromControlValue(value).empty()) {
-                    SendMessage(item(IDC_RESET_HOTKEY), HKM_SETHOTKEY, 0, 0);
-                }
-            }
-            break;
-
         default:;
     }
 }
@@ -256,10 +242,6 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
         pref->autoChangeOutputToLoopback = IsDlgButtonChecked(hWnd(), IDC_REDIRECT_AUDIO) == BST_CHECKED;
     }
 
-    auto hotkeyValue = (WORD) SendMessage(item(IDC_RESET_HOTKEY), HKM_GETHOTKEY, 0, 0);
-    pref->resetHotkey = hotkeyFromControlValue(hotkeyValue);
-    if (!pref->resetHotkey.empty() && IsDlgButtonChecked(hWnd(), IDC_RESET_HOTKEY_WIN) == BST_CHECKED) {
-        pref->resetHotkey.modifiers |= MOD_WIN;
-    }
+    pref->resetHotkey = _resetHotkey;
     return {};
 }

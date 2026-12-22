@@ -32,6 +32,7 @@
 #include "../pref/UserPrefGUI.h"
 #include "../utils/w32StringGetter.h"
 #include "../utils/dpiRaii.h"
+#include "../utils/HotkeyBox.h"
 #include "../utils/raiiUtils.h"
 
 extern HINSTANCE g_hInstDLL;
@@ -349,6 +350,8 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
 
         case WM_HOTKEY: {
             if (wParam == RESET_HOTKEY_ID) {
+                // Pressed to be entered in the settings window, not to reset.
+                if (enterHotkey(GetFocus(), Hotkey{LOWORD(lParam), HIWORD(lParam)})) return 0;
                 auto p = reinterpret_cast<MessageWindowImpl *>(GetWindowLongPtr(hWnd, 0));
                 p->callHandler(&MessageWindowImpl::_onResetHotkey);
                 return 0;

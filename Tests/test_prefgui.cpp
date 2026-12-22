@@ -31,6 +31,7 @@
 
 #include <Windows.h>
 #include <CommCtrl.h>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -380,12 +381,42 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
     }
 }
 
-TEST_CASE("The hotkey keeps its Win modifier apart from the key", "[prefgui]") {
+TEST_CASE("The hotkey box takes the pressed keys, with the Win key", "[prefgui]") {
     PrefWindow window(kSettings);
-    click(window.hWnd, IDC_RESET_HOTKEY_WIN);
     auto hHotkey = findControl(window.hWnd, IDC_RESET_HOTKEY);
-    SendMessage(hHotkey, HKM_SETHOTKEY, MAKEWORD(VK_F9, HOTKEYF_CONTROL), 0);
-    REQUIRE(window.save()->resetHotkey == Hotkey{MOD_CONTROL, VK_F9});
+    SetFocus(hHotkey);
+    auto press = [&](std::vector<BYTE> modifiers, WPARAM vk) {
+        BYTE before[256], state[256] = {};
+        GetKeyboardState(before);
+        for (auto modifier: modifiers) state[modifier] = 0x80;
+        SetKeyboardState(state);
+        SendMessage(hHotkey, WM_KEYDOWN, vk, 0);
+        SetKeyboardState(before);
+        auto text = getWndText(hHotkey);
+        pause();
+        return text;
+    };
+    REQUIRE(getWndText(hHotkey) == L"Win+F12");
+    REQUIRE(press({VK_CONTROL, VK_LWIN}, 'K') == L"Ctrl+Win+K");
+    REQUIRE(press({VK_CONTROL}, VK_CONTROL) == L"Ctrl+");
+    SendMessage(hHotkey, WM_KEYUP, VK_CONTROL, 0);
+    REQUIRE(getWndText(hHotkey) == L"Ctrl+Win+K");
+    SendMessage(hHotkey, WM_CHAR, 'x', 0);
+    REQUIRE(getWndText(hHotkey) == L"Ctrl+Win+K");
+
+    SECTION("Saved") {
+        REQUIRE(window.save()->resetHotkey == Hotkey{MOD_CONTROL | MOD_WIN, 'K'});
+    }
+    SECTION("Cleared") {
+        REQUIRE(press({}, VK_BACK) == L"None");
+        REQUIRE(window.save()->resetHotkey.empty());
+    }
+    SECTION("Tab, Enter and Esc are left to the dialog") {
+        for (WPARAM vk: {VK_TAB, VK_RETURN, VK_ESCAPE}) {
+            MSG msg = {hHotkey, WM_KEYDOWN, vk};
+            REQUIRE(SendMessage(hHotkey, WM_GETDLGCODE, vk, (LPARAM) &msg) == 0);
+        }
+    }
 }
 
 TEST_CASE("The language applies after saving", "[prefgui]") {
@@ -400,33 +431,66 @@ TEST_CASE("The language applies after saving", "[prefgui]") {
     REQUIRE(getWndText(window.hWnd) == L"trgkASIO \uC124\uC815");
 }
 
-TEST_CASE("The window opened from the tray menu lists the connected devices", "[prefgui]") {
-    writeSettings(kSettings);
-    MessageWindow messageWindow;
+/** The settings window as the tray menu opens it, on the message window's own thread. */
+struct TrayPrefWindow {
+    TrayPrefWindow() {
+        writeSettings(kSettings);
+        messageWindow = std::make_unique<MessageWindow>();
 
-    // Another process, such as a running game, can have the same window.
+        // Another process, such as a running game, can have the same window.
+        DWORD threadId = 0, processId = 0;
+        do {
+            hMessageWindow = FindWindowEx(HWND_MESSAGE, hMessageWindow, TEXT("TrgkASIOMessageWindow"), nullptr);
+            REQUIRE(hMessageWindow);
+            threadId = GetWindowThreadProcessId(hMessageWindow, &processId);
+        } while (processId != GetCurrentProcessId());
+
+        SendMessage(hMessageWindow, WM_COMMAND, MENU_PREFERENCE, 0);
+        EnumThreadWindows(threadId, [](HWND hWnd, LPARAM lParam) -> BOOL {
+            if (getWndText(hWnd) != L"trgkASIO Preferences") return TRUE;
+            *reinterpret_cast<HWND *>(lParam) = hWnd;
+            return FALSE;
+        }, (LPARAM) &hWnd);
+        REQUIRE(hWnd);
+        pause();
+    }
+
+    std::unique_ptr<MessageWindow> messageWindow;
     HWND hMessageWindow = nullptr;
-    DWORD threadId = 0, processId = 0;
-    do {
-        hMessageWindow = FindWindowEx(HWND_MESSAGE, hMessageWindow, TEXT("TrgkASIOMessageWindow"), nullptr);
-        REQUIRE(hMessageWindow);
-        threadId = GetWindowThreadProcessId(hMessageWindow, &processId);
-    } while (processId != GetCurrentProcessId());
-
-    SendMessage(hMessageWindow, WM_COMMAND, MENU_PREFERENCE, 0);
     HWND hWnd = nullptr;
-    EnumThreadWindows(threadId, [](HWND hWnd, LPARAM lParam) -> BOOL {
-        if (getWndText(hWnd) != L"trgkASIO Preferences") return TRUE;
-        *reinterpret_cast<HWND *>(lParam) = hWnd;
-        return FALSE;
-    }, (LPARAM) &hWnd);
-    REQUIRE(hWnd);
-    pause();
+};
 
+TEST_CASE("The window opened from the tray menu lists the connected devices", "[prefgui]") {
+    TrayPrefWindow window;
     // Besides the devices, the default device and the saved one that isn't connected.
-    auto count = SendMessage(findControl(hWnd, IDC_MAIN_OUTPUT), CB_GETCOUNT, 0, 0);
-    click(hWnd, IDCANCEL);
+    auto count = SendMessage(findControl(window.hWnd, IDC_MAIN_OUTPUT), CB_GETCOUNT, 0, 0);
+    click(window.hWnd, IDCANCEL);
     REQUIRE(count == (LRESULT) getIMMDeviceList().size() + 2);
+}
+
+TEST_CASE("The registered hotkey can be entered again instead of resetting", "[prefgui]") {
+    TrayPrefWindow window;
+    std::atomic<int> resetCount = 0;
+    // Nothing is registered, so the test doesn't take a hotkey from the user.
+    window.messageWindow->setResetHotkey({}, [&] { resetCount++; });
+    auto pressRegistered = [&] {
+        SendMessage(window.hMessageWindow, WM_HOTKEY, 1, MAKELPARAM(MOD_CONTROL, VK_F12));
+        pause();
+    };
+
+    auto hHotkey = findControl(window.hWnd, IDC_RESET_HOTKEY);
+    SendMessage(hHotkey, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(5, 5));
+    SendMessage(hHotkey, WM_LBUTTONUP, 0, MAKELPARAM(5, 5));
+    pressRegistered();
+    REQUIRE(getWndText(hHotkey) == L"Ctrl+F12");
+    REQUIRE(resetCount == 0);
+
+    SendMessage(window.hWnd, WM_NEXTDLGCTL, (WPARAM) findControl(window.hWnd, IDC_MAIN_OUTPUT), TRUE);
+    pressRegistered();
+    REQUIRE(resetCount == 1);
+    click(window.hWnd, IDCANCEL);
+    // Before resetCount goes away.
+    window.messageWindow.reset();
 }
 
 TEST_CASE("Every string exists in both languages with the same placeholders", "[prefgui]") {
