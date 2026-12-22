@@ -24,6 +24,8 @@
 #include "../utils/homeDirFilePath.h"
 #include "../utils/logger.h"
 #include <spdlog/spdlog.h>
+#include <cstdio>
+#include <memory>
 
 using json = nlohmann::json;
 
@@ -48,7 +50,7 @@ std::optional<OutputBackend> outputBackendFromName(const std::string &name) {
 }
 
 UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
-    FILE *fp = homeDirFOpen(loadRelPath, TEXT("r"));
+    std::unique_ptr<FILE, decltype(&fclose)> fp(homeDirFOpen(loadRelPath, TEXT("r")), &fclose);
     auto ret = std::make_shared<UserPref>();
     if (!fp) {
         // use default
@@ -61,7 +63,7 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
     }
 
     try {
-        auto j = json::parse(fp);
+        auto j = json::parse(fp.get());
 
         ret->channelCount = j.value("channelCount", 2);
         if (!isValidChannelCount(ret->channelCount)) {
