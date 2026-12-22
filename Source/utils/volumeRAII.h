@@ -18,9 +18,9 @@ public:
 
     bool get(bool *currentMute, float *currentVolume) const;
 
-    void setMute(bool mute);
+    bool setMute(bool mute);
 
-    void setVolume(float newVolume);
+    bool setVolume(float newVolume);
 
     /**
      * Sets `event` whenever the volume or mute changes, including through this object.

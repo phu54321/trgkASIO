@@ -48,8 +48,7 @@ OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pre
     }
     openOtherOutputs(previous ? previous->_loopbackSource.get() : nullptr);
 
-    // The old sources go first: the old loopback source restores the Windows default
-    // that the new one records.
+    // Release the old capture client before opening the new one.
     previous = nullptr;
     openSources();
 }
@@ -61,6 +60,7 @@ OutputGraph::~OutputGraph() {
 }
 
 void OutputGraph::closeOutputs() {
+    if (_loopbackSource) _loopbackSource->stopRedirect();
     _outputs.clear();
     _mainOutput = nullptr;
 }
@@ -75,6 +75,11 @@ void OutputGraph::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
     // Outputs that haven't started (or have stopped) can't consume samples.
     for (auto &output: _outputs) {
         if (output && output->started()) output->pushSamples(buffer, hostTime);
+    }
+    // Opening a device doesn't guarantee it will start. Only wake the
+    // redirect worker when pushing to a started main output.
+    if (_loopbackSource && _mainOutput && _mainOutput->started()) {
+        _loopbackSource->onMainOutputStarted();
     }
 }
 
@@ -165,8 +170,7 @@ void OutputGraph::reopenMainOutput() {
 }
 
 void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSource) {
-    // While Redirect audio is on, the Windows default is the loopback device; "(default
-    // device)" means the default it replaced.
+    // Windows may still report the loopback device just after restoring the default.
     std::wstring defaultDeviceId;
     if (auto redirected = loopbackSource ? loopbackSource->redirectedDefaultDeviceId() : std::nullopt) {
         defaultDeviceId = *redirected;

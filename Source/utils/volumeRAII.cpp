@@ -96,8 +96,8 @@ bool VolumeRAII::get(bool *currentMute, float *currentVolume) const {
     return allSucceeded;
 }
 
-void VolumeRAII::setVolume(float newVolume) {
-    if (!_endpointVolume) return;
+bool VolumeRAII::setVolume(float newVolume) {
+    if (!_endpointVolume) return false;
 
     HRESULT hr;
 
@@ -106,10 +106,11 @@ void VolumeRAII::setVolume(float newVolume) {
     if (FAILED(hr)) {
         mainlog->warn("SetMasterVolumeLevelScalar failed: {:08X}", hr);
     }
+    return SUCCEEDED(hr);
 }
 
-void VolumeRAII::setMute(bool mute) {
-    if (!_endpointVolume) return;
+bool VolumeRAII::setMute(bool mute) {
+    if (!_endpointVolume) return false;
 
     HRESULT hr;
 
@@ -118,6 +119,7 @@ void VolumeRAII::setMute(bool mute) {
     if (FAILED(hr)) {
         mainlog->warn("SetMute failed: {:08X}", hr);
     }
+    return SUCCEEDED(hr);
 }
 
 bool VolumeRAII::notifyChanges(const std::shared_ptr<void> &event) {

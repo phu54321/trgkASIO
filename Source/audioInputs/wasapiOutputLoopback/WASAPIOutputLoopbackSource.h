@@ -51,17 +51,16 @@ public:
 
     void render(int64_t currentFrame, std::vector<std::vector<int32_t>> *outputBuffer) override;
 
-    /**
-     * The Windows default output device before this source redirected it to
-     * the loopback device, or std::nullopt if it doesn't redirect.
-     */
-    std::optional<std::wstring> redirectedDefaultDeviceId() const;
+    void onMainOutputStarted();
+    void stopRedirect();
+    // Read after stopRedirect() joins the worker, when resolving extra outputs.
+    std::optional<std::wstring> redirectedDefaultDeviceId() const { return _previousDefault; }
 
 private:
     void _fetchThreadProc();
 
     /** Keeps the loopback device muted and copies its volume to the main output. */
-    void _volumeSyncThreadProc();
+    void _volumeSyncThreadProc(IMMDevicePtr mainDevice);
 
     std::unique_ptr<std::thread> _fetchThread;
     std::unique_ptr<std::thread> _volumeSyncThread;
@@ -70,12 +69,9 @@ private:
     IMMDevicePtr _pSourceDevice;
     std::wstring _pSourceDeviceId;
 
-    struct OutputInterceptData {
-        std::wstring _prevOutputDeviceId;
-        std::unique_ptr<VolumeRAII> _mainDeviceVolume;
-        std::unique_ptr<VolumeRAII> _sourceDeviceVolume;
-    };
-    std::unique_ptr<OutputInterceptData> _interceptData;
+    std::optional<std::wstring> _previousDefault;
+    bool _redirectPending = false;
+    std::atomic<bool> _stopRedirect = false;
     // Wakes _volumeSyncThread when the loopback device's volume or mute changes, and to stop.
     std::shared_ptr<void> _volumeEvent;
 
