@@ -21,6 +21,7 @@
 #include <queue>
 #include <set>
 #include <shellapi.h>
+#include <tuple>
 #include "MessageWindow.h"
 #include "../utils/logger.h"
 #include "../utils/AppException.h"
@@ -64,8 +65,8 @@ private:
     std::function<void()> _onReset;
     std::function<void()> _onResetHotkey;
     tstring _tooltip;
-    tstring _notificationTitle;
-    tstring _notificationMessage;
+    // Title and message, waiting for the message window thread.
+    std::queue<std::pair<tstring, tstring>> _notifications;
     // GetTickCount64() at which each title was last shown.
     std::map<tstring, ULONGLONG> _notificationShownAt;
 
@@ -256,8 +257,7 @@ void MessageWindowImpl::showTrayNotification(const tstring &title, const tstring
             return;
         }
         _notificationShownAt[title] = now;
-        _notificationTitle = title;
-        _notificationMessage = message;
+        _notifications.emplace(title, message);
     }
     PostMessage(_hWnd, WM_USER_SHOW_NOTIFICATION, 0, 0);
 }
@@ -335,8 +335,9 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
             tstring title, message;
             {
                 std::lock_guard lock(p->_mutex);
-                title = p->_notificationTitle;
-                message = p->_notificationMessage;
+                if (p->_notifications.empty()) return 0;
+                std::tie(title, message) = std::move(p->_notifications.front());
+                p->_notifications.pop();
             }
             ::showTrayNotification(hWnd, title.c_str(), message.c_str());
             return 0;
