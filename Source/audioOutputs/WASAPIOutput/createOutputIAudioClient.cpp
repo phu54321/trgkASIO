@@ -66,7 +66,7 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
     }
     auto pAudioClient = make_autorelease(pAudioClient_);
 
-    WAVEFORMATEX *closestMatch;
+    WAVEFORMATEX *closestMatch = nullptr;
     hr = pAudioClient->IsFormatSupported(shareMode, pWaveFormat, &closestMatch);
     if (FAILED(hr)) {
         mainlog->error(L"{} pAudioClient->IsFormatSupported failed: 0x{:08X}", deviceId, (uint32_t) hr);
@@ -76,6 +76,8 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
         }
         return nullptr;
     }
+    // Set when the result is S_FALSE.
+    CoTaskMemFree(closestMatch);
 
     REFERENCE_TIME bufferDuration;
     if (mode == WASAPIMode::Exclusive && exclusivePeriod > 0) {
