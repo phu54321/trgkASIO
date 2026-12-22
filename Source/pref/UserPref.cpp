@@ -49,6 +49,24 @@ std::optional<OutputBackend> outputBackendFromName(const std::string &name) {
     return std::nullopt;
 }
 
+const char *uiLanguageName(UiLanguage language) {
+    switch (language) {
+        case UiLanguage::Korean:
+            return "ko";
+        case UiLanguage::English:
+            return "en";
+        default:
+            return "auto";
+    }
+}
+
+std::optional<UiLanguage> uiLanguageFromName(const std::string &name) {
+    for (auto language: {UiLanguage::Auto, UiLanguage::Korean, UiLanguage::English}) {
+        if (name == uiLanguageName(language)) return language;
+    }
+    return std::nullopt;
+}
+
 UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
     std::unique_ptr<FILE, decltype(&fclose)> fp(homeDirFOpen(loadRelPath, TEXT("r")), &fclose);
     auto ret = std::make_shared<UserPref>();
@@ -64,6 +82,13 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
 
     try {
         auto j = json::parse(fp.get());
+
+        auto languageName = j.value("language", "auto");
+        if (auto language = uiLanguageFromName(languageName)) {
+            ret->language = *language;
+        } else {
+            mainlog->warn("Unknown language \"{}\", using auto", languageName);
+        }
 
         ret->channelCount = j.value("channelCount", 2);
         if (!isValidChannelCount(ret->channelCount)) {
@@ -140,6 +165,7 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
 
     json j;
 
+    j["language"] = uiLanguageName(pref->language);
     j["channelCount"] = pref->channelCount;
     switch (pref->logLevel) {
         case spdlog::level::trace:

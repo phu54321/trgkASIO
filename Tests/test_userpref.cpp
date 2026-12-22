@@ -28,6 +28,13 @@ TEST_CASE("Output backend names round trip", "[userpref]") {
     REQUIRE_FALSE(outputBackendFromName(""));
 }
 
+TEST_CASE("Language names round trip", "[userpref]") {
+    for (auto language: {UiLanguage::Auto, UiLanguage::Korean, UiLanguage::English}) {
+        REQUIRE(uiLanguageFromName(uiLanguageName(language)) == language);
+    }
+    REQUIRE_FALSE(uiLanguageFromName("jp"));
+}
+
 TEST_CASE("Per-device settings match the ID before the friendly name", "[userpref]") {
     std::map<std::wstring, int> settings{{L"{id}", 1}, {L"Speakers", 2}};
     REQUIRE(*findDeviceSetting(settings, L"{id}", L"Speakers") == 1);

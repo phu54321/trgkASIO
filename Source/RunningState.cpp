@@ -80,6 +80,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
+    setUiLanguage(_pref->language);
 }
 
 void RunningState::start() {
@@ -142,6 +143,7 @@ std::unique_ptr<OutputGraph> RunningState::hardReset(std::unique_ptr<OutputGraph
     }
     mainlog->set_level(_pref->logLevel);
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
+    setUiLanguage(_pref->language);
 
     auto graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, std::move(previous));
     updateTrayTooltip(*graph, std::nullopt);

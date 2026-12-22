@@ -17,6 +17,7 @@
 //
 
 #include "w32StringGetter.h"
+#include <atomic>
 #include <vector>
 
 std::wstring getWndText(HWND hWnd) {
@@ -40,10 +41,18 @@ void selectComboText(HWND hCombo, const std::wstring &text) {
     SendMessageW(hCombo, CB_SETCURSEL, index, 0);
 }
 
+static std::atomic<UiLanguage> g_uiLanguage = UiLanguage::Auto;
+
+void setUiLanguage(UiLanguage language) {
+    g_uiLanguage = language;
+}
+
 // LoadString would follow the thread's language, which the host can change, and
 // its fallback for other languages isn't always English.
 std::wstring getResourceString(HINSTANCE hInstance, UINT stringID) {
-    bool korean = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_KOREAN;
+    UiLanguage setting = g_uiLanguage;
+    bool korean = setting == UiLanguage::Auto ? PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_KOREAN
+                                              : setting == UiLanguage::Korean;
     auto language = korean ? MAKELANGID(LANG_KOREAN, SUBLANG_KOREAN)
                            : MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
 

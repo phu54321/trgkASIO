@@ -28,6 +28,7 @@
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include "../utils/Hotkey.h"
+#include "../utils/w32StringGetter.h"
 
 // Valid range for UserPref::channelCount. The upper bound keeps the WASAPI
 // channel mask `(1 << channelCount) - 1` well-defined and matches 7.1 layouts.
@@ -50,7 +51,15 @@ const char *outputBackendName(OutputBackend backend);
 
 std::optional<OutputBackend> outputBackendFromName(const std::string &name);
 
+/** "auto", "ko" or "en". */
+const char *uiLanguageName(UiLanguage language);
+
+std::optional<UiLanguage> uiLanguageFromName(const std::string &name);
+
 struct UserPref {
+    // Language of the settings window and the tray menu.
+    UiLanguage language = UiLanguage::Auto;
+
     int channelCount = 2;
     spdlog::level::level_enum logLevel = spdlog::level::info;
 
