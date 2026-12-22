@@ -40,8 +40,18 @@ void selectComboText(HWND hCombo, const std::wstring &text) {
     SendMessageW(hCombo, CB_SETCURSEL, index, 0);
 }
 
+// LoadString would follow the thread's language, which the host can change, and
+// its fallback for other languages isn't always English.
 std::wstring getResourceString(HINSTANCE hInstance, UINT stringID) {
-    const wchar_t *str;
-    int stringLength = LoadStringW(hInstance, stringID, (LPWSTR) &str, 0);
-    return {str, str + stringLength};
+    bool korean = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_KOREAN;
+    auto language = korean ? MAKELANGID(LANG_KOREAN, SUBLANG_KOREAN)
+                           : MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
+
+    // Strings are stored in blocks of 16, each a length and its characters.
+    auto hResource = FindResourceExW(hInstance, (LPCWSTR) RT_STRING, MAKEINTRESOURCEW(stringID / 16 + 1), language);
+    if (!hResource) return {};
+    auto str = (const wchar_t *) LockResource(LoadResource(hInstance, hResource));
+    if (!str) return {};
+    for (UINT i = 0; i < stringID % 16; i++) str += 1 + *str;
+    return {str + 1, str + 1 + *str};
 }

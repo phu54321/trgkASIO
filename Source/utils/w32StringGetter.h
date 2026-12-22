@@ -29,6 +29,7 @@ std::wstring getWndText(HWND hWnd);
 /** Selects `text` in a combo box, adding it as the last item if it isn't there. */
 void selectComboText(HWND hCombo, const std::wstring &text);
 
+/** Reads the string table: Korean if Windows displays Korean, English otherwise. */
 std::wstring getResourceString(HINSTANCE hInstance, UINT stringID);
 
 #define ComboBox_GetWString(hDlgItem, id) getDlgText(hDlgItem, id, CB_GETLBTEXTLEN, CB_GETLBTEXT)

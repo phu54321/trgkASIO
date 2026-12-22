@@ -142,13 +142,22 @@ FONT 8, "Ms Shell Dlg"
 //
 // String Table resources
 //
-LANGUAGE LANG_NEUTRAL, SUBLANG_SYS_DEFAULT
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 STRINGTABLE
 {
     IDS_MENU                      "Menu"
     IDS_ABOUT                     "About"
     IDS_PREFERENCE                "Preference"
     IDS_RESET_OUTPUT              "Reset output (reopen devices)"
+}
+
+LANGUAGE LANG_KOREAN, SUBLANG_KOREAN
+STRINGTABLE
+{
+    IDS_MENU                      "메뉴"
+    IDS_ABOUT                     "정보"
+    IDS_PREFERENCE                "설정"
+    IDS_RESET_OUTPUT              "출력 리셋 (장치 다시 열기)"
 }
 
 
