@@ -18,6 +18,8 @@
 
 
 #include "AdvancedPage.h"
+#include "../utils/logger.h"
+#include <shellapi.h>
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/fmt/xchar.h>
 #include <windowsx.h>
@@ -72,11 +74,19 @@ void AdvancedPage::build() {
 
     /// Old logs
     layout().label(root, str(IDS_OLD_LOG_COUNT), section);
-    auto hOldLogs = layout().field(layout().row(root, close), IDC_OLD_LOG_COUNT, WC_EDITW,
-                                   ES_NUMBER | ES_AUTOHSCROLL, number);
+    auto oldLogRow = layout().row(root, close);
+    auto hOldLogs = layout().field(oldLogRow, IDC_OLD_LOG_COUNT, WC_EDITW, ES_NUMBER | ES_AUTOHSCROLL, number);
+    layout().button(oldLogRow, IDB_OPEN_LOG_FOLDER, str(IDS_OPEN_LOG_FOLDER), {});
     layout().note(root, str(IDS_OLD_LOG_COUNT_NOTE), close);
     Edit_LimitText(hOldLogs, 2);
     SetDlgItemInt(hWnd(), IDC_OLD_LOG_COUNT, pref.oldLogCount, FALSE);
+}
+
+void AdvancedPage::onCommand(int id, int code) {
+    if (id != IDB_OPEN_LOG_FOLDER || code != BN_CLICKED) return;
+    auto folder = logFilePath().parent_path();
+    auto result = (INT_PTR) ShellExecuteW(hWnd(), nullptr, folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (result <= 32) mainlog->error("Cannot open the log folder (error {})", result);
 }
 
 std::wstring AdvancedPage::apply(UserPref *pref, HWND *hInvalid) {

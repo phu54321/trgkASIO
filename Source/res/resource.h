@@ -31,6 +31,7 @@
 #define IDC_CHANNEL_COUNT                       40016
 #define IDC_LOGLEVEL                            40017
 #define IDC_OLD_LOG_COUNT                       40018
+#define IDB_OPEN_LOG_FOLDER                     40019
 
 // Strings
 #define IDS_MENU                                40000
@@ -93,3 +94,5 @@
 #define IDS_OLD_LOG_COUNT                       40057
 #define IDS_OLD_LOG_COUNT_NOTE                  40058
 #define IDS_ERROR_OLD_LOG_COUNT                 40059
+#define IDS_VIEW_LOG                            40060
+#define IDS_OPEN_LOG_FOLDER                     40061

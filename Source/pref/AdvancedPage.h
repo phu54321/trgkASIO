@@ -31,6 +31,8 @@ public:
 
 protected:
     void build() override;
+
+    void onCommand(int id, int code) override;
 };
 
 #endif //TRGKASIO_ADVANCEDPAGE_H

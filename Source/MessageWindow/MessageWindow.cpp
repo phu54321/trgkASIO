@@ -304,6 +304,19 @@ static void registerResetHotkey(HWND hWnd, const Hotkey &hotkey) {
 
 const int MENU_ABOUT = 0x103;
 const int MENU_RESET = 0x104;
+const int MENU_VIEW_LOG = 0x105;
+
+static void viewLog() {
+    mainlog->flush();
+    auto path = logFilePath();
+    auto result = (INT_PTR) ShellExecuteW(nullptr, nullptr, path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (result == SE_ERR_NOASSOC) {
+        // No program is set to open .log files.
+        auto quoted = L"\"" + path.wstring() + L"\"";
+        result = (INT_PTR) ShellExecuteW(nullptr, nullptr, L"notepad.exe", quoted.c_str(), nullptr, SW_SHOWNORMAL);
+    }
+    if (result <= 32) mainlog->error("Cannot open the log file (error {})", result);
+}
 
 
 LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -369,6 +382,8 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                     AppendMenuW(hMenu, MF_STRING, MENU_ABOUT, getResourceString(hInstance, IDS_ABOUT).c_str());
                     AppendMenuW(hMenu, MF_STRING, MENU_PREFERENCE,
                                 getResourceString(hInstance, IDS_PREFERENCE).c_str());
+                    AppendMenuW(hMenu, MF_STRING, MENU_VIEW_LOG,
+                                getResourceString(hInstance, IDS_VIEW_LOG).c_str());
                     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
                     AppendMenuW(hMenu, MF_STRING, MENU_RESET,
                                 getResourceString(hInstance, IDS_RESET_OUTPUT).c_str());
@@ -410,6 +425,9 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                 if (!hDlg) return 0;
                 ShowWindow(hDlg, SW_SHOW);
                 p->_hDlgSet.insert(hDlg);
+                return 0;
+            } else if (wmId == MENU_VIEW_LOG) {
+                viewLog();
                 return 0;
             } else if (wmId == MENU_RESET) {
                 p->callHandler(&MessageWindowImpl::_onReset);
