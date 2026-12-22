@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Hyunwoo Park
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "catch.hpp"
-#include "../Source/utils/atomicSave.h"
+#include "../catch.hpp"
+#include "utils/atomicSave.h"
 #include <fstream>
 
 namespace fs = std::filesystem;

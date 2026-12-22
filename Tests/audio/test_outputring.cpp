@@ -16,8 +16,8 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "catch.hpp"
-#include "../Source/audioOutputs/OutputRing.h"
+#include "../catch.hpp"
+#include "audioOutputs/OutputRing.h"
 
 namespace {
     const std::vector<std::vector<int32_t>> kBlock{{1, 2, 3, 4}, {5, 6, 7, 8}};

@@ -17,8 +17,8 @@
 //
 
 
-#include "catch.hpp"
-#include "../Source/utils/RingBuffer.h"
+#include "../catch.hpp"
+#include "utils/RingBuffer.h"
 
 TEST_CASE("Ringbuffer push", "[ring_buffer]") {
     RingBuffer<int> rb(10);

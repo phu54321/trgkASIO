@@ -17,8 +17,8 @@
 //
 
 
-#include "catch.hpp"
-#include "../Source/utils/DialogLayout.h"
+#include "../catch.hpp"
+#include "utils/DialogLayout.h"
 #include <CommCtrl.h>
 
 namespace {

@@ -16,12 +16,12 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "catch.hpp"
+#include "../catch.hpp"
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
-#include "../Source/utils/logger.h"
+#include "utils/logger.h"
 
 namespace {
     /** A temporary folder of files, given and compared as name to content. */

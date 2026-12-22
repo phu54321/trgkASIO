@@ -16,8 +16,8 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "catch.hpp"
-#include "../Source/utils/Hotkey.h"
+#include "../catch.hpp"
+#include "utils/Hotkey.h"
 
 TEST_CASE("Hotkey formats to string", "[hotkey]") {
     REQUIRE(hotkeyToString(Hotkey{}) == L"");

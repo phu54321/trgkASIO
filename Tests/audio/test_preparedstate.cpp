@@ -16,9 +16,9 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "catch.hpp"
-#include "../Source/PreparedState.h"
-#include "../Source/utils/logger.h"
+#include "../catch.hpp"
+#include "PreparedState.h"
+#include "utils/logger.h"
 #include <algorithm>
 #include <cmath>
 
