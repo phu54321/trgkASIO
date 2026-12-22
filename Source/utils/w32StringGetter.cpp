@@ -34,6 +34,12 @@ std::wstring getDlgText(HWND hDlgItem, int id, UINT getLengthMsg, UINT getTextMs
     return v.data();
 }
 
+void selectComboText(HWND hCombo, const std::wstring &text) {
+    auto index = SendMessageW(hCombo, CB_FINDSTRINGEXACT, (WPARAM) -1, (LPARAM) text.c_str());
+    if (index == CB_ERR) index = SendMessageW(hCombo, CB_ADDSTRING, 0, (LPARAM) text.c_str());
+    SendMessageW(hCombo, CB_SETCURSEL, index, 0);
+}
+
 std::wstring getResourceString(HINSTANCE hInstance, UINT stringID) {
     const wchar_t *str;
     int stringLength = LoadStringW(hInstance, stringID, (LPWSTR) &str, 0);

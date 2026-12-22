@@ -83,7 +83,7 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 auto hRedirectAudio = GetDlgItem(hWnd, IDC_REDIRECT_AUDIO);
                 EnableWindow(hRedirectAudio, TRUE);
                 Button_SetCheck(hRedirectAudio, pref->autoChangeOutputToLoopback ? BST_CHECKED : BST_UNCHECKED);
-                SetWindowTextW(hLoopbackInputDeviceList, pref->loopbackInputDevice.c_str());
+                selectComboText(hLoopbackInputDeviceList, pref->loopbackInputDevice);
                 EnableWindow(hLoopbackInputDeviceList, TRUE);
             }
 
@@ -141,15 +141,16 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                         }
 
                         ///
-                        auto clapGain = GetDlgItemInt(hWnd, IDC_CLAP_GAIN, &success, FALSE) / 100.0;
-                        if (!success) break;
-                        if (clapGain < 0) clapGain = 0;
-                        if (clapGain > 1) clapGain = 1;
-                        pref->clapGain = clapGain;
+                        // An empty box reads as 0.
+                        pref->clapGain = GetDlgItemInt(hWnd, IDC_CLAP_GAIN, nullptr, FALSE) / 100.0;
 
                         if (IsDlgButtonChecked(hWnd, IDC_LOOPBACK_INPUT_TOGGLE) == BST_CHECKED) {
                             auto hLoopbackInputDeviceList = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_DEVICE);
                             pref->loopbackInputDevice = getWndText(hLoopbackInputDeviceList);
+                            if (pref->loopbackInputDevice.empty()) {
+                                errorMessage = TEXT("Select a loopback input device.");
+                                break;
+                            }
                             pref->autoChangeOutputToLoopback = (IsDlgButtonChecked(hWnd, IDC_REDIRECT_AUDIO) == BST_CHECKED);
                         } else {
                             pref->loopbackInputDevice = L"";
@@ -161,6 +162,10 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                         pref->deviceIdList.clear();
                         auto hOutputDeviceList = GetDlgItem(hWnd, IDC_OUTPUT_DEVICE_LIST);
                         int lbCount = SendMessage(hOutputDeviceList, LB_GETCOUNT, 0, 0);
+                        if (lbCount <= 0) {
+                            errorMessage = TEXT("Add at least one output device.");
+                            break;
+                        }
                         for (int i = 0; i < lbCount; i++) {
                             pref->deviceIdList.push_back(ListBox_GetWString(hOutputDeviceList, i));
                         }
@@ -192,6 +197,20 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 case IDCANCEL:
                     DestroyWindow(hWnd);
                     break;
+
+                case IDC_CLAP_GAIN: {
+                    if (HIWORD(wParam) == EN_CHANGE) {
+                        BOOL valid;
+                        auto percent = GetDlgItemInt(hWnd, IDC_CLAP_GAIN, &valid, FALSE);
+                        // A number too large to parse is not valid either.
+                        bool tooLarge = !valid && GetWindowTextLength(GetDlgItem(hWnd, IDC_CLAP_GAIN)) > 0;
+                        if (percent > 100 || tooLarge) {
+                            SetDlgItemInt(hWnd, IDC_CLAP_GAIN, 100, FALSE);
+                            SendDlgItemMessage(hWnd, IDC_CLAP_GAIN, EM_SETSEL, 3, 3);
+                        }
+                    }
+                    break;
+                }
 
                 case IDC_RESET_HOTKEY: {
                     // Show Backspace and Delete as "None" right away.

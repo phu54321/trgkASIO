@@ -57,7 +57,7 @@ struct BackendOverrideEntry {
 static LPCWSTR listSeparator = L"----------------";
 
 // Settings are saved by device ID, as two devices can share a name and a name
-// can change. Text that matches no connected device is kept as typed.
+// can change. The key of a device that is not connected is kept as it is.
 static std::wstring resolveDeviceKey(const BackendOverrideEntry *entry, HWND hDeviceList) {
     auto text = getWndText(hDeviceList);
     auto curSel = ComboBox_GetCurSel(hDeviceList);
@@ -107,8 +107,8 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
             auto known = std::find(ids.begin(), ids.end(), entryPtr->setting.deviceId);
             if (known != ids.end()) {
                 ComboBox_SetCurSel(hDeviceList, known - ids.begin());
-            } else {
-                SetDlgItemTextW(hWnd, IDC_DEVICE, entryPtr->setting.deviceId.c_str());
+            } else if (!entryPtr->setting.deviceId.empty()) {
+                selectComboText(hDeviceList, entryPtr->setting.deviceId);
             }
 
             SendMessageW(hWnd, WM_COMMAND, MAKEWPARAM(IDC_DEVICE, CBN_EDITUPDATE), (LPARAM) hDeviceList);
@@ -168,8 +168,14 @@ static INT_PTR CALLBACK DlgPromptOutputOverrideEntry(HWND hWnd, UINT uMsg, WPARA
                 case IDOK: {
                     auto entryPtr = (BackendOverrideEntry *) GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
+                    auto deviceKey = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
+                    if (deviceKey.empty()) {
+                        MessageBox(hWnd, TEXT("Select a device."), TEXT("ERROR"), MB_OK);
+                        return TRUE;
+                    }
+
                     auto &setting = entryPtr->setting;
-                    setting.deviceId = resolveDeviceKey(entryPtr, GetDlgItem(hWnd, IDC_DEVICE));
+                    setting.deviceId = deviceKey;
                     setting.backend = (OutputBackend) ComboBox_GetCurSel(GetDlgItem(hWnd, IDC_OUTPUT_BACKEND));
                     entryPtr->deviceList.clear();
 

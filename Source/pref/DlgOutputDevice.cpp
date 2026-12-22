@@ -59,7 +59,8 @@ static INT_PTR CALLBACK DlgUserPrefOutputDeviceProc(HWND hWnd, UINT uMsg, WPARAM
                 SendMessageW(hDeviceList, CB_ADDSTRING, 0, (LPARAM) c.c_str());
             }
 
-            SetWindowTextW(hDeviceList, deviceNameBuffer->c_str());
+            // A device that is not connected is still listed, so it can be kept.
+            if (!deviceNameBuffer->empty()) selectComboText(hDeviceList, *deviceNameBuffer);
 
             return FALSE;
         }
@@ -85,7 +86,7 @@ static INT_PTR CALLBACK DlgUserPrefOutputDeviceProc(HWND hWnd, UINT uMsg, WPARAM
                         *deviceNameBuffer = deviceSelected;
                         EndDialog(hWnd, TRUE);
                     } else {
-                        EndDialog(hWnd, FALSE);
+                        MessageBox(hWnd, TEXT("Select a device."), TEXT("ERROR"), MB_OK);
                     }
                     return TRUE;
                 }
