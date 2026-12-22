@@ -19,11 +19,17 @@
 #include "catch.hpp"
 #include "../Source/RunningState.h"
 #include "../Source/MixLevel.h"
+#include "../Source/audioInputs/wasapiOutputLoopback/OutputRedirect.h"
 #include <cstdint>
 #include <limits>
 
 TEST_CASE("A missing Windows default output has no device ID", "[loopback]") {
     REQUIRE(getDeviceId(nullptr).empty());
+}
+
+TEST_CASE("A redirect can close before the main output starts", "[loopback]") {
+    // Without a start signal the worker must exit without touching either device.
+    REQUIRE_NOTHROW(OutputRedirect(nullptr, nullptr));
 }
 
 TEST_CASE("hostToMixLevel scales full scale to 15/16 of the mix full scale", "[mixlevel]") {

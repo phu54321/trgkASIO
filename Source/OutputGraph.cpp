@@ -20,6 +20,7 @@
 #include <Audioclient.h>
 #include "MessageWindow/MessageWindow.h"
 #include "audioInputs/AudioSource.h"
+#include "audioInputs/wasapiOutputLoopback/OutputRedirect.h"
 #include "audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.h"
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
 #include "audioOutputs/Direct/DirectOutput.h"
@@ -46,7 +47,7 @@ OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pre
         _mainOutput = openMainOutput(config.mainDevice);
         _outputs.push_back(_mainOutput);
     }
-    openOtherOutputs(previous ? previous->_loopbackSource.get() : nullptr);
+    openOtherOutputs();
 
     // Release the old capture client before opening the new one.
     previous = nullptr;
@@ -55,12 +56,10 @@ OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pre
 
 OutputGraph::~OutputGraph() {
     closeOutputs();
-    _sources.clear();
-    _loopbackSource = nullptr;
 }
 
 void OutputGraph::closeOutputs() {
-    if (_loopbackSource) _loopbackSource->stopRedirect();
+    _redirect.reset();
     _outputs.clear();
     _mainOutput = nullptr;
 }
@@ -78,8 +77,8 @@ void OutputGraph::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
     }
     // Opening a device doesn't guarantee it will start. Only wake the
     // redirect worker when pushing to a started main output.
-    if (_loopbackSource && _mainOutput && _mainOutput->started()) {
-        _loopbackSource->onMainOutputStarted();
+    if (_redirect && _mainOutput && _mainOutput->started()) {
+        _redirect->onMainOutputStarted();
     }
 }
 
@@ -169,14 +168,8 @@ void OutputGraph::reopenMainOutput() {
     _outputs.push_back(_mainOutput);
 }
 
-void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSource) {
-    // Windows may still report the loopback device just after restoring the default.
-    std::wstring defaultDeviceId;
-    if (auto redirected = loopbackSource ? loopbackSource->redirectedDefaultDeviceId() : std::nullopt) {
-        defaultDeviceId = *redirected;
-    } else if (auto defaultDevice = getDefaultOutputDevice()) {
-        defaultDeviceId = getDeviceId(defaultDevice);
-    }
+void OutputGraph::openOtherOutputs() {
+    auto defaultDeviceId = getDeviceId(getDefaultOutputDevice());
 
     std::vector<std::wstring> targets;
     if (_pref->deviceIdList.size() > 1) {
@@ -237,11 +230,13 @@ void OutputGraph::openSources() {
                     if (redirect != _pref->autoChangeOutputToLoopback) {
                         mainlog->warn("[OutputGraph] Main output is off. Leaving the Windows default output as is.");
                     }
-                    _loopbackSource = std::make_shared<WASAPIOutputLoopbackSource>(
-                            pDevice, _config.mainDevice, _pref->channelCount, _config.sampleRate,
-                            _config.bufferSize, _pref->loopbackVolume / 100.0,
-                            redirect);
-                    _sources.push_back(_loopbackSource);
+                    auto source = std::make_shared<WASAPIOutputLoopbackSource>(
+                            pDevice, _pref->channelCount, _config.sampleRate,
+                            _config.bufferSize, _pref->loopbackVolume / 100.0);
+                    _sources.push_back(source);
+                    if (redirect && source->canRenderBlock()) {
+                        _redirect = std::make_unique<OutputRedirect>(pDevice, _config.mainDevice);
+                    }
                 } catch (AppException &e) {
                     mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
                                    utf8_to_wstring(e.what()));

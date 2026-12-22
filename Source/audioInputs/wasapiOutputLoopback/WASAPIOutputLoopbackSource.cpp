@@ -30,11 +30,9 @@
 #define REFTIMES_PER_SEC  10000000
 
 WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice,
-                                                       const IMMDevicePtr &mainDevice,
                                                        int channelCount, int sampleRate, int blockFrames,
-                                                       double gain,
-                                                       bool interceptDefaultOutput)
-        : _channelCount(channelCount), _sampleRate(sampleRate), _gain(gain), _pSourceDevice(pSourceDevice),
+                                                       double gain)
+        : _channelCount(channelCount), _sampleRate(sampleRate), _gain(gain),
           _pSourceDeviceId(getDeviceId(pSourceDevice)) {
 
 
@@ -111,49 +109,20 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
                                                        (int) _bufferSize));
     }
     // render() takes whole blocks only, so a block the ring can't hold never plays.
-    if (_audioBuffer[0].capacity() < (size_t) blockFrames) {
+    if (!canRenderBlock()) {
         mainlog->warn(L"{} WASAPIOutputLoopbackSource: the ASIO buffer of {} frames is larger than the "
                       L"capture ring of {} frames, so the loopback stays silent",
                       _pSourceDeviceId, blockFrames, _audioBuffer[0].capacity());
-        interceptDefaultOutput = false;
     }
 
     if (FAILED(_pAudioClient->Start())) throw AppException("Cannot start loopback capture");
     _fetchThread = std::make_unique<std::thread>(&WASAPIOutputLoopbackSource::_fetchThreadProc, this);
-    if (interceptDefaultOutput) {
-        _volumeEvent = make_autoclose(CreateEventW(nullptr, FALSE, FALSE, nullptr));
-        if (!_volumeEvent) {
-            mainlog->warn("Cannot create the volume event. Skipping redirect.");
-            return;
-        }
-        try {
-            _volumeSyncThread = std::make_unique<std::thread>(
-                    &WASAPIOutputLoopbackSource::_volumeSyncThreadProc, this, mainDevice);
-            _redirectPending = true;
-        } catch (const std::system_error &e) {
-            mainlog->warn("Cannot start the redirect worker: {}", e.what());
-        }
-    }
 }
 
 WASAPIOutputLoopbackSource::~WASAPIOutputLoopbackSource() {
-    _stopThreads = true;
-    stopRedirect();
+    _stopFetch = true;
     _fetchThread->join();
     _pAudioClient->Stop();
-}
-
-void WASAPIOutputLoopbackSource::onMainOutputStarted() {
-    if (!_redirectPending) return;
-    _redirectPending = false;
-    SetEvent(_volumeEvent.get());
-}
-
-void WASAPIOutputLoopbackSource::stopRedirect() {
-    if (!_volumeSyncThread || !_volumeSyncThread->joinable()) return;
-    _stopRedirect = true;
-    SetEvent(_volumeEvent.get());
-    _volumeSyncThread->join();
 }
 
 void WASAPIOutputLoopbackSource::_fetchThreadProc() {
@@ -174,7 +143,7 @@ void WASAPIOutputLoopbackSource::_fetchThreadProc() {
     }
 
     // Fetch all
-    while (!_stopThreads) {
+    while (!_stopFetch) {
         _pAudioCaptureClient->GetNextPacketSize(&packetLength);
         mainlog->debug(L"{} WASAPIOutputLoopbackSource::render: GetNextPacketSize {}", _pSourceDeviceId, packetLength);
         while (packetLength != 0) {
@@ -254,56 +223,6 @@ void WASAPIOutputLoopbackSource::_fetchThreadProc() {
         }
 
         Sleep(1);
-    }
-}
-
-void WASAPIOutputLoopbackSource::_volumeSyncThreadProc(IMMDevicePtr mainDevice) {
-    // Keep endpoint activation and policy changes off the audio thread.
-    if (WaitForSingleObject(_volumeEvent.get(), INFINITE) != WAIT_OBJECT_0 || _stopRedirect) return;
-    ComInitializer com;
-    if (!com.initialized()) {
-        mainlog->warn("Cannot initialize COM. Skipping redirect.");
-        return;
-    }
-    auto previousId = getDeviceId(getDefaultOutputDevice());
-    if (previousId.empty() || _pSourceDeviceId.empty()) {
-        mainlog->warn("Cannot identify the Windows default or loopback output. Skipping redirect.");
-        return;
-    }
-    VolumeRAII main(mainDevice);
-    VolumeRAII source(_pSourceDevice);
-    bool mainMuted;
-    float mainVolume;
-    if (!main.get(&mainMuted, &mainVolume) || !source.setMute(true)) {
-        mainlog->warn("Cannot prepare loopback volume. Skipping redirect.");
-        return;
-    }
-    if (!source.setVolume(mainMuted ? 0.0f : mainVolume)) return;
-    if (_stopRedirect) return;
-    if (!setDefaultOutputDeviceId(_pSourceDeviceId)) {
-        mainlog->warn("Cannot redirect the Windows default output.");
-        return;
-    }
-    _previousDefault = std::move(previousId);
-    source.notifyChanges(_volumeEvent);
-    float prevVolume = -1e9;
-
-    while (!_stopRedirect) {
-        bool muted;
-        float volume;
-        if (source.get(&muted, &volume)) {
-            // The mute and volume keys unmute it, which would play the sound twice.
-            if (!muted) source.setMute(true);
-            if (volume != prevVolume) {
-                main.setVolume(volume);
-                prevVolume = volume;
-            }
-        }
-        // Also check every 10ms, in case a notification doesn't come.
-        WaitForSingleObject(_volumeEvent.get(), 10);
-    }
-    if (!setDefaultOutputDeviceId(*_previousDefault)) {
-        mainlog->warn("Cannot restore the Windows default output.");
     }
 }
 

@@ -77,6 +77,7 @@ add_library(trgkASIOCore STATIC
         Source/OutputGraph.cpp
         Source/MixLevel.cpp
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
+        Source/audioInputs/wasapiOutputLoopback/OutputRedirect.cpp
         Source/audioOutputs/OutputRing.cpp
         Source/audioOutputs/WASAPIOutput/WASAPIOutputEvent.cpp
         Source/audioOutputs/WASAPIOutput/createOutputIAudioClient.cpp

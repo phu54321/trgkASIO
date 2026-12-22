@@ -23,12 +23,12 @@
 #ifndef TRGKASIO_WASAPIOUTPUTLOOPBACKSOURCE_H
 #define TRGKASIO_WASAPIOUTPUTLOOPBACKSOURCE_H
 
-#include <optional>
+#include <Audioclient.h>
+#include <mutex>
 #include "../AudioSource.h"
 #include "../../utils/WASAPIUtils.h"
 #include "../../utils/RingBuffer.h"
 #include "../../lib/r8brain_free_src/CDSPResampler.h"
-#include "../../utils/volumeRAII.h"
 #include <string>
 #include <atomic>
 #include <memory>
@@ -37,43 +37,21 @@
 
 class WASAPIOutputLoopbackSource : public AudioSource {
 public:
-    /**
-     * @param mainDevice plays what this source captures
-     * @param gain amplitude factor for the captured sound
-     * @param interceptDefaultOutput makes the loopback device the Windows default
-     *     output, and the volume of `mainDevice` follow its volume
-     */
-    WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, const IMMDevicePtr &mainDevice,
-                               int channelCount, int sampleRate, int blockFrames, double gain,
-                               bool interceptDefaultOutput);
+    WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, int channelCount, int sampleRate,
+                               int blockFrames, double gain);
 
     ~WASAPIOutputLoopbackSource() override;
 
     void render(int64_t currentFrame, std::vector<std::vector<int32_t>> *outputBuffer) override;
 
-    void onMainOutputStarted();
-    void stopRedirect();
-    // Read after stopRedirect() joins the worker, when resolving extra outputs.
-    std::optional<std::wstring> redirectedDefaultDeviceId() const { return _previousDefault; }
+    bool canRenderBlock() const { return _audioBuffer[0].capacity() >= _tempBuffers[0].size(); }
 
 private:
     void _fetchThreadProc();
 
-    /** Keeps the loopback device muted and copies its volume to the main output. */
-    void _volumeSyncThreadProc(IMMDevicePtr mainDevice);
-
     std::unique_ptr<std::thread> _fetchThread;
-    std::unique_ptr<std::thread> _volumeSyncThread;
-    std::atomic<bool> _stopThreads = false;
-
-    IMMDevicePtr _pSourceDevice;
+    std::atomic<bool> _stopFetch = false;
     std::wstring _pSourceDeviceId;
-
-    std::optional<std::wstring> _previousDefault;
-    bool _redirectPending = false;
-    std::atomic<bool> _stopRedirect = false;
-    // Wakes _volumeSyncThread when the loopback device's volume or mute changes, and to stop.
-    std::shared_ptr<void> _volumeEvent;
 
     std::shared_ptr<IAudioCaptureClient> _pAudioCaptureClient;
     std::shared_ptr<IAudioClient> _pAudioClient;

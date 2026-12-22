@@ -30,7 +30,7 @@
 class AudioSource;
 class MessageWindow;
 class SynchronizedClock;
-class WASAPIOutputLoopbackSource;
+class OutputRedirect;
 
 struct StreamConfig {
     int sampleRate;
@@ -56,9 +56,7 @@ public:
      *
      * `previous` is the graph this one replaces, or null on start-up. Its
      * outputs close before the new ones open, so exclusive devices are free,
-     * and its sources close after them: its loopback source tells which device
-     * "(default device)" means, and restores the Windows default that the new
-     * one records.
+     * and the old redirect restores the Windows default before we resolve extra outputs.
      *
      * Outputs hold `clock`, so the graph must be destroyed before it.
      */
@@ -98,9 +96,9 @@ private:
     /**
      * Resolves the targets after the first in _pref and appends them to _outputs,
      * null for those that fail to open. The loopback input device is left out, as it
-     * would feed back. `loopbackSource` is the one still running, if any.
+     * would feed back.
      */
-    void openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSource);
+    void openOtherOutputs();
 
     /**
      * Creates the additional sources in _pref (loopback input).
@@ -120,8 +118,7 @@ private:
     // Always _outputs[0].
     AudioOutputPtr _mainOutput;
     std::vector<std::shared_ptr<AudioSource>> _sources;
-    // Also in _sources.
-    std::shared_ptr<WASAPIOutputLoopbackSource> _loopbackSource;
+    std::unique_ptr<OutputRedirect> _redirect;
 };
 
 #endif //TRGKASIO_OUTPUTGRAPH_H
