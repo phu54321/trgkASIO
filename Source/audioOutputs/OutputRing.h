@@ -52,13 +52,13 @@ public:
 
     /**
      * Records the fill and latency statistics for a device buffer event, then
-     * takes frames if the ring holds enough of them (or none at all), writing
-     * them across the destinations in order.
+     * takes destination.frames frames if the ring holds enough of them (or
+     * none at all).
      * @param endpointQueued frames the device holds that play before the first frame taken, if known
      * @param positionTime when endpointQueued was measured, in accurateTime() seconds
      * @return whether the frames were taken
      */
-    bool take(const Destination *destinations, size_t destinationCount, int sampleBytes,
+    bool take(const Destination &destination, int sampleBytes,
               std::optional<double> endpointQueued, double positionTime);
 
     struct BufferedBeforeLoad {

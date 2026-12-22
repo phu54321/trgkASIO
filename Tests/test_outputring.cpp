@@ -26,7 +26,7 @@ namespace {
                 std::optional<double> endpointQueued = std::nullopt, double positionTime = 0) {
         out.assign(frames * 2, 0);
         OutputRing::Destination destination{reinterpret_cast<uint8_t *>(out.data()), frames};
-        return ring.take(&destination, 1, 4, endpointQueued, positionTime);
+        return ring.take(destination, 4, endpointQueued, positionTime);
     }
 }
 
@@ -38,26 +38,12 @@ TEST_CASE("OutputRing interleaves 32-bit samples", "[outputring]") {
     REQUIRE(out == std::vector<int32_t>{1, 5, 2, 6, 3, 7, 4, 8});
 }
 
-TEST_CASE("OutputRing splits a take across destinations", "[outputring]") {
-    // As when a take wraps around the end of a cyclic device buffer.
-    OutputRing ring(2, 48000, 4, 16);
-    REQUIRE(ring.push(kBlock, 0));
-    std::vector<int32_t> first(6), second(2);
-    OutputRing::Destination destinations[2]{
-            {reinterpret_cast<uint8_t *>(first.data()), 3},
-            {reinterpret_cast<uint8_t *>(second.data()), 1},
-    };
-    REQUIRE(ring.take(destinations, 2, 4, std::nullopt, 0));
-    REQUIRE(first == std::vector<int32_t>{1, 5, 2, 6, 3, 7});
-    REQUIRE(second == std::vector<int32_t>{4, 8});
-}
-
 TEST_CASE("OutputRing keeps the top 16 bits for 16-bit output", "[outputring]") {
     OutputRing ring(1, 48000, 2, 8);
     REQUIRE(ring.push({{3 << 16, -(5 << 16)}}, 0));
     std::vector<int16_t> out(2);
     OutputRing::Destination destination{reinterpret_cast<uint8_t *>(out.data()), 2};
-    REQUIRE(ring.take(&destination, 1, 2, std::nullopt, 0));
+    REQUIRE(ring.take(destination, 2, std::nullopt, 0));
     REQUIRE(out == std::vector<int16_t>{3, -5});
 }
 

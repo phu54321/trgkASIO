@@ -197,7 +197,7 @@ HRESULT WASAPIOutputEvent::LoadData(
     ZoneScopedN("Buffer copying");
 
     OutputRing::Destination destination{pData, writeBufferSize};
-    if (_ring->take(&destination, 1, (int)sampleSize, std::nullopt, 0)) {
+    if (_ring->take(destination, (int)sampleSize, std::nullopt, 0)) {
       _playedSampleCount += writeBufferSize;
     } else {
       memset(pData, 0, sampleSize * _channelNum * writeBufferSize);

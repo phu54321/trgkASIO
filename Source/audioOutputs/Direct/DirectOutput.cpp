@@ -80,7 +80,7 @@ void DirectOutput::fillHalf() {
     // The other half is still to play.
     const auto &format = _stream->format().Format;
     OutputRing::Destination destination{_stream->half(_next), _halfFrames};
-    bool taken = _ring->take(&destination, 1, format.wBitsPerSample / 8, (double) _halfFrames, _lastPlayedTime);
+    bool taken = _ring->take(destination, format.wBitsPerSample / 8, (double) _halfFrames, _lastPlayedTime);
     if (taken) {
         _playedSampleCount += (int64_t) _halfFrames;
     } else {

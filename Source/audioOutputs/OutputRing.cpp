@@ -42,10 +42,9 @@ bool OutputRing::push(const std::vector<std::vector<int32_t>> &buffer, double ho
     return true;
 }
 
-bool OutputRing::take(const Destination *destinations, size_t destinationCount, int sampleBytes,
+bool OutputRing::take(const Destination &destination, int sampleBytes,
                       std::optional<double> endpointQueued, double positionTime) {
-    size_t frames = 0;
-    for (size_t i = 0; i < destinationCount; i++) frames += destinations[i].frames;
+    const size_t frames = destination.frames;
 
     std::lock_guard guard(_mutex);
 
@@ -72,24 +71,17 @@ bool OutputRing::take(const Destination *destinations, size_t destinationCount, 
     _takeBuffer.resize(frames);
     for (int ch = 0; ch < _channelCount; ch++) {
         _ringBufferList[ch].get(_takeBuffer.data(), frames);
-        auto p = _takeBuffer.data();
-        for (size_t i = 0; i < destinationCount; i++) {
-            auto &destination = destinations[i];
-            auto pEnd = p + destination.frames;
-            if (sampleBytes == 2) {
-                auto out = reinterpret_cast<int16_t *>(destination.data) + ch;
-                for (; p != pEnd; p++) {
-                    *out = (int16_t) ((*p) >> 16);
-                    out += _channelCount;
-                }
-            } else if (sampleBytes == 4) {
-                auto out = reinterpret_cast<int32_t *>(destination.data) + ch;
-                for (; p != pEnd; p++) {
-                    *out = *p;
-                    out += _channelCount;
-                }
-            } else {
-                p = pEnd;
+        if (sampleBytes == 2) {
+            auto out = reinterpret_cast<int16_t *>(destination.data) + ch;
+            for (auto sample: _takeBuffer) {
+                *out = (int16_t) (sample >> 16);
+                out += _channelCount;
+            }
+        } else if (sampleBytes == 4) {
+            auto out = reinterpret_cast<int32_t *>(destination.data) + ch;
+            for (auto sample: _takeBuffer) {
+                *out = sample;
+                out += _channelCount;
             }
         }
     }
