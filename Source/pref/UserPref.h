@@ -46,6 +46,13 @@ inline bool isValidOldLogCount(int oldLogCount) {
     return 0 <= oldLogCount && oldLogCount <= kMaxOldLogCount;
 }
 
+// Percent of the captured amplitude.
+constexpr int kMaxLoopbackVolume = 100;
+
+inline bool isValidLoopbackVolume(int loopbackVolume) {
+    return 0 <= loopbackVolume && loopbackVolume <= kMaxLoopbackVolume;
+}
+
 // A device with no entry tries WaveRT, then WASAPI exclusive, then KS streaming.
 enum class OutputBackend {
     // WASAPI exclusive mode only.
@@ -74,6 +81,7 @@ struct UserPref {
     // additional inputs
     std::wstring loopbackInputDevice;
     bool autoChangeOutputToLoopback = false;
+    int loopbackVolume = 100;
 
     // audio outputs
     std::vector<std::wstring> deviceIdList;

@@ -39,11 +39,13 @@ class WASAPIOutputLoopbackSource : public AudioSource {
 public:
     /**
      * @param mainDevice plays what this source captures
+     * @param gain amplitude factor for the captured sound
      * @param interceptDefaultOutput makes the loopback device the Windows default
      *     output, and the volume of `mainDevice` follow its volume
      */
     WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, const IMMDevicePtr &mainDevice,
-                               int channelCount, int sampleRate, int blockFrames, bool interceptDefaultOutput);
+                               int channelCount, int sampleRate, int blockFrames, double gain,
+                               bool interceptDefaultOutput);
 
     ~WASAPIOutputLoopbackSource() override;
 
@@ -79,6 +81,7 @@ private:
     std::vector<std::vector<double>> _tempBuffers;
     int _sampleRate;
     int _channelCount;
+    const double _gain;
     WAVEFORMATEX *_pwfx = nullptr;
     UINT32 _bufferSize;
     std::vector<std::unique_ptr<r8b::CDSPResampler24>> _resamplers;

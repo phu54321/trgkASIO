@@ -21,6 +21,8 @@
 #include "DevicePickerDialog.h"
 #include "../utils/HotkeyBox.h"
 #include "../utils/WASAPIUtils.h"
+#include <spdlog/fmt/fmt.h>
+#include <spdlog/fmt/xchar.h>
 #include <windowsx.h>
 
 void SoundPage::build() {
@@ -72,6 +74,14 @@ void SoundPage::build() {
     layout().checkbox(root, IDC_LOOPBACK_INPUT_TOGGLE, str(IDS_LOOPBACK), section);
     layout().note(root, str(IDS_LOOPBACK_NOTE), indented);
     auto hLoopback = layout().combo(root, IDC_LOOPBACK_INPUT_DEVICE, indented);
+    auto volumeRow = layout().row(root, indented);
+    layout().label(volumeRow, str(IDS_LOOPBACK_VOLUME), {});
+    DialogLayout::Options number;
+    number.width = 48;
+    auto hVolume = layout().field(volumeRow, IDC_LOOPBACK_VOLUME, WC_EDITW, ES_NUMBER | ES_AUTOHSCROLL, number);
+    layout().label(volumeRow, str(IDS_LOOPBACK_VOLUME_HINT), {});
+    Edit_LimitText(hVolume, 3);
+    SetDlgItemInt(hWnd(), IDC_LOOPBACK_VOLUME, pref.loopbackVolume, FALSE);
     layout().checkbox(root, IDC_REDIRECT_AUDIO, str(IDS_REDIRECT_AUDIO), indented);
 
     _loopbackValues = _state.devices.fillCombo(hLoopback, pref.loopbackInputDevice, false);
@@ -168,6 +178,7 @@ void SoundPage::updateExtraButtons() {
 void SoundPage::updateLoopbackControls() {
     bool enabled = IsDlgButtonChecked(hWnd(), IDC_LOOPBACK_INPUT_TOGGLE) == BST_CHECKED;
     EnableWindow(item(IDC_LOOPBACK_INPUT_DEVICE), enabled);
+    EnableWindow(item(IDC_LOOPBACK_VOLUME), enabled);
     EnableWindow(item(IDC_REDIRECT_AUDIO), enabled);
 }
 
@@ -249,6 +260,13 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
             *hInvalid = item(IDC_LOOPBACK_INPUT_DEVICE);
             return str(IDS_ERROR_LOOPBACK_IS_MAIN);
         }
+        BOOL success;
+        auto volume = (int) GetDlgItemInt(hWnd(), IDC_LOOPBACK_VOLUME, &success, FALSE);
+        if (!success || !isValidLoopbackVolume(volume)) {
+            *hInvalid = item(IDC_LOOPBACK_VOLUME);
+            return fmt::format(fmt::runtime(str(IDS_ERROR_LOOPBACK_VOLUME)), 0, kMaxLoopbackVolume);
+        }
+        pref->loopbackVolume = volume;
         pref->autoChangeOutputToLoopback = IsDlgButtonChecked(hWnd(), IDC_REDIRECT_AUDIO) == BST_CHECKED;
     }
 

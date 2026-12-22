@@ -32,8 +32,9 @@
 WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice,
                                                        const IMMDevicePtr &mainDevice,
                                                        int channelCount, int sampleRate, int blockFrames,
+                                                       double gain,
                                                        bool interceptDefaultOutput)
-        : _channelCount(channelCount), _sampleRate(sampleRate), _pSourceDevice(pSourceDevice),
+        : _channelCount(channelCount), _sampleRate(sampleRate), _gain(gain), _pSourceDevice(pSourceDevice),
           _pSourceDeviceId(getDeviceId(pSourceDevice)) {
 
 
@@ -297,7 +298,7 @@ void WASAPIOutputLoopbackSource::render(int64_t currentFrame, std::vector<std::v
     for (size_t ch = 0; ch < _tempBuffers.size(); ch++) {
         auto &outputBufferChannel = outputBuffer->at(ch);
         for (size_t i = 0; i < outputSize; i++) {
-            outputBufferChannel[i] += (int) round(_tempBuffers[ch][i] * (1 << 23));
+            outputBufferChannel[i] += (int) round(_tempBuffers[ch][i] * _gain * (1 << 23));
         }
     }
 }

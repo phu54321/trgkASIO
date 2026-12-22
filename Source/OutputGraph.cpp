@@ -230,7 +230,7 @@ void OutputGraph::openSources() {
                     }
                     _loopbackSource = std::make_shared<WASAPIOutputLoopbackSource>(
                             pDevice, _config.mainDevice, _pref->channelCount, _config.sampleRate,
-                            _config.bufferSize,
+                            _config.bufferSize, _pref->loopbackVolume / 100.0,
                             redirect);
                     _sources.push_back(_loopbackSource);
                 } catch (AppException &e) {

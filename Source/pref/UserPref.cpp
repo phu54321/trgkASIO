@@ -115,6 +115,12 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
         // additional audio inputs
         ret->loopbackInputDevice = utf8_to_wstring(j.value("loopbackInputDevice", ""));
         ret->autoChangeOutputToLoopback = j.value("autoChangeOutputToLoopback", false);
+        ret->loopbackVolume = j.value("loopbackVolume", UserPref{}.loopbackVolume);
+        if (!isValidLoopbackVolume(ret->loopbackVolume)) {
+            mainlog->warn("loopbackVolume {} is out of range [0, {}]. Falling back to {}",
+                          ret->loopbackVolume, kMaxLoopbackVolume, UserPref{}.loopbackVolume);
+            ret->loopbackVolume = UserPref{}.loopbackVolume;
+        }
 
         auto resetHotkeyString = utf8_to_wstring(j.value("resetHotkey", ""));
         if (auto resetHotkey = parseHotkey(resetHotkeyString)) {
@@ -197,6 +203,7 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
     {
         j["loopbackInputDevice"] = wstring_to_utf8(pref->loopbackInputDevice);
         j["autoChangeOutputToLoopback"] = pref->autoChangeOutputToLoopback;
+        j["loopbackVolume"] = pref->loopbackVolume;
     }
 
     j["resetHotkey"] = wstring_to_utf8(hotkeyToString(pref->resetHotkey));

@@ -69,6 +69,7 @@ namespace {
         "language": "en", "channelCount": 2, "logLevel": "warn", "oldLogCount": 3,
         "deviceId": ["Main device", "Extra 1", "Extra 2"],
         "loopbackInputDevice": "Loopback device", "autoChangeOutputToLoopback": true,
+        "loopbackVolume": 40,
         "resetHotkey": "Win+F12", "outputBackend": {"Other device": "wasapi"}
     })";
 
@@ -265,6 +266,7 @@ TEST_CASE("Saving without edits keeps every setting", "[prefgui]") {
     REQUIRE(pref->deviceIdList == Devices{L"Main device", L"Extra 1", L"Extra 2"});
     REQUIRE(pref->loopbackInputDevice == L"Loopback device");
     REQUIRE(pref->autoChangeOutputToLoopback);
+    REQUIRE(pref->loopbackVolume == 40);
     REQUIRE(pref->resetHotkey == Hotkey{MOD_WIN, VK_F12});
     REQUIRE(pref->outputBackend == Backends{{L"Other device", OutputBackend::WASAPI}});
 }
@@ -388,6 +390,13 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
         REQUIRE(isEnabled(window.hWnd, IDC_LOOPBACK_INPUT_DEVICE));
         REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
                 L"Select the device that other programs play on.");
+    }
+    SECTION("Loopback volume") {
+        PrefWindow window(kSettings);
+        SetWindowText(findControl(window.hWnd, IDC_LOOPBACK_VOLUME), TEXT("101"));
+        REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
+                L"The mixing volume must be between 0 and 100.");
+        REQUIRE(readSettings() == kSettings);
     }
     SECTION("Loopback device that is the main output") {
         const std::string settings =
@@ -522,7 +531,7 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
         }
         return found;
     };
-    for (UINT id = IDS_MENU; id <= IDS_ERROR_LOOPBACK_IS_MAIN; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_ERROR_LOOPBACK_VOLUME; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);
