@@ -26,7 +26,10 @@ jobs:
         run: |
           cmake -S . -B build/x86 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build build/x86 --target BuildAll
+          cmake --build build/x86 --target BuildAll test_main
+
+      - name: Run x86 unit tests
+        run: .\Build-RelWithDebInfo\test_main.exe
 
       - name: Set up MSVC (x64)
         uses: ilammy/msvc-dev-cmd@v1
@@ -37,7 +40,10 @@ jobs:
         run: |
           cmake -S . -B build/x64 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build build/x64 --target BuildAll
+          cmake --build build/x64 --target BuildAll test_main
+
+      - name: Run x64 unit tests
+        run: .\Build-RelWithDebInfo\test_main.exe
 
       - name: Build installer
         run: |
