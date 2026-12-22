@@ -102,7 +102,7 @@ private:
     void openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSource);
 
     /**
-     * Creates the additional sources in _pref (keyboard clap, loopback input).
+     * Creates the additional sources in _pref (loopback input).
      * Sources that fail to start are skipped.
      */
     void openSources();

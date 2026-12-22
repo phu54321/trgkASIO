@@ -81,7 +81,6 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
         if (logLevel == "error") ret->logLevel = spdlog::level::err;
 
         // additional audio inputs
-        ret->clapGain = j.value("clapGain", 0.);
         ret->loopbackInputDevice = utf8_to_wstring(j.value("loopbackInputDevice", ""));
         ret->autoChangeOutputToLoopback = j.value("autoChangeOutputToLoopback", false);
 
@@ -162,7 +161,6 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
     }
 
     {
-        j["clapGain"] = pref->clapGain;
         j["loopbackInputDevice"] = wstring_to_utf8(pref->loopbackInputDevice);
         j["autoChangeOutputToLoopback"] = pref->autoChangeOutputToLoopback;
     }

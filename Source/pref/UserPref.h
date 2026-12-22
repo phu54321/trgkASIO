@@ -55,7 +55,6 @@ struct UserPref {
     spdlog::level::level_enum logLevel = spdlog::level::info;
 
     // additional inputs
-    double clapGain = 0;
     std::wstring loopbackInputDevice;
     bool autoChangeOutputToLoopback = false;
 

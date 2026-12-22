@@ -67,8 +67,6 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             }
 
             /// Additional audio inputs
-            SetDlgItemInt(hWnd, IDC_CLAP_GAIN, (int) round(pref->clapGain * 100), FALSE);
-
             auto hLoopbackInputDeviceList = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_DEVICE);
             for (auto &pDevice: getIMMDeviceList()) {
                 auto friendlyName = getDeviceFriendlyName(pDevice);
@@ -144,9 +142,6 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                         }
 
                         ///
-                        // An empty box reads as 0.
-                        pref->clapGain = GetDlgItemInt(hWnd, IDC_CLAP_GAIN, nullptr, FALSE) / 100.0;
-
                         if (IsDlgButtonChecked(hWnd, IDC_LOOPBACK_INPUT_TOGGLE) == BST_CHECKED) {
                             auto hLoopbackInputDeviceList = GetDlgItem(hWnd, IDC_LOOPBACK_INPUT_DEVICE);
                             pref->loopbackInputDevice = getWndText(hLoopbackInputDeviceList);
@@ -200,20 +195,6 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 case IDCANCEL:
                     DestroyWindow(hWnd);
                     break;
-
-                case IDC_CLAP_GAIN: {
-                    if (HIWORD(wParam) == EN_CHANGE) {
-                        BOOL valid;
-                        auto percent = GetDlgItemInt(hWnd, IDC_CLAP_GAIN, &valid, FALSE);
-                        // A number too large to parse is not valid either.
-                        bool tooLarge = !valid && GetWindowTextLength(GetDlgItem(hWnd, IDC_CLAP_GAIN)) > 0;
-                        if (percent > 100 || tooLarge) {
-                            SetDlgItemInt(hWnd, IDC_CLAP_GAIN, 100, FALSE);
-                            SendDlgItemMessage(hWnd, IDC_CLAP_GAIN, EM_SETSEL, 3, 3);
-                        }
-                    }
-                    break;
-                }
 
                 case IDC_RESET_HOTKEY: {
                     // Show Backspace and Delete as "None" right away.

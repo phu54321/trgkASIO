@@ -11,11 +11,8 @@
 #define IDD_USERPREF_OUTPUT_DEVICE              118
 #define IDD_BACKEND_OVERRIDE_EDIT        123
 #define IDD_BACKEND_OVERRIDE_ENTRY_EDIT  126
-#define IDR_CLAP_K70_KEYDOWN                    1101
-#define IDR_CLAP_K70_KEYUP                      1102
 #define IDC_LOGLEVEL                            40000
 #define IDS_MENU                                40000
-#define IDC_CLAP_GAIN                           40001
 #define IDC_DEVICE_FRIENDLY_NAME                40001
 #define IDS_ABOUT                               40001
 #define IDB_OUTPUT_DEVICE_MOVE_DOWN             40002

@@ -50,7 +50,6 @@ add_library(trgkASIOCore STATIC
         Source/utils/accurateTime.cpp
         Source/utils/hexdump.cpp
         Source/utils/ResourceLoad.cpp
-        Source/utils/WaveLoad.cpp
         Source/utils/w32StringGetter.cpp
         Source/utils/SynchronizedClock.cpp
         Source/utils/clampSample.cpp
@@ -59,14 +58,11 @@ add_library(trgkASIOCore STATIC
 
         Source/MessageWindow/MessageWindow.cpp
         Source/MessageWindow/TrayHandler.cpp
-        Source/MessageWindow/KeyDownListener.cpp
 
         Source/pref/UserPref.cpp
         Source/pref/UserPrefGUI.cpp
         Source/pref/DlgBackendOverrideEditor.cpp
         Source/pref/DlgOutputDevice.cpp
-
-        Source/audioInputs/keyboardClap/KeyboardClapSource.cpp
 
         Source/TrgkASIO.cpp
         Source/TrgkASIOImpl.cpp
@@ -74,7 +70,6 @@ add_library(trgkASIOCore STATIC
         Source/RunningState.cpp
         Source/OutputGraph.cpp
         Source/MixLevel.cpp
-        Source/audioInputs/keyboardClap/ClapRenderer.cpp
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioOutputs/OutputRing.cpp
         Source/audioOutputs/WASAPIOutput/WASAPIOutputEvent.cpp

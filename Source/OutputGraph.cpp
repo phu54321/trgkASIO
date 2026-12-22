@@ -20,7 +20,6 @@
 #include <Audioclient.h>
 #include "MessageWindow/MessageWindow.h"
 #include "audioInputs/AudioSource.h"
-#include "audioInputs/keyboardClap/KeyboardClapSource.h"
 #include "audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.h"
 #include "audioOutputs/WASAPIOutput/WASAPIOutputEvent.h"
 #include "audioOutputs/Direct/DirectOutput.h"
@@ -189,10 +188,6 @@ void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSou
 }
 
 void OutputGraph::openSources() {
-    if (_pref->clapGain > 0) {
-        _sources.push_back(std::make_shared<KeyboardClapSource>(_config.sampleRate, _pref->clapGain));
-    }
-
     // Note: `loopbackInputDevice` might be the same device with `mainOutput`.
     // In this case, it's advisable to just ignore `loopbackInputDevice` rather than
     // not outputing anything to `mainOutput`. For that, `mainOutput` variable should
