@@ -495,11 +495,13 @@ TEST_CASE("The registered hotkey can be entered again instead of resetting", "[p
 
 TEST_CASE("Every string exists in both languages with the same placeholders", "[prefgui]") {
     auto placeholders = [](const std::wstring &text) {
-        int count = 0;
-        for (auto at = text.find(L"{}"); at != std::wstring::npos; at = text.find(L"{}", at + 2)) count++;
-        return count;
+        std::wstring found;
+        for (auto at = text.find(L'{'); at != std::wstring::npos; at = text.find(L'{', at + 1)) {
+            found += text.substr(at, text.find(L'}', at) - at + 1);
+        }
+        return found;
     };
-    for (UINT id = IDS_MENU; id <= IDS_NOTIFY_FEEDBACK; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_TOOLTIP_NO_OUTPUT; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);

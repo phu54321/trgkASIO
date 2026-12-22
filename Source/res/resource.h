@@ -85,3 +85,7 @@
 #define IDS_NOTIFY_STOPPED                      40050
 #define IDS_NOTIFY_FEEDBACK_TITLE               40051
 #define IDS_NOTIFY_FEEDBACK                     40052
+#define IDS_TOOLTIP_SAMPLE_RATE                 40053
+#define IDS_TOOLTIP_BUFFERS                     40054
+#define IDS_TOOLTIP_LATENCY                     40055
+#define IDS_TOOLTIP_NO_OUTPUT                   40056

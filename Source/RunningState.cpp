@@ -105,18 +105,19 @@ RunningState::~RunningState() {
 
 void RunningState::updateTrayTooltip(const OutputGraph &graph, std::optional<double> latencyFrames) {
     double msPerFrame = 1000.0 / _config.sampleRate;
-    auto tooltip = fmt::format(TEXT("Sample rate {}Hz"), _config.sampleRate);
+    auto line = [](UINT stringID, const auto &... args) {
+        return fmt::format(fmt::runtime(getResourceString(g_hInstDLL, stringID)), args...);
+    };
+    auto tooltip = line(IDS_TOOLTIP_SAMPLE_RATE, _config.sampleRate);
     if (auto &mainOutput = graph.mainOutput()) {
         auto outputBufferSize = mainOutput->deviceBufferFrames();
-        tooltip += fmt::format(TEXT("\nASIO buffer {} ({:.2f}ms), {} buffer {} ({:.2f}ms)"),
-                               _config.bufferSize, _config.bufferSize * msPerFrame,
-                               mainOutput->backendName(), outputBufferSize, outputBufferSize * msPerFrame);
+        tooltip += L"\n" + line(IDS_TOOLTIP_BUFFERS, _config.bufferSize, _config.bufferSize * msPerFrame,
+                                mainOutput->backendName(), outputBufferSize, outputBufferSize * msPerFrame);
         if (latencyFrames) {
-            tooltip += fmt::format(TEXT("\nOutput latency {:.0f} samples ({:.2f}ms)"),
-                                   *latencyFrames, *latencyFrames * msPerFrame);
+            tooltip += L"\n" + line(IDS_TOOLTIP_LATENCY, *latencyFrames, *latencyFrames * msPerFrame);
         }
     } else {
-        tooltip += TEXT("\nMain output not open");
+        tooltip += L"\n" + line(IDS_TOOLTIP_NO_OUTPUT);
     }
     _msgWindow.setTrayTooltip(tooltip);
 }
