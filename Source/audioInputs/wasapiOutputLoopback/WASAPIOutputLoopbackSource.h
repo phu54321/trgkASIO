@@ -37,8 +37,13 @@
 
 class WASAPIOutputLoopbackSource : public AudioSource {
 public:
-    WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, int channelCount, int sampleRate,
-                               int blockFrames, bool interceptDefaultOutput);
+    /**
+     * @param mainDevice plays what this source captures
+     * @param interceptDefaultOutput makes the loopback device the Windows default
+     *     output, and the volume of `mainDevice` follow its volume
+     */
+    WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, const IMMDevicePtr &mainDevice,
+                               int channelCount, int sampleRate, int blockFrames, bool interceptDefaultOutput);
 
     ~WASAPIOutputLoopbackSource() override;
 
@@ -64,7 +69,7 @@ private:
 
     struct OutputInterceptData {
         std::wstring _prevOutputDeviceId;
-        std::unique_ptr<VolumeRAII> _prevOutputVolume;
+        std::unique_ptr<VolumeRAII> _mainDeviceVolume;
         std::unique_ptr<VolumeRAII> _sourceDeviceVolume;
     };
     std::unique_ptr<OutputInterceptData> _interceptData;

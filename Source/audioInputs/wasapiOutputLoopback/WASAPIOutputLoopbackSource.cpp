@@ -29,8 +29,9 @@
 
 #define REFTIMES_PER_SEC  10000000
 
-WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, int channelCount,
-                                                       int sampleRate, int blockFrames,
+WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice,
+                                                       const IMMDevicePtr &mainDevice,
+                                                       int channelCount, int sampleRate, int blockFrames,
                                                        bool interceptDefaultOutput)
         : _channelCount(channelCount), _sampleRate(sampleRate), _pSourceDevice(pSourceDevice),
           _pSourceDeviceId(getDeviceId(pSourceDevice)) {
@@ -117,17 +118,17 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
         auto pPrevOutputDevice = getDefaultOutputDevice();
         auto interceptData = std::make_unique<OutputInterceptData>();
         interceptData->_prevOutputDeviceId = getDeviceId(pPrevOutputDevice);
-        interceptData->_prevOutputVolume = std::make_unique<VolumeRAII>(pPrevOutputDevice);
+        interceptData->_mainDeviceVolume = std::make_unique<VolumeRAII>(mainDevice);
         interceptData->_sourceDeviceVolume = std::make_unique<VolumeRAII>(pSourceDevice);
 
         float sourceVolume;
         {
             bool sourceMuted;
-            if (interceptData->_prevOutputVolume->get(&sourceMuted, &sourceVolume)) {
+            if (interceptData->_mainDeviceVolume->get(&sourceMuted, &sourceVolume)) {
                 if (sourceMuted) sourceVolume = 0.0f;
             } else {
                 mainlog->warn(
-                        "Failed to get volume value of the intercepted output device. Silencing to prevent unwanted noise");
+                        "Failed to get volume value of the main output device. Silencing to prevent unwanted noise");
                 sourceVolume = 0.0f;
             }
         }
@@ -270,7 +271,7 @@ void WASAPIOutputLoopbackSource::_volumeSyncThreadProc() {
         float sourceDeviceVolume;
         _interceptData->_sourceDeviceVolume->get(nullptr, &sourceDeviceVolume);
         if (prevSourceDeviceVolume != sourceDeviceVolume) {
-            _interceptData->_prevOutputVolume->setVolume(sourceDeviceVolume);
+            _interceptData->_mainDeviceVolume->setVolume(sourceDeviceVolume);
             _interceptData->_sourceDeviceVolume->setMute(true);
             prevSourceDeviceVolume = sourceDeviceVolume;
         }
