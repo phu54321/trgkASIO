@@ -143,6 +143,10 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
         }
 
 
+        for (const auto &item: j.value("mutedOutputs", json::array())) {
+            ret->mutedOutputs.insert(utf8_to_wstring(item));
+        }
+
         if (j.contains("outputBackend")) {
             auto &outputBackend = j["outputBackend"];
             if (!outputBackend.is_object()) {
@@ -215,6 +219,11 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
         }
         j["deviceId"] = jDeviceIdList;
 
+        json jMutedOutputs = json::array();
+        for (const auto &s: pref->mutedOutputs) {
+            jMutedOutputs.push_back(wstring_to_utf8(s));
+        }
+        j["mutedOutputs"] = jMutedOutputs;
 
         json jOutputBackend = json::object();
         for (const auto &p: pref->outputBackend) {

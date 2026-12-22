@@ -27,10 +27,11 @@
 #include "UserPref.h"
 
 /**
- * Lets the user pick an output device.
+ * Lets the user pick an extra output device.
  * @param value the current setting value, or empty; receives the choice
+ * @param muted whether to mute the device on start; receives the choice
  * @return false if canceled
  */
-bool pickDevice(HINSTANCE hInstance, HWND hWndParent, const DeviceList &devices, std::wstring *value);
+bool pickDevice(HINSTANCE hInstance, HWND hWndParent, const DeviceList &devices, std::wstring *value, bool *muted);
 
 #endif //TRGKASIO_DEVICEPICKERDIALOG_H

@@ -66,7 +66,7 @@ void SoundPage::build() {
 
     for (size_t i = 1; i < pref.deviceIdList.size(); i++) {
         const auto &value = pref.deviceIdList[i];
-        addExtra(value.empty() ? kDefaultDevice : value, (int) i - 1);
+        addExtra(value.empty() ? kDefaultDevice : value, pref.mutedOutputs.count(value) > 0, (int) i - 1);
     }
     updateExtraButtons();
 
@@ -152,9 +152,20 @@ void SoundPage::setConnection(int index) {
     if (index > 0) _outputBackend[device->id] = (OutputBackend) (index - 1);
 }
 
-void SoundPage::addExtra(const std::wstring &value, int index) {
-    SendMessageW(item(IDC_EXTRA_OUTPUTS), LB_INSERTSTRING, index, (LPARAM) _state.devices.label(value).c_str());
+void SoundPage::addExtra(const std::wstring &value, bool muted, int index) {
+    auto label = _state.devices.label(value);
+    if (muted) {
+        label = fmt::format(fmt::runtime(str(IDS_MUTED)), label);
+        _mutedOutputs.insert(value);
+    }
+    SendMessageW(item(IDC_EXTRA_OUTPUTS), LB_INSERTSTRING, index, (LPARAM) label.c_str());
     _extraValues.insert(_extraValues.begin() + index, value);
+}
+
+void SoundPage::removeExtra(int index) {
+    ListBox_DeleteString(item(IDC_EXTRA_OUTPUTS), index);
+    _mutedOutputs.erase(_extraValues[index]);
+    _extraValues.erase(_extraValues.begin() + index);
 }
 
 void SoundPage::editExtra() {
@@ -162,10 +173,10 @@ void SoundPage::editExtra() {
     auto index = ListBox_GetCurSel(hList);
     if (index == LB_ERR) return;
     auto value = _extraValues[index];
-    if (!pickDevice(_hInstance, hWnd(), _state.devices, &value)) return;
-    ListBox_DeleteString(hList, index);
-    _extraValues.erase(_extraValues.begin() + index);
-    addExtra(value, index);
+    bool muted = _mutedOutputs.count(value) > 0;
+    if (!pickDevice(_hInstance, hWnd(), _state.devices, &value, &muted)) return;
+    removeExtra(index);
+    addExtra(value, muted, index);
     ListBox_SetCurSel(hList, index);
 }
 
@@ -200,8 +211,9 @@ void SoundPage::onCommand(int id, int code) {
 
         case IDB_EXTRA_ADD: {
             std::wstring value;
-            if (pickDevice(_hInstance, hWnd(), _state.devices, &value)) {
-                addExtra(value, (int) _extraValues.size());
+            bool muted = false;
+            if (pickDevice(_hInstance, hWnd(), _state.devices, &value, &muted)) {
+                addExtra(value, muted, (int) _extraValues.size());
                 ListBox_SetCurSel(hList, (int) _extraValues.size() - 1);
                 updateExtraButtons();
             }
@@ -215,8 +227,7 @@ void SoundPage::onCommand(int id, int code) {
         case IDB_EXTRA_REMOVE: {
             auto index = ListBox_GetCurSel(hList);
             if (index == LB_ERR) break;
-            ListBox_DeleteString(hList, index);
-            _extraValues.erase(_extraValues.begin() + index);
+            removeExtra(index);
             // The button is about to be disabled and would keep the focus.
             SetFocus(hList);
             updateExtraButtons();
@@ -239,6 +250,7 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
     }
     pref->deviceIdList = {mainValue};
     pref->deviceIdList.insert(pref->deviceIdList.end(), _extraValues.begin(), _extraValues.end());
+    pref->mutedOutputs = _mutedOutputs;
 
     pref->outputBackend = _outputBackend;
 

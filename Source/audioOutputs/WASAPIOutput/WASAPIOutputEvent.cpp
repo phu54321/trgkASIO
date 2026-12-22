@@ -38,6 +38,7 @@ WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
                                      const UserPrefSnapshot &pref, int sampleRate,
                                      UINT32 inputBufferSize,
                                      int ringBufferSizeMultiplier,
+                                     bool muted,
                                      SynchronizedClock &clock)
     : AudioOutput(pref->channelCount, sampleRate), _pDevice(pDevice),
       _inputBufferSize(inputBufferSize), _playedSampleCount(0),
@@ -66,6 +67,11 @@ WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
       (_inputBufferSize + _outputBufferSize) * ringBufferSizeMultiplier;
   _ring = std::make_unique<OutputRing>(_channelNum, sampleRate,
                                        _inputBufferSize, ringBufferSize);
+
+  if (muted) {
+    _mute = std::make_unique<VolumeRAII>(pDevice);
+    _mute->setMute(true);
+  }
 
   // TODO: start only when sufficient data is fetched.
   start();

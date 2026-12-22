@@ -38,15 +38,18 @@
 #include "../OutputRing.h"
 #include "createOutputIAudioClient.h"
 #include "../../utils/SynchronizedClock.h"
+#include "../../utils/volumeRAII.h"
 
 class WASAPIOutputEvent : public AudioOutput {
 public:
+    /** @param muted mutes the device until this output closes */
     WASAPIOutputEvent(
             const std::shared_ptr<IMMDevice> &pDevice,
             const UserPrefSnapshot &pref,
             int sampleRate,
             UINT32 inputBufferSize,
             int ringBufferSizeMultiplier,
+            bool muted,
             SynchronizedClock &clock);
 
     ~WASAPIOutputEvent();
@@ -85,6 +88,8 @@ private:
     std::atomic<int64_t> _playedSampleCount;
 
     std::shared_ptr<IMMDevice> _pDevice;
+    // Before _pAudioClient, so the stream is gone when it unmutes the device.
+    std::unique_ptr<VolumeRAII> _mute;
     std::shared_ptr<IAudioClient> _pAudioClient;
     std::wstring _pDeviceId;
     WAVEFORMATEXTENSIBLE _waveFormat{};

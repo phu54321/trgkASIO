@@ -25,8 +25,8 @@
 namespace {
     class DevicePickerDialog : public LayoutDialog {
     public:
-        DevicePickerDialog(HINSTANCE hInstance, const DeviceList &devices, std::wstring *value)
-                : LayoutDialog(hInstance), _devices(devices), _value(value) {}
+        DevicePickerDialog(HINSTANCE hInstance, const DeviceList &devices, std::wstring *value, bool *muted)
+                : LayoutDialog(hInstance), _devices(devices), _value(value), _muted(muted) {}
 
     protected:
         void build() override {
@@ -39,6 +39,8 @@ namespace {
 
             layout().label(root, str(IDS_DEVICE), {});
             _values = _devices.fillCombo(layout().combo(root, IDC_DEVICE, close), *_value, true);
+            layout().checkbox(root, IDC_MUTE_ON_START, str(IDS_MUTE_ON_START), {});
+            CheckDlgButton(hWnd(), IDC_MUTE_ON_START, *_muted ? BST_CHECKED : BST_UNCHECKED);
 
             section.alignRight = true;
             auto buttons = layout().row(root, section);
@@ -60,6 +62,7 @@ namespace {
                     return;
                 }
                 *_value = value;
+                *_muted = IsDlgButtonChecked(hWnd(), IDC_MUTE_ON_START) == BST_CHECKED;
                 close(true);
             }
         }
@@ -67,10 +70,11 @@ namespace {
     private:
         const DeviceList &_devices;
         std::wstring *_value;
+        bool *_muted;
         std::vector<std::wstring> _values;
     };
 }
 
-bool pickDevice(HINSTANCE hInstance, HWND hWndParent, const DeviceList &devices, std::wstring *value) {
-    return DevicePickerDialog(hInstance, devices, value).runModal(hWndParent);
+bool pickDevice(HINSTANCE hInstance, HWND hWndParent, const DeviceList &devices, std::wstring *value, bool *muted) {
+    return DevicePickerDialog(hInstance, devices, value, muted).runModal(hWndParent);
 }

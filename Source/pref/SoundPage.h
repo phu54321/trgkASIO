@@ -44,7 +44,9 @@ private:
 
     void setConnection(int index);
 
-    void addExtra(const std::wstring &value, int index);
+    void addExtra(const std::wstring &value, bool muted, int index);
+
+    void removeExtra(int index);
 
     void editExtra();
 
@@ -58,6 +60,7 @@ private:
     std::vector<std::wstring> _mainValues;
     // In the order of the list box.
     std::vector<std::wstring> _extraValues;
+    std::set<std::wstring> _mutedOutputs;
     std::vector<std::wstring> _loopbackValues;
 };
 

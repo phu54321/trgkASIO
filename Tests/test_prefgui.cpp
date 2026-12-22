@@ -333,6 +333,33 @@ TEST_CASE("Extra outputs can be added, changed and removed", "[prefgui]") {
     REQUIRE(window.save()->deviceIdList == Devices{L"Main device", L"Extra 2", L"(default device)"});
 }
 
+TEST_CASE("Extra outputs can be muted", "[prefgui]") {
+    using Muted = std::set<std::wstring>;
+    {
+        PrefWindow window(kSettings);
+        selectList(window.hWnd, IDC_EXTRA_OUTPUTS, 1);
+        withPopup(window.hWnd, [&] { click(window.hWnd, IDB_EXTRA_EDIT); }, [&](HWND hPicker) {
+            click(hPicker, IDC_MUTE_ON_START);
+            click(hPicker, IDOK);
+        });
+        REQUIRE(listItems(window.hWnd, IDC_EXTRA_OUTPUTS) ==
+                Devices{L"Extra 1 (not connected)", L"Extra 2 (not connected) (muted)"});
+        auto pref = window.save();
+        REQUIRE(pref->deviceIdList == Devices{L"Main device", L"Extra 1", L"Extra 2"});
+        REQUIRE(pref->mutedOutputs == Muted{L"Extra 2"});
+    }
+    PrefWindow window(readSettings());
+    selectList(window.hWnd, IDC_EXTRA_OUTPUTS, 1);
+    bool checked = false;
+    withPopup(window.hWnd, [&] { click(window.hWnd, IDB_EXTRA_EDIT); }, [&](HWND hPicker) {
+        checked = IsDlgButtonChecked(GetParent(findControl(hPicker, IDC_MUTE_ON_START)), IDC_MUTE_ON_START);
+        click(hPicker, IDC_MUTE_ON_START);
+        click(hPicker, IDOK);
+    });
+    REQUIRE(checked);
+    REQUIRE(window.save()->mutedOutputs.empty());
+}
+
 TEST_CASE("Each main output keeps its own connection method", "[prefgui]") {
     auto device = getDefaultOutputDevice();
     if (!device) {
@@ -531,7 +558,7 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
         }
         return found;
     };
-    for (UINT id = IDS_MENU; id <= IDS_ERROR_LOOPBACK_VOLUME; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_MUTED; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);

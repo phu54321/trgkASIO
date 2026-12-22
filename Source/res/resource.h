@@ -32,7 +32,8 @@
 #define IDC_LOGLEVEL                            40017
 #define IDC_OLD_LOG_COUNT                       40018
 #define IDB_OPEN_LOG_FOLDER                     40019
-#define IDC_LOOPBACK_VOLUME                     40068
+#define IDC_LOOPBACK_VOLUME                     41000
+#define IDC_MUTE_ON_START                       41001
 
 // Strings
 #define IDS_MENU                                40000
@@ -103,3 +104,5 @@
 #define IDS_LOOPBACK_VOLUME                     40065
 #define IDS_LOOPBACK_VOLUME_HINT                40066
 #define IDS_ERROR_LOOPBACK_VOLUME               40067
+#define IDS_MUTE_ON_START                       40068
+#define IDS_MUTED                               40069

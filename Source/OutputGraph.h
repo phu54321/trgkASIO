@@ -90,7 +90,7 @@ private:
     AudioOutputPtr openMainOutput(const IMMDevicePtr &device);
 
     /** @throws AppException if the device cannot be opened in WASAPI shared mode */
-    AudioOutputPtr openSharedOutput(const IMMDevicePtr &device);
+    AudioOutputPtr openSharedOutput(const IMMDevicePtr &device, bool muted);
 
     /** Looks the main device up again by ID, as it may have been removed. */
     void reopenMainOutput();

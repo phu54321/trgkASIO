@@ -27,6 +27,7 @@
 #include "audioOutputs/WdmKs/WdmKsStream.h"
 #include "utils/AppException.h"
 #include "utils/SynchronizedClock.h"
+#include "pref/DeviceList.h"
 #include "utils/logger.h"
 #include "utils/utf8convert.h"
 #include "utils/w32StringGetter.h"
@@ -135,13 +136,14 @@ AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
     return nullptr;
 }
 
-AudioOutputPtr OutputGraph::openSharedOutput(const IMMDevicePtr &device) {
+AudioOutputPtr OutputGraph::openSharedOutput(const IMMDevicePtr &device, bool muted) {
     return std::make_shared<WASAPIOutputEvent>(
             device,
             _pref,
             _config.sampleRate,
             _config.bufferSize,
             2,
+            muted,
             _clock);
 }
 
@@ -193,7 +195,10 @@ void OutputGraph::openOtherOutputs(const WASAPIOutputLoopbackSource *loopbackSou
             continue;
         }
         try {
-            _outputs.push_back(openSharedOutput(device));
+            auto &mutedOutputs = _pref->mutedOutputs;
+            bool muted = mutedOutputs.count(deviceId) || mutedOutputs.count(deviceName) ||
+                         (deviceId == defaultDeviceId && mutedOutputs.count(kDefaultDevice));
+            _outputs.push_back(openSharedOutput(device, muted));
         } catch (AppException &e) {
             mainlog->error(L"[OutputGraph] {} failed to open: {}. Skipping.", deviceId,
                            utf8_to_wstring(e.what()));
