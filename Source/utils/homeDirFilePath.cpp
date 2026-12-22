@@ -30,7 +30,15 @@
 #endif
 
 
+static tstring g_testHomeDir;
+
+void setHomeDirForTest(const tstring &path) {
+    g_testHomeDir = path;
+}
+
 static tstring getHomeDir() {
+    if (!g_testHomeDir.empty()) return g_testHomeDir;
+
     TCHAR path[MAX_PATH];
     if (SUCCEEDED(SHGetFolderPath(nullptr, CSIDL_PROFILE, nullptr, 0, path))) {
         return path;

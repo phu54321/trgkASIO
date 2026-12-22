@@ -24,6 +24,9 @@
 
 using tstring = std::basic_string<TCHAR>;
 
+/** Uses `path` in place of the user's home, so tests don't touch the real files. */
+void setHomeDirForTest(const tstring &path);
+
 tstring homeDirFilePath(const tstring &filename);
 
 FILE *homeDirFOpen(const TCHAR *relPath, const TCHAR *mode);

@@ -125,6 +125,13 @@ add_executable(test_main
         )
 target_link_libraries(test_main PRIVATE trgkASIOCore)
 
+# Drives the real settings window, with the settings file in a temporary folder.
+add_executable(test_prefgui
+        Tests/test_prefgui.cpp
+        Source/res/resource.rc
+        )
+target_link_libraries(test_prefgui PRIVATE trgkASIOCore)
+
 # gui testing
 if (CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_executable(Configurator WIN32
