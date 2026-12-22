@@ -138,7 +138,7 @@ I'm okay with English, so feel free to leave issues even if you don't know Korea
 
 ## More settings
 
-[docs/settings.md](docs/settings.md) (in Korean) covers everything in the settings file, the main output connections, and the log files.
+The [settings reference](docs/settings.md) covers all configuration options, main output connections, and log files.
 
 ## Building
 

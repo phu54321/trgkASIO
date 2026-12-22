@@ -1,7 +1,9 @@
-# 설정 파일
+# Settings file
 
-설정은 `C:\Users\[사용자 이름]\trgkASIO.json`에 저장됩니다. 모든 항목은 설정 창에서도 바꿀 수 있으니, 직접 고칠 일은 거의 없습니다.
-파일이 없으면 기본값을 씁니다. JSON 문법이 틀리면 설정을 읽지 못합니다.
+trgkASIO stores its settings in `%USERPROFILE%\trgkASIO.json`. You can also change every setting in the preferences window.
+If the file is missing, trgkASIO uses the defaults. If the JSON is invalid, trgkASIO cannot load the file.
+
+## Example
 
 ```json
 {
@@ -9,7 +11,7 @@
   "deviceId": [
     "(default device)",
     "CABLE Input (VB-Audio Virtual Cable)",
-    { "name": "스피커(Realtek(R) Audio)", "muted": true }
+    { "name": "Speakers (Realtek(R) Audio)", "muted": true }
   ],
   "outputBackendOverride": {
     "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}": "wasapi"
@@ -26,76 +28,78 @@
 }
 ```
 
-장치는 Windows에 보이는 이름이나 장치 ID로 적습니다. 정확한 이름과 ID는 로그의 `Device #` 줄에서 볼 수 있습니다.
+Use the device name shown in Windows or the device ID. The `Device #` lines in the [log file](#log-files) list both.
+Use the ID to distinguish devices that share a name.
 
-## 출력
+## Outputs
 
-| 항목 | 기본값 | 설명 |
+| Key | Default | Description |
 | --- | --- | --- |
-| `deviceId` | `["(default device)"]` | 출력 장치 목록. 첫 번째가 메인 출력이고, 나머지는 같은 소리를 함께 낼 장치입니다. 장치마다 이름만 적거나 `{ "name": 이름, "muted": true }`로 적습니다. |
-| `outputBackendOverride` | `{}` | 장치별 [메인 출력 연결 방식](#main-output-connection). `"wasapi"` 또는 `"wdmks"`입니다. |
-| `channelCount` | `2` | 채널 수. 1에서 8 사이입니다. |
+| `deviceId` | `["(default device)"]` | Ordered list of output devices. The first entry is the main output. The remaining devices play the same mix. Each entry can be a string or an object such as `{ "name": "Speakers", "muted": true }`. |
+| `outputBackendOverride` | `{}` | Maps each device name or ID to a [main output connection](#main-output-connection). Valid values are `"wasapi"` and `"wdmks"`. Omit the entry for automatic selection. |
+| `channelCount` | `2` | Number of ASIO output channels, from 1 to 8. |
 
-시작할 때 메인 출력 장치를 찾지 못하면 드라이버 초기화가 중단됩니다. 함께 낼 장치가 메인 출력을 대신하지 않습니다.
-장치를 연결하거나 시작 메뉴에서 `trgkASIO Configurator`를 열어 메인 출력을 바꿔 주세요.
+If the main output is missing at startup, driver initialization fails. Extra outputs never take its place.
+Connect the device or open `trgkASIO Configurator` from the Start menu and choose another main output.
 
-`(default device)`는 Windows 기본 출력 장치입니다. `loopback.redirectDefaultOutput`이 켜져 있으면 바꾸기 전의 기본 출력 장치를 뜻합니다.
+`(default device)` refers to the Windows default output. When `loopback.redirectDefaultOutput` is enabled,
+it refers to the default output in use before redirection.
 
-### <a id="mute-on-start"></a>시작 시 음소거
+### Mute on start
 
-`deviceId`의 `muted`는 설정 창에서 함께 낼 장치를 추가하거나 변경할 때 나오는 `시작 시 음소거 (OBS 녹음용 출력)`입니다.
-적지 않으면 음소거하지 않습니다. 메인 출력에는 적용되지 않습니다.
-함께 낼 장치는 녹음용으로도, 직접 듣는 용도로도 쓸 수 있어서 장치마다 고르게 되어 있습니다.
+The `muted` field corresponds to **Mute on start (output for OBS recording)** when you add or edit an extra output.
+It defaults to `false`. The main output ignores this field.
 
-- **켜기**: 녹음에만 쓰는 스피커일 때. 스피커로는 소리가 안 나지만 OBS의 `오디오 출력 캡처`로는 녹음됩니다.
-- **끄기**: 그 장치로도 소리를 들을 때. 예를 들어 이어폰과 스피커로 함께 들을 때입니다. 이때도 OBS로 녹음할 수 있습니다.
+- **Recording only** — Set `muted` to `true` to silence the speakers while OBS records them through **Audio Output Capture**.
+- **Listening and recording** — Leave `muted` off to hear the mix on that device as well. For example, you can listen on both headphones and speakers while recording in OBS.
 
-켜 두면 ASIO를 쓰는 동안 그 장치로 나가는 다른 프로그램 소리도 함께 음소거되고, 끝나면 원래대로 돌아옵니다.
+Muting a device also silences other programs playing through it. When the output closes, trgkASIO restores the previous mute state.
 
-## 다른 프로그램 소리
+## Loopback
 
-아래 항목은 `loopback` 객체 안에 적습니다.
+The `loopback` object controls how trgkASIO mixes audio from other programs into the ASIO output.
 
-| 항목 | 기본값 | 설명 |
+| Key | Default | Description |
 | --- | --- | --- |
-| `inputDevice` | `""` | 다른 프로그램 소리를 가져올 장치. 비워두면 가져오지 않습니다. 메인 출력과 같은 장치는 쓸 수 없습니다. |
-| `redirectDefaultOutput` | `false` | ASIO를 쓰는 동안 Windows 기본 출력을 `inputDevice`로 바꿉니다. 그동안 그 장치는 음소거됩니다. |
-| `volume` | `100` | 가져온 소리를 섞을 볼륨(%). 0에서 100 사이입니다. |
+| `inputDevice` | `""` | Playback device to capture. An empty string disables loopback. Choose a device distinct from the main and extra outputs to avoid feedback. |
+| `redirectDefaultOutput` | `false` | Temporarily makes `inputDevice` the Windows default output and mutes it while redirection is active. |
+| `volume` | `100` | Volume of the captured audio in the mix, from 0 to 100 percent. |
 
-기존 파일에 `loopback`이 없으면 최상위의 `loopbackInputDevice`, `autoChangeOutputToLoopback`, `loopbackVolume`을 읽습니다.
-`loopback`이 있으면 그 안의 설정만 쓰고 생략된 항목에는 기본값을 적용합니다. 설정 창에서 저장하면 새 형식으로만 기록합니다.
+If `loopback` is absent, trgkASIO reads the legacy top-level keys `loopbackInputDevice`, `autoChangeOutputToLoopback`, and `loopbackVolume`.
+If `loopback` is present, it takes precedence as a whole. Missing fields use the defaults above.
+Saving preferences writes only the new format.
 
-## 기타
+## Other settings
 
-<img src="../imgs/settings_advanced.png" alt="설정 창 고급 탭" width="400">
+<img src="../imgs/settings_advanced.png" alt="Advanced tab of trgkASIO Preferences in Korean" width="400">
 
-| 항목 | 기본값 | 설명 |
+| Key | Default | Description |
 | --- | --- | --- |
-| `resetHotkey` | `""` | 출력 리셋 단축키. `Ctrl`, `Alt`, `Shift`, `Win`과 키 이름을 `+`로 잇습니다. 비워두면 쓰지 않습니다. |
-| `language` | `"auto"` | 설정 창과 트레이 메뉴의 언어. `"auto"`, `"ko"`, `"en"` 중 하나이고, `"auto"`는 Windows 표시 언어를 따릅니다. |
-| `logLevel` | `"info"` | `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"` 중 하나. `trace`와 `debug`는 로그가 아주 커질 수 있습니다. |
-| `oldLogCount` | `5` | 남길 이전 로그 수. 0에서 99 사이입니다. |
+| `resetHotkey` | `""` | Shortcut to reset the output. Join modifiers (`Ctrl`, `Alt`, `Shift`, `Win`) and a key name with `+`, as in `Ctrl+Alt+R`. Leave empty to disable. |
+| `language` | `"auto"` | Language for the preferences window and tray menu. Choose `"ko"` for Korean, `"en"` for English, or `"auto"` to follow the Windows display language. |
+| `logLevel` | `"info"` | One of `"trace"`, `"debug"`, `"info"`, `"warn"`, or `"error"`. Trace and debug logs can grow very large. |
+| `oldLogCount` | `5` | Number of previous log files to keep, from 0 to 99. |
 
-## 설정이 적용되는 때
+## When changes take effect
 
-출력 리셋을 하면 설정 파일을 다시 읽습니다. 트레이 메뉴로 연 설정 창에서 저장하면 자동으로 리셋합니다.
-다만 메인 출력 장치와 `channelCount`는 ASIO 프로그램을 다시 켜야 바뀝니다.
+**Reset output** reloads the settings file. Saving preferences from the tray menu triggers a reset automatically.
+Changes to the main output device or `channelCount` require restarting the ASIO application.
 
-## <a id="main-output-connection"></a>메인 출력 연결 방식
+## Main output connection
 
-메인 출력은 ASIO 버퍼 크기를 그대로 장치의 버퍼 주기로 쓰고, 장치가 ASIO 프로그램의 콜백 시점을 정합니다.
+The main output uses the ASIO buffer size as its device period. Device events normally determine when the driver calls the ASIO host.
 
-| 설정 창 | `outputBackendOverride` | 시도하는 순서 |
+| Preferences | `outputBackendOverride` value | Connection methods in order |
 | --- | --- | --- |
-| 자동 (권장) | 지정 안 함 | WaveRT, WASAPI 독점, KS 스트리밍 |
-| WASAPI 독점 | `"wasapi"` | WASAPI 독점 |
-| WDM-KS (실험적) | `"wdmks"` | WaveRT, KS 스트리밍 |
+| Automatic (recommended) | Omit the device entry | WaveRT, WASAPI exclusive, KS streaming |
+| WASAPI exclusive | `"wasapi"` | WASAPI exclusive |
+| WDM-KS (experimental) | `"wdmks"` | WaveRT, KS streaming |
 
-- WASAPI 독점은 ASIO 버퍼가 장치의 최소 주기(보통 3ms)보다 짧으면 열리지 않습니다.
-- 모두 실패하면 메인 출력 없이 동작하고 알림이 뜹니다.
-- 두 번째 이후 출력은 항상 WASAPI 공유 모드를 씁니다. 그래서 메인 출력보다 조금 늦게 나옵니다.
+- WASAPI exclusive cannot open if the ASIO buffer duration is shorter than the device's minimum period (typically 3 ms).
+- If the device is present but all connection attempts fail, trgkASIO displays a notification and continues without the main output.
+- Extra outputs always use WASAPI shared mode, so they play slightly later than the main output.
 
-## 로그 파일
+## Log files
 
-로그는 `%LOCALAPPDATA%\trgksoft\trgkASIO\trgkASIO.log`에 적힙니다. ASIO 프로그램을 켤 때마다 새로 쓰고,
-이전 로그는 `trgkASIO.1.log`, `trgkASIO.2.log` 순서로 남습니다. 번호가 클수록 오래된 로그입니다.
+trgkASIO starts a new log at `%LOCALAPPDATA%\trgksoft\trgkASIO\trgkASIO.log` when the ASIO application starts.
+The most recent previous log is `trgkASIO.1.log`, followed by `trgkASIO.2.log` and so on. Higher numbers indicate older logs.
