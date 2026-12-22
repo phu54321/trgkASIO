@@ -275,7 +275,7 @@ void RunningState::threadProc(RunningState *state) {
         if (intervalLogBlock.due() && mainOutput) {
             double msPerFrame = 1000.0 / state->_config.sampleRate;
             if (latencyMean) {
-                mainlog->info("[RunningState::threadProc] Main output latency from the host's buffer, "
+                mainlog->debug("[RunningState::threadProc] Main output latency from the host's buffer, "
                               "excluding hardware: "
                               "mean {:.2f}ms ({:.0f} frames), max {:.2f}ms since the last report",
                               *latencyMean * msPerFrame, *latencyMean, latencyMaxSinceLog * msPerFrame);

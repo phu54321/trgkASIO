@@ -304,7 +304,7 @@ static void registerResetHotkey(HWND hWnd, const Hotkey &hotkey) {
     if (hotkey.empty()) return;
 
     if (RegisterHotKey(hWnd, RESET_HOTKEY_ID, hotkey.modifiers | MOD_NOREPEAT, hotkey.vk)) {
-        mainlog->info(L"Registered reset hotkey {}", hotkeyToString(hotkey));
+        mainlog->debug(L"Registered reset hotkey {}", hotkeyToString(hotkey));
     } else {
         mainlog->error(L"Failed to register reset hotkey {} (error {}). "
                        L"Another application may be using it.",

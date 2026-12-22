@@ -117,12 +117,12 @@ AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
 
     std::wstring tried, reasons;
     for (auto transport: transports) {
-        mainlog->info(L"[OutputGraph] Main output through {}", transportName(transport));
+        mainlog->debug(L"[OutputGraph] Main output through {}", transportName(transport));
         try {
             return open(transport);
         } catch (AppException &e) {
             auto reason = utf8_to_wstring(e.what());
-            mainlog->warn(L"[OutputGraph] Cannot open the main output through {}: {}", transportName(transport),
+            mainlog->debug(L"[OutputGraph] Cannot open the main output through {}: {}", transportName(transport),
                           reason);
             if (!tried.empty()) tried += L", ";
             tried += transportName(transport);
@@ -224,7 +224,7 @@ void OutputGraph::openSources() {
                     break;
                 }
                 try {
-                    mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
+                    mainlog->info(L"Initializing WASAPIOutputLoopbackSource with {}", pDeviceId);
                     // Without the main output, redirecting would silence every other program.
                     bool redirect = _pref->autoChangeOutputToLoopback && _mainOutput;
                     if (redirect != _pref->autoChangeOutputToLoopback) {

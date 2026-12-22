@@ -51,7 +51,7 @@ WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
   if (!FindOutputStreamFormat(pDevice, pref, sampleRate, WASAPIMode::Shared, &_waveFormat,
                               &_pAudioClient)) {
     mainlog->error(
-        L"{} Cannot find suitable stream for mat for output _pDevice",
+        L"{} Cannot find suitable stream format for output device",
         _pDeviceId);
     throw AppException("FindOutputStreamFormat failed");
   }
@@ -261,7 +261,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
   // to reduce the possibility of glitches while we play.
   DWORD taskIndex = 0;
   if (AvSetMmThreadCharacteristics(TEXT("Pro Audio"), &taskIndex)) {
-    mainlog->info(L"{} Play thread joined MMCSS Pro Audio (task index {}, "
+    mainlog->debug(L"{} Play thread joined MMCSS Pro Audio (task index {}, "
                   L"thread priority {})",
                   pDriver->_pDeviceId, taskIndex,
                   GetThreadPriority(GetCurrentThread()));

@@ -53,7 +53,7 @@ public:
             auto last1PercentDuration = largestFraction(0.01);
             auto last01PercentDuration = largestFraction(0.001);
 
-            mainlog->info(L"{} avg {:.1f}PS, low 1p {:.1f}PS 0.1p {:.1f}PS", _label, 1 / avgTickDuration,
+            mainlog->debug(L"{} avg {:.1f}PS, low 1p {:.1f}PS 0.1p {:.1f}PS", _label, 1 / avgTickDuration,
                           1 / last1PercentDuration, 1 / last01PercentDuration);
 
             _tickStart = now;

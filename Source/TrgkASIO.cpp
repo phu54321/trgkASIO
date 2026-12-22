@@ -56,7 +56,7 @@ void enableHighPrecisionTimer() {
                 err, message);
         LocalFree(message);
     } else {
-        mainlog->info("High-precision timeSetEvent enabled");
+        mainlog->debug("High-precision timeSetEvent enabled");
     }
 }
 
@@ -136,7 +136,7 @@ ASIOError TrgkASIO::getSampleRate(ASIOSampleRate *sampleRate) {
 ASIOError TrgkASIO::canSampleRate(ASIOSampleRate sampleRate) {
     if (!_pImpl) return ASE_NotPresent;
     auto ret = _pImpl->canSampleRate(sampleRate);
-    mainlog->debug(L"camSampleRate: {:.1f} - {}", sampleRate, ret);
+    mainlog->debug(L"canSampleRate: {:.1f} - {}", sampleRate, ret);
     return ret;
 }
 

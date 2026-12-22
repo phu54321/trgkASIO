@@ -29,12 +29,12 @@
 #include "../../pref/UserPref.h"
 
 static void dumpErrorWaveFormatEx(const char *varname, const WAVEFORMATEX &pWaveFormat) {
-    mainlog->error("    : {}.wFormatTag: {}", varname, pWaveFormat.wFormatTag);
-    mainlog->error("    : {}.channelCount: {}", varname, pWaveFormat.nChannels);
-    mainlog->error("    : {}.nSamplesPerSec: {}", varname, pWaveFormat.nSamplesPerSec);
-    mainlog->error("    : {}.nAvgBytesPerSec: {}", varname, pWaveFormat.nAvgBytesPerSec);
-    mainlog->error("    : {}.nBlockAlign: {}", varname, pWaveFormat.nBlockAlign);
-    mainlog->error("    : {}.cbSize: {}", varname, pWaveFormat.cbSize);
+    mainlog->debug("    : {}.wFormatTag: {}", varname, pWaveFormat.wFormatTag);
+    mainlog->debug("    : {}.channelCount: {}", varname, pWaveFormat.nChannels);
+    mainlog->debug("    : {}.nSamplesPerSec: {}", varname, pWaveFormat.nSamplesPerSec);
+    mainlog->debug("    : {}.nAvgBytesPerSec: {}", varname, pWaveFormat.nAvgBytesPerSec);
+    mainlog->debug("    : {}.nBlockAlign: {}", varname, pWaveFormat.nBlockAlign);
+    mainlog->debug("    : {}.cbSize: {}", varname, pWaveFormat.cbSize);
 }
 
 static std::shared_ptr<IAudioClient> createOutputIAudioClient(
@@ -69,7 +69,7 @@ static std::shared_ptr<IAudioClient> createOutputIAudioClient(
     WAVEFORMATEX *closestMatch = nullptr;
     hr = pAudioClient->IsFormatSupported(shareMode, pWaveFormat, &closestMatch);
     if (FAILED(hr)) {
-        mainlog->error(L"{} pAudioClient->IsFormatSupported failed: 0x{:08X}", deviceId, (uint32_t) hr);
+        mainlog->debug(L"{} pAudioClient->IsFormatSupported failed: 0x{:08X}", deviceId, (uint32_t) hr);
         if (closestMatch) {
             dumpErrorWaveFormatEx("ClosestMatch", *closestMatch);
             CoTaskMemFree(closestMatch);

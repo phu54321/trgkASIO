@@ -158,7 +158,7 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
                 std::string name = it.value();
                 auto backend = outputBackendFromName(name);
                 if (!backend) {
-                    mainlog->warn("Unknown output backend \"{}\" for {}, using wasapi", name, it.key());
+                    mainlog->warn("Unknown output backend \"{}\" for {}, using auto selection", name, it.key());
                     continue;
                 }
                 ret->outputBackend.insert(std::make_pair(utf8_to_wstring(it.key()), *backend));

@@ -99,7 +99,7 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
     }
     _pAudioCaptureClient = make_autorelease(pCaptureClient_);
 
-    mainlog->info(L"{} WASAPIOutputLoopbackSource resample: {} -> {}",
+    mainlog->debug(L"{} WASAPIOutputLoopbackSource resample: {} -> {}",
                   _pSourceDeviceId,
                   waveFormat.Format.nSamplesPerSec,
                   _sampleRate);
