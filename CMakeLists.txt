@@ -55,6 +55,7 @@ add_library(trgkASIOCore STATIC
         Source/utils/clampSample.cpp
         Source/utils/volumeRAII.cpp
         Source/utils/Hotkey.cpp
+        Source/utils/DialogLayout.cpp
 
         Source/MessageWindow/MessageWindow.cpp
         Source/MessageWindow/TrayHandler.cpp
@@ -111,6 +112,7 @@ add_dependencies(BuildAll trgkASIO)
 add_executable(test_main
         Tests/test_ringbuffer.cpp
         Tests/test_hotkey.cpp
+        Tests/test_dialoglayout.cpp
         Tests/test_preparedstate.cpp
         Tests/test_runningstate.cpp
         Tests/test_outputring.cpp
@@ -128,6 +130,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/utils/w32StringGetter.cpp
             Source/pref/UserPref.cpp
             Source/utils/Hotkey.cpp
+            Source/utils/DialogLayout.cpp
             Source/utils/homeDirFilePath.cpp
             Source/utils/logger.cpp
             Source/utils/BackgroundLogSink.cpp
