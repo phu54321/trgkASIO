@@ -7,6 +7,8 @@
 #include <richedit.h>
 #include "resource.h"
 
+#pragma code_page(65001)
+
 
 
 
@@ -115,10 +117,10 @@ FONT 8, "Ms Shell Dlg"
     LISTBOX         IDC_OUTPUT_DEVICE_LIST, 14, 126, 173, 55, WS_TABSTOP | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY, WS_EX_LEFT
     LTEXT           "Only the first output gets the lowest-latency mode.", 0, 14, 183, 157, 9, SS_LEFT, WS_EX_LEFT
     LTEXT           "(default device) stays the device that was the default output when the driver started.", 0, 14, 193, 173, 17, SS_LEFT, WS_EX_LEFT
-    PUSHBUTTON      "Add", IDB_OUTPUT_DEVICE_ADD, 52, 217, 40, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "Remove", IDB_OUTPUT_DEVICE_REMOVE, 94, 217, 40, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "ก่", IDB_OUTPUT_DEVICE_MOVE_UP, 138, 217, 24, 14, 0, WS_EX_LEFT
-    PUSHBUTTON      "ก้", IDB_OUTPUT_DEVICE_MOVE_DOWN, 163, 217, 24, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Add", IDB_OUTPUT_DEVICE_ADD, 33, 217, 40, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Remove", IDB_OUTPUT_DEVICE_REMOVE, 75, 217, 40, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Up", IDB_OUTPUT_DEVICE_MOVE_UP, 119, 217, 32, 14, 0, WS_EX_LEFT
+    PUSHBUTTON      "Down", IDB_OUTPUT_DEVICE_MOVE_DOWN, 155, 217, 32, 14, 0, WS_EX_LEFT
     PUSHBUTTON      "Main output backend per device", IDB_BACKEND_OVERRIDE, 67, 233, 125, 14, 0, WS_EX_LEFT
     LTEXT           "Reset hotkey", 0, 7, 262, 64, 9, SS_LEFT, WS_EX_LEFT
     CONTROL         "", IDC_RESET_HOTKEY, "msctls_hotkey32", WS_BORDER | WS_TABSTOP, 96, 260, 84, 12, WS_EX_LEFT
