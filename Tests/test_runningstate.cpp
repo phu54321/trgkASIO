@@ -22,6 +22,10 @@
 #include <cstdint>
 #include <limits>
 
+TEST_CASE("A missing Windows default output has no device ID", "[loopback]") {
+    REQUIRE(getDeviceId(nullptr).empty());
+}
+
 TEST_CASE("hostToMixLevel scales full scale to 15/16 of the mix full scale", "[mixlevel]") {
     std::vector<std::vector<int32_t>> buffer{
             {std::numeric_limits<int32_t>::max(), std::numeric_limits<int32_t>::min(), 0},

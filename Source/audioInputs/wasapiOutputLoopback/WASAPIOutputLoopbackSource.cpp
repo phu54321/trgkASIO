@@ -115,10 +115,13 @@ WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSour
                       _pSourceDeviceId, blockFrames, _audioBuffer[0].capacity());
     }
 
-    if (interceptDefaultOutput) {
-        auto pPrevOutputDevice = getDefaultOutputDevice();
+    auto previousId = interceptDefaultOutput ? getDeviceId(getDefaultOutputDevice()) : L"";
+    if (interceptDefaultOutput && previousId.empty()) {
+        mainlog->warn("Cannot identify the Windows default output. Skipping redirect.");
+    }
+    if (!previousId.empty()) {
         auto interceptData = std::make_unique<OutputInterceptData>();
-        interceptData->_prevOutputDeviceId = getDeviceId(pPrevOutputDevice);
+        interceptData->_prevOutputDeviceId = previousId;
         interceptData->_mainDeviceVolume = std::make_unique<VolumeRAII>(mainDevice);
         interceptData->_sourceDeviceVolume = std::make_unique<VolumeRAII>(pSourceDevice);
 

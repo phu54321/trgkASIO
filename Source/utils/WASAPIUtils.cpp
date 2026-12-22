@@ -159,6 +159,7 @@ std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &
 }
 
 std::wstring getDeviceId(const IMMDevicePtr &pDevice) {
+    if (!pDevice) return {};
     std::wstring id;
     LPWSTR pDeviceId = nullptr;
     HRESULT hr = pDevice->GetId(&pDeviceId);
