@@ -1,5 +1,7 @@
 # trgkASIO
 
+한국어 | [English](README.en.md)
+
 trgkASIO는 Windows용 가상 ASIO 드라이버입니다. 리듬게임 같은 ASIO 프로그램의 소리를 쓰던 이어폰이나 스피커로 낮은 지연으로 내고,
 같은 소리를 녹음이나 방송용 장치로도 함께 보냅니다.
 
