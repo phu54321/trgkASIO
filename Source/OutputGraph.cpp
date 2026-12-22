@@ -216,10 +216,15 @@ void OutputGraph::openSources() {
                 pDeviceFriendlyName == _pref->loopbackInputDevice) {
                 try {
                     mainlog->info(L"Initialzing WASAPIOutputLoopbackSource with {}", pDeviceId);
+                    // Without the main output, redirecting would silence every other program.
+                    bool redirect = _pref->autoChangeOutputToLoopback && _mainOutput;
+                    if (redirect != _pref->autoChangeOutputToLoopback) {
+                        mainlog->warn("[OutputGraph] Main output is off. Leaving the Windows default output as is.");
+                    }
                     _loopbackSource = std::make_shared<WASAPIOutputLoopbackSource>(
                             pDevice, _config.mainDevice, _pref->channelCount, _config.sampleRate,
                             _config.bufferSize,
-                            _pref->autoChangeOutputToLoopback);
+                            redirect);
                     _sources.push_back(_loopbackSource);
                 } catch (AppException &e) {
                     mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
