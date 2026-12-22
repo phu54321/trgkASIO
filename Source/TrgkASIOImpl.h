@@ -73,6 +73,9 @@ public:
 
     ASIOError outputReady();
 
+    /** @return false if the stream isn't running */
+    bool openSettings();
+
 private:
     // The settings file with the channel count fixed at driver start, or the defaults.
     UserPrefSnapshot loadPrefForMainOutput() const;

@@ -52,6 +52,8 @@ public:
 
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 
+    void openSettings();
+
 private:
     static bool RegisterWindowClass(HINSTANCE hInstDLL, HICON hIcon);
 
@@ -109,6 +111,10 @@ void MessageWindow::setResetHandler(std::function<void()> onReset) {
 
 void MessageWindow::setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed) {
     _pImpl->setResetHotkey(hotkey, std::move(onPressed));
+}
+
+void MessageWindow::openSettings() {
+    _pImpl->openSettings();
 }
 
 /////////////////
@@ -278,6 +284,10 @@ void MessageWindowImpl::setResetHotkey(const Hotkey &hotkey, std::function<void(
         _onResetHotkey = std::move(onPressed);
     }
     PostMessage(_hWnd, WM_USER_SET_RESET_HOTKEY, hotkey.modifiers, hotkey.vk);
+}
+
+void MessageWindowImpl::openSettings() {
+    PostMessage(_hWnd, WM_COMMAND, MENU_PREFERENCE, 0);
 }
 
 void MessageWindowImpl::callHandler(std::function<void()> MessageWindowImpl::*handler) {

@@ -236,6 +236,12 @@ ASIOError TrgkASIOImpl::outputReady() {
     return ASE_OK;
 }
 
+bool TrgkASIOImpl::openSettings() {
+    ZoneScoped;
+    std::lock_guard lock(_bufferLock);
+    return _preparedState && _preparedState->openSettings();
+}
+
 
 ASIOError TrgkASIOImpl::stop() {
     ZoneScoped;

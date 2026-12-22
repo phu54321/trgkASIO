@@ -121,6 +121,13 @@ void PreparedState::outputReady() {
     if (_runningState) _runningState->signalOutputReady();
 }
 
+bool PreparedState::openSettings() {
+    std::lock_guard lock(_runningLock);
+    if (!_runningState) return false;
+    _runningState->openSettings();
+    return true;
+}
+
 void PreparedState::requestReset() {
     _callbacks->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
 }

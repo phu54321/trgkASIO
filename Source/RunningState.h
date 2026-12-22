@@ -73,6 +73,9 @@ public:
      */
     void requestHardReset();
 
+    /** Opens the settings window. Saving in it requests a hard reset. */
+    void openSettings() { _msgWindow.openSettings(); }
+
 private:
     void signalStop();
 

@@ -23,7 +23,10 @@
 #include <tracy/Tracy.hpp>
 #include <spdlog/spdlog.h>
 #include <shellapi.h>
+#include <filesystem>
 #include <spdlog/fmt/fmt.h>
+
+extern HINSTANCE g_hInstDLL;
 
 const CLSID CLSID_TRGKASIO_DRIVER = {0xe3226090, 0x473d, 0x4cc9, {0x83, 0x60, 0xe1, 0x23, 0xeb, 0x9e, 0xf8, 0x47}};
 
@@ -241,11 +244,20 @@ ASIOError TrgkASIO::getLatencies(long *_inputLatency, long *_outputLatency) {
 }
 
 ASIOError TrgkASIO::controlPanel() {
-    // Open configurator application
-    ShellExecute(
-            nullptr, nullptr,
-            L"https://github.com/phu54321/trgkASIO",
-            nullptr, nullptr, SW_SHOW);
+    // Saving in the running driver's own window applies the settings right away.
+    if (_pImpl && _pImpl->openSettings()) return ASE_OK;
+
+    // Hosts may release the driver right after this call, which would close a
+    // window of its own, so open the Configurator installed next to the DLL.
+    wchar_t dllPath[MAX_PATH] = {0};
+    GetModuleFileNameW(g_hInstDLL, dllPath, MAX_PATH);
+    auto configurator = std::filesystem::path(dllPath).replace_filename(L"Configurator.exe");
+    auto result = (INT_PTR) ShellExecuteW(nullptr, nullptr, configurator.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (result <= 32) {
+        // The host may call this before init(), which creates the log.
+        if (mainlog) mainlog->error(L"Cannot open {} (error {})", configurator.wstring(), result);
+        return ASE_NotPresent;
+    }
     return ASE_OK;
 }
 

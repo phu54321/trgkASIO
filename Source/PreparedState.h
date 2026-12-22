@@ -67,6 +67,9 @@ public:
 public:
     void outputReady();
 
+    /** @return false if the stream isn't running */
+    bool openSettings();
+
     void requestReset();
 
     double readBuffer(std::vector<std::vector<int32_t>> &out) override;
