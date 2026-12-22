@@ -18,7 +18,6 @@
 
 #include "catch.hpp"
 #include "../Source/PreparedState.h"
-#include "../Source/pref/UserPref.h"
 #include "../Source/utils/logger.h"
 #include <algorithm>
 #include <cmath>
@@ -187,11 +186,4 @@ TEST_CASE("PreparedState requestReset asks the host for a reset", "[preparedstat
     PreparedState state(nullptr, 48000, 4, 2, &g_callbacks);
     state.requestReset();
     REQUIRE(g_host.messages == std::vector<long>{kAsioResetRequest});
-}
-
-TEST_CASE("isValidChannelCount accepts 1 to 8 channels", "[pref]") {
-    REQUIRE_FALSE(isValidChannelCount(0));
-    REQUIRE(isValidChannelCount(1));
-    REQUIRE(isValidChannelCount(8));
-    REQUIRE_FALSE(isValidChannelCount(9));
 }

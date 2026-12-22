@@ -126,7 +126,9 @@ add_executable(test_main
         Tests/test_preparedstate.cpp
         Tests/test_runningstate.cpp
         Tests/test_outputring.cpp
-        Tests/test_userpref.cpp
+        Tests/pref/test_userpref.cpp
+        Tests/pref/test_loopback.cpp
+        Tests/pref/test_outputs.cpp
         Tests/test_logger.cpp
         Tests/test_main.cpp
         )
