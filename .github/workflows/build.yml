@@ -1,4 +1,4 @@
-name: Build and test
+name: Build, test and prerelease
 
 on:
   push:
@@ -62,3 +62,28 @@ jobs:
           name: trgkASIO-installer
           path: InnoSetup/output/Setup_trgkASIO.exe
           if-no-files-found: error
+
+  prerelease:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: trgkASIO-installer
+
+      - name: Publish installer as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="pre-$GITHUB_SHA"
+          if gh release view "$tag" > /dev/null; then
+            echo "Release $tag already exists. Leaving it unchanged."
+            exit 0
+          fi
+          gh release create "$tag" Setup_trgkASIO.exe \
+            --target "$GITHUB_SHA" --title "trgkASIO ${GITHUB_SHA:0:12}" \
+            --prerelease --latest=false --generate-notes
