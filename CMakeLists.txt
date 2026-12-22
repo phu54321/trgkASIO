@@ -37,6 +37,10 @@ endif ()
 
 add_subdirectory(Source/tracy)
 
+set(SPDLOG_WCHAR_SUPPORT ON CACHE BOOL "" FORCE)
+set(SPDLOG_WCHAR_FILENAMES ON CACHE BOOL "" FORCE)
+add_subdirectory(Source/lib/spdlog EXCLUDE_FROM_ALL)
+
 
 # Driver code without the DLL entry points, shared by the DLL and the tests.
 add_library(trgkASIOCore STATIC
@@ -93,10 +97,9 @@ target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)
 target_include_directories(trgkASIOCore PUBLIC
         Source
         Source/lib/ASIOSDK/common
-        Source/include
         Source/tracy/public
         )
-target_link_libraries(trgkASIOCore PUBLIC Avrt.lib winmm.lib comctl32.lib uxtheme.lib imm32.lib ksuser.lib)
+target_link_libraries(trgkASIOCore PUBLIC spdlog::spdlog_header_only Avrt.lib winmm.lib comctl32.lib uxtheme.lib imm32.lib ksuser.lib)
 if (TRACY_ENABLE)
     target_link_libraries(trgkASIOCore PUBLIC Tracy::TracyClient)
 endif ()
@@ -159,10 +162,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/pref/DeviceList.cpp
             Source/pref/DevicePickerDialog.cpp
     )
-    target_link_libraries(Configurator PRIVATE comctl32.lib uxtheme.lib imm32.lib)
-    target_include_directories(Configurator PRIVATE
-            Source/include
-    )
+    target_link_libraries(Configurator PRIVATE spdlog::spdlog_header_only comctl32.lib uxtheme.lib imm32.lib)
     target_compile_definitions(Configurator PUBLIC
             UNICODE
             _UNICODE

@@ -2,3 +2,7 @@
 	path = Source/tracy
 	url = https://github.com/wolfpld/tracy
 	branch = 460c346d4ffae20469ce628e102ba13aace947e7
+[submodule "Source/lib/spdlog"]
+	path = Source/lib/spdlog
+	url = https://github.com/gabime/spdlog
+	branch = v1.17.0
