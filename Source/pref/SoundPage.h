@@ -55,7 +55,7 @@ private:
     void updateLoopbackControls();
 
     // Holds every device's backend, so the choice for each main output is kept.
-    std::map<std::wstring, OutputBackend> _outputBackend = _state.saved.outputBackend;
+    std::map<std::wstring, OutputBackend> _outputBackend = _state.saved.outputBackendOverride;
     Hotkey _resetHotkey = _state.saved.resetHotkey;
     std::vector<std::wstring> _mainValues;
     // In the order of the list box.

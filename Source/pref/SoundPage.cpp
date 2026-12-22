@@ -257,7 +257,7 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
     pref->deviceIdList.insert(pref->deviceIdList.end(), _extraValues.begin(), _extraValues.end());
     pref->mutedOutputs = _mutedOutputs;
 
-    pref->outputBackend = _outputBackend;
+    pref->outputBackendOverride = _outputBackend;
 
     pref->loopbackInputDevice.clear();
     pref->autoChangeOutputToLoopback = false;

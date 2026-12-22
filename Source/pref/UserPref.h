@@ -91,7 +91,7 @@ struct UserPref {
     std::set<std::wstring> mutedOutputs;
     // Per-device settings, keyed by device ID or friendly name; see findDeviceSetting().
     // Only the main output uses it.
-    std::map<std::wstring, OutputBackend> outputBackend;
+    std::map<std::wstring, OutputBackend> outputBackendOverride;
 
     // Reopens the output devices.
     Hotkey resetHotkey;

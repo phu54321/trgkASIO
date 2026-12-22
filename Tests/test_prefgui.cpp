@@ -70,7 +70,7 @@ namespace {
         "deviceId": ["Main device", "Extra 1", "Extra 2"],
         "loopbackInputDevice": "Loopback device", "autoChangeOutputToLoopback": true,
         "loopbackVolume": 40,
-        "resetHotkey": "Win+F12", "outputBackend": {"Other device": "wasapi"}
+        "resetHotkey": "Win+F12", "outputBackendOverride": {"Other device": "wasapi"}
     })";
 
     int g_pauseMs = 250;
@@ -268,7 +268,7 @@ TEST_CASE("Saving without edits keeps every setting", "[prefgui]") {
     REQUIRE(pref->autoChangeOutputToLoopback);
     REQUIRE(pref->loopbackVolume == 40);
     REQUIRE(pref->resetHotkey == Hotkey{MOD_WIN, VK_F12});
-    REQUIRE(pref->outputBackend == Backends{{L"Other device", OutputBackend::WASAPI}});
+    REQUIRE(pref->outputBackendOverride == Backends{{L"Other device", OutputBackend::WASAPI}});
 }
 
 TEST_CASE("Canceling saves nothing", "[prefgui]") {
@@ -312,13 +312,13 @@ TEST_CASE("The connection method belongs to the main output", "[prefgui]") {
         PrefWindow window(kSettings);
         REQUIRE(comboSelection(window.hWnd, IDC_CONNECTION) == 0);
         selectCombo(window.hWnd, IDC_CONNECTION, 2);
-        REQUIRE(window.save()->outputBackend ==
+        REQUIRE(window.save()->outputBackendOverride ==
                 Backends{{L"Main device", OutputBackend::WdmKs}, {L"Other device", OutputBackend::WASAPI}});
     }
     PrefWindow window(readSettings());
     REQUIRE(comboSelection(window.hWnd, IDC_CONNECTION) == 2);
     selectCombo(window.hWnd, IDC_CONNECTION, 0);
-    REQUIRE(window.save()->outputBackend == Backends{{L"Other device", OutputBackend::WASAPI}});
+    REQUIRE(window.save()->outputBackendOverride == Backends{{L"Other device", OutputBackend::WASAPI}});
 }
 
 TEST_CASE("Extra outputs can be added, changed and removed", "[prefgui]") {
@@ -393,9 +393,9 @@ TEST_CASE("Each main output keeps its own connection method", "[prefgui]") {
     auto count = (int) SendMessage(findControl(window.hWnd, IDC_MAIN_OUTPUT), CB_GETCOUNT, 0, 0);
     selectCombo(window.hWnd, IDC_MAIN_OUTPUT, count - 1);
     REQUIRE(comboSelection(window.hWnd, IDC_CONNECTION) == 1);
-    REQUIRE(window.save()->outputBackend == Backends{{L"Main device", OutputBackend::WASAPI},
-                                                     {L"Other device", OutputBackend::WASAPI},
-                                                     {getDeviceId(device), OutputBackend::WdmKs}});
+    REQUIRE(window.save()->outputBackendOverride == Backends{{L"Main device", OutputBackend::WASAPI},
+                                                             {L"Other device", OutputBackend::WASAPI},
+                                                             {getDeviceId(device), OutputBackend::WdmKs}});
 }
 
 TEST_CASE("The default main output's connection is that of the device being played to", "[prefgui]") {
@@ -404,7 +404,7 @@ TEST_CASE("The default main output's connection is that of the device being play
     selectCombo(window.hWnd, IDC_CONNECTION, 2);
     auto pref = window.save();
     REQUIRE(pref->deviceIdList == Devices{L"(default device)"});
-    REQUIRE(pref->outputBackend == Backends{{L"Playing device", OutputBackend::WdmKs}});
+    REQUIRE(pref->outputBackendOverride == Backends{{L"Playing device", OutputBackend::WdmKs}});
 }
 
 TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {

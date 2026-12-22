@@ -18,6 +18,35 @@
 
 #include "catch.hpp"
 #include "../Source/pref/UserPref.h"
+#include "../Source/utils/homeDirFilePath.h"
+#include <filesystem>
+#include <fstream>
+
+namespace {
+    /** Keeps the settings file in a temporary folder. */
+    class SettingsFile {
+    public:
+        SettingsFile() {
+            std::filesystem::create_directories(_home);
+            setHomeDirForTest(_home.wstring());
+        }
+
+        ~SettingsFile() {
+            setHomeDirForTest(L"");
+            std::error_code ignored;
+            std::filesystem::remove(_home / "trgkASIO.json", ignored);
+            std::filesystem::remove(_home, ignored);
+        }
+
+        void write(const std::string &json) const {
+            std::ofstream(_home / "trgkASIO.json", std::ios::binary) << json;
+        }
+
+    private:
+        std::filesystem::path _home = std::filesystem::temp_directory_path() /
+                                      ("trgkASIO_pref_" + std::to_string(GetCurrentProcessId()));
+    };
+}
 
 TEST_CASE("Output backend names round trip", "[userpref]") {
     for (auto backend: {OutputBackend::WASAPI, OutputBackend::WdmKs}) {
@@ -40,4 +69,20 @@ TEST_CASE("Per-device settings match the ID before the friendly name", "[userpre
     REQUIRE(*findDeviceSetting(settings, L"{id}", L"Speakers") == 1);
     REQUIRE(*findDeviceSetting(settings, L"{other}", L"Speakers") == 2);
     REQUIRE(findDeviceSetting(settings, L"{other}", L"Headphones") == nullptr);
+}
+
+TEST_CASE("An output device is a name or an object", "[userpref]") {
+    SettingsFile file;
+    file.write(R"({"deviceId": ["Main", {"name": "Speakers", "muted": true}, {"name": "Cable"}],
+                   "outputBackendOverride": {"Main": "wdmks"}})");
+    auto check = [] {
+        auto pref = loadUserPref();
+        REQUIRE(pref->deviceIdList == std::vector<std::wstring>{L"Main", L"Speakers", L"Cable"});
+        REQUIRE(pref->mutedOutputs == std::set<std::wstring>{L"Speakers"});
+        REQUIRE(pref->outputBackendOverride ==
+                std::map<std::wstring, OutputBackend>{{L"Main", OutputBackend::WdmKs}});
+        return pref;
+    };
+    saveUserPref(check());
+    check();
 }

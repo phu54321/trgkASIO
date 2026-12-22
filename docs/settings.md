@@ -8,10 +8,10 @@
   "language": "auto",
   "deviceId": [
     "(default device)",
-    "CABLE Input (VB-Audio Virtual Cable)"
+    "CABLE Input (VB-Audio Virtual Cable)",
+    { "name": "스피커(Realtek(R) Audio)", "muted": true }
   ],
-  "mutedOutputs": [],
-  "outputBackend": {
+  "outputBackendOverride": {
     "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}": "wasapi"
   },
   "channelCount": 2,
@@ -30,16 +30,16 @@
 
 | 항목 | 기본값 | 설명 |
 | --- | --- | --- |
-| `deviceId` | `["(default device)"]` | 출력 장치 목록. 첫 번째가 메인 출력이고, 나머지는 같은 소리를 함께 낼 장치입니다. |
-| `mutedOutputs` | `[]` | 두 번째 이후 출력 중 재생하는 동안 [음소거할 장치](#mute-on-start). `deviceId`에 쓴 이름이나 ID를 그대로 씁니다. |
-| `outputBackend` | `{}` | 장치별 [메인 출력 연결 방식](#main-output-connection). `"wasapi"` 또는 `"wdmks"`입니다. |
+| `deviceId` | `["(default device)"]` | 출력 장치 목록. 첫 번째가 메인 출력이고, 나머지는 같은 소리를 함께 낼 장치입니다. 장치마다 이름만 적거나 `{ "name": 이름, "muted": true }`로 적습니다. |
+| `outputBackendOverride` | `{}` | 장치별 [메인 출력 연결 방식](#main-output-connection). `"wasapi"` 또는 `"wdmks"`입니다. |
 | `channelCount` | `2` | 채널 수. 1에서 8 사이입니다. |
 
 `(default device)`는 Windows 기본 출력 장치입니다. `autoChangeOutputToLoopback`이 켜져 있으면 바꾸기 전의 기본 출력 장치를 뜻합니다.
 
 ### <a id="mute-on-start"></a>시작 시 음소거
 
-`mutedOutputs`는 설정 창에서 함께 낼 장치를 추가하거나 변경할 때 나오는 `시작 시 음소거 (OBS 녹음용 출력)`입니다.
+`deviceId`의 `muted`는 설정 창에서 함께 낼 장치를 추가하거나 변경할 때 나오는 `시작 시 음소거 (OBS 녹음용 출력)`입니다.
+적지 않으면 음소거하지 않습니다. 메인 출력에는 적용되지 않습니다.
 함께 낼 장치는 녹음용으로도, 직접 듣는 용도로도 쓸 수 있어서 장치마다 고르게 되어 있습니다.
 
 - **켜기**: 녹음에만 쓰는 스피커일 때. 스피커로는 소리가 안 나지만 OBS의 `오디오 출력 캡처`로는 녹음됩니다.
@@ -75,7 +75,7 @@
 
 메인 출력은 ASIO 버퍼 크기를 그대로 장치의 버퍼 주기로 쓰고, 장치가 ASIO 프로그램의 콜백 시점을 정합니다.
 
-| 설정 창 | `outputBackend` | 시도하는 순서 |
+| 설정 창 | `outputBackendOverride` | 시도하는 순서 |
 | --- | --- | --- |
 | 자동 (권장) | 지정 안 함 | WaveRT, WASAPI 독점, KS 스트리밍 |
 | WASAPI 독점 | `"wasapi"` | WASAPI 독점 |

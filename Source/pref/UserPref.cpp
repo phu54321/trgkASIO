@@ -139,29 +139,27 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
             ret->deviceIdList.push_back(utf8_to_wstring(j.value("deviceId", "")));
         } else if (j["deviceId"].is_array()) {
             for (const auto &item: j["deviceId"]) {
-                ret->deviceIdList.push_back(utf8_to_wstring(item));
+                // A device is its name, or an object with its name and settings.
+                auto name = utf8_to_wstring(item.is_object() ? item.at("name") : item);
+                ret->deviceIdList.push_back(name);
+                if (item.is_object() && item.value("muted", false)) ret->mutedOutputs.insert(name);
             }
         }
 
-
-        for (const auto &item: j.value("mutedOutputs", json::array())) {
-            ret->mutedOutputs.insert(utf8_to_wstring(item));
-        }
-
-        if (j.contains("outputBackend")) {
-            auto &outputBackend = j["outputBackend"];
-            if (!outputBackend.is_object()) {
-                throw AppException("outputBackend must be an object");
+        if (j.contains("outputBackendOverride")) {
+            auto &outputBackendOverride = j["outputBackendOverride"];
+            if (!outputBackendOverride.is_object()) {
+                throw AppException("outputBackendOverride must be an object");
             }
 
-            for (auto it = outputBackend.begin(); it != outputBackend.end(); ++it) {
+            for (auto it = outputBackendOverride.begin(); it != outputBackendOverride.end(); ++it) {
                 std::string name = it.value();
                 auto backend = outputBackendFromName(name);
                 if (!backend) {
                     mainlog->warn("Unknown output backend \"{}\" for {}, using auto selection", name, it.key());
                     continue;
                 }
-                ret->outputBackend.insert(std::make_pair(utf8_to_wstring(it.key()), *backend));
+                ret->outputBackendOverride.insert(std::make_pair(utf8_to_wstring(it.key()), *backend));
             }
         }
 
@@ -209,21 +207,17 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
     {
         json jDeviceIdList = json::array();
         for (const auto &s: pref->deviceIdList) {
-            jDeviceIdList.push_back(wstring_to_utf8(s));
+            auto name = wstring_to_utf8(s);
+            if (pref->mutedOutputs.count(s)) jDeviceIdList.push_back({{"name", name}, {"muted", true}});
+            else jDeviceIdList.push_back(name);
         }
         j["deviceId"] = jDeviceIdList;
 
-        json jMutedOutputs = json::array();
-        for (const auto &s: pref->mutedOutputs) {
-            jMutedOutputs.push_back(wstring_to_utf8(s));
-        }
-        j["mutedOutputs"] = jMutedOutputs;
-
         json jOutputBackend = json::object();
-        for (const auto &p: pref->outputBackend) {
+        for (const auto &p: pref->outputBackendOverride) {
             jOutputBackend[wstring_to_utf8(p.first)] = outputBackendName(p.second);
         }
-        j["outputBackend"] = jOutputBackend;
+        j["outputBackendOverride"] = jOutputBackend;
     }
 
     AtomicSave file(homeDirFilePath(saveRelPath));

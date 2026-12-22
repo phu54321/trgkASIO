@@ -110,7 +110,7 @@ AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
     // there is one, and through the driver's own queue otherwise, which KS
     // streaming may queue further.
     std::vector<Transport> transports;
-    auto setting = findDeviceSetting(_pref->outputBackend, getDeviceId(device), getDeviceFriendlyName(device));
+    auto setting = findDeviceSetting(_pref->outputBackendOverride, getDeviceId(device), getDeviceFriendlyName(device));
     if (!setting) transports = {Transport::WaveRT, Transport::WasapiExclusive, Transport::KsStreaming};
     else if (*setting == OutputBackend::WdmKs) transports = {Transport::WaveRT, Transport::KsStreaming};
     else transports = {Transport::WasapiExclusive};
