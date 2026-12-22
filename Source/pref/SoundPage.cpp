@@ -239,6 +239,16 @@ std::wstring SoundPage::apply(UserPref *pref, HWND *hInvalid) {
             *hInvalid = item(IDC_LOOPBACK_INPUT_DEVICE);
             return str(IDS_ERROR_LOOPBACK_DEVICE);
         }
+        // Either value may be an ID or a name. The default device can change, so the
+        // driver checks that one.
+        auto deviceOf = [&](const std::wstring &value) {
+            auto device = _state.devices.find(value);
+            return device ? device->id : value;
+        };
+        if (mainValue != kDefaultDevice && deviceOf(mainValue) == deviceOf(pref->loopbackInputDevice)) {
+            *hInvalid = item(IDC_LOOPBACK_INPUT_DEVICE);
+            return str(IDS_ERROR_LOOPBACK_IS_MAIN);
+        }
         pref->autoChangeOutputToLoopback = IsDlgButtonChecked(hWnd(), IDC_REDIRECT_AUDIO) == BST_CHECKED;
     }
 

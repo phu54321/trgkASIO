@@ -98,3 +98,4 @@
 #define IDS_OPEN_LOG_FOLDER                     40061
 #define IDS_NOTIFY_LOOPBACK_OFF_TITLE           40062
 #define IDS_NOTIFY_LOOPBACK_OFF                 40063
+#define IDS_ERROR_LOOPBACK_IS_MAIN              40064

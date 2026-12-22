@@ -389,6 +389,17 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
         REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
                 L"Select the device that other programs play on.");
     }
+    SECTION("Loopback device that is the main output") {
+        const std::string settings =
+                R"({"language": "en", "deviceId": ["Main device"], "loopbackInputDevice": "Main device"})";
+        PrefWindow window(settings);
+        REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
+                L"Sound from other programs can't be taken from the main output. Select a different device.");
+        REQUIRE(readSettings() == settings);
+        // The default device can change, so it is left to the driver.
+        selectCombo(window.hWnd, IDC_MAIN_OUTPUT, 0);
+        REQUIRE(window.save()->deviceIdList == Devices{L"(default device)"});
+    }
 }
 
 TEST_CASE("The hotkey box takes the pressed keys, with the Win key", "[prefgui]") {
@@ -511,7 +522,7 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
         }
         return found;
     };
-    for (UINT id = IDS_MENU; id <= IDS_NOTIFY_LOOPBACK_OFF; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_ERROR_LOOPBACK_IS_MAIN; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);
