@@ -19,6 +19,7 @@
 
 
 #include "UserPref.h"
+#include "../utils/atomicSave.h"
 #include "../utils/json.hpp"
 #include "../utils/utf8convert.h"
 #include "../utils/homeDirFilePath.h"
@@ -173,13 +174,6 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
 
 
 void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
-    FILE *fp = homeDirFOpen(saveRelPath, TEXT("w"));
-    if (!fp) {
-        // use default
-        mainlog->error(TEXT("[saveUserPref] homeDirFOpen failed: {}"), saveRelPath);
-        return;
-    }
-
     json j;
 
     j["language"] = uiLanguageName(pref->language);
@@ -232,6 +226,7 @@ void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
         j["outputBackend"] = jOutputBackend;
     }
 
-    fputs(j.dump(2).c_str(), fp);
-    fclose(fp);
+    AtomicSave file(homeDirFilePath(saveRelPath));
+    file.write(j.dump(2));
+    file.commit();
 }

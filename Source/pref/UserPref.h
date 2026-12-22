@@ -111,6 +111,7 @@ using UserPrefSnapshot = std::shared_ptr<const UserPref>;
 
 UserPrefPtr loadUserPref(LPCTSTR loadRelPath = TEXT("trgkASIO.json"));
 
+/** Throws on serialization or file errors, leaving the previous settings intact. */
 void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath = TEXT("trgkASIO.json"));
 
 #endif //TRGKASIO_USERPREF_H

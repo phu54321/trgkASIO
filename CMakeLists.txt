@@ -116,6 +116,7 @@ add_dependencies(BuildAll trgkASIO)
 
 # Unit testing
 add_executable(test_main
+        Tests/test_atomicsave.cpp
         Tests/test_ringbuffer.cpp
         Tests/test_hotkey.cpp
         Tests/test_dialoglayout.cpp

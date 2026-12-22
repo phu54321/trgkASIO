@@ -123,7 +123,14 @@ namespace {
                 return;
             }
 
-            saveUserPref(pref);
+            try {
+                saveUserPref(pref);
+            } catch (const std::exception &e) {
+                mainlog->error("Cannot save settings: {}", e.what());
+                showError(fmt::format(fmt::runtime(str(IDS_ERROR_SAVE_SETTINGS)),
+                                      homeDirFilePath(L"trgkASIO.json")));
+                return;
+            }
             setUiLanguage(pref->language);
             if (_hWndOwner) SendMessage(_hWndOwner, WM_USER_PREF_SAVED, 0, 0);
             close(true);

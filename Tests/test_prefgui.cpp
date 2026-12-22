@@ -281,6 +281,23 @@ TEST_CASE("Canceling saves nothing", "[prefgui]") {
     REQUIRE(readSettings() == kSettings);
 }
 
+TEST_CASE("A failed save keeps the settings window open for retry", "[prefgui]") {
+    PrefWindow window(kSettings);
+    selectCombo(window.hWnd, IDC_MAIN_OUTPUT, 0);
+    {
+        // An open reader denies the rename until it closes.
+        std::ifstream reader(settingsPath());
+        REQUIRE(reader.is_open());
+        auto message = messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); });
+        REQUIRE(message.find(settingsPath().wstring()) != std::wstring::npos);
+        REQUIRE(IsWindow(window.hWnd));
+        REQUIRE(window.savedCount == 0);
+        REQUIRE(window.removedCount == 0);
+        REQUIRE(readSettings() == kSettings);
+    }
+    REQUIRE(window.save()->deviceIdList.front() == L"(default device)");
+}
+
 TEST_CASE("The main output is the first device", "[prefgui]") {
     PrefWindow window(kSettings);
     REQUIRE(comboText(window.hWnd, IDC_MAIN_OUTPUT) == L"Main device (not connected)");
@@ -558,7 +575,7 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
         }
         return found;
     };
-    for (UINT id = IDS_MENU; id <= IDS_MUTED; id++) {
+    for (UINT id = IDS_MENU; id <= IDS_ERROR_SAVE_SETTINGS; id++) {
         CAPTURE(id);
         setUiLanguage(UiLanguage::Korean);
         auto korean = getResourceString(g_hInstDLL, id);
