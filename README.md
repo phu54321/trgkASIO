@@ -134,3 +134,11 @@ I'm okay with English, so feel free to leave issues even if you don't know Korea
 - PortAudio: http://www.portaudio.com/
 
 메인 라이선스는 [GPL 3.0](./LICENSE.txt) 를 따릅니다.
+
+## 감사의 말 (Acknowledgements)
+
+- [ASIO4ALL](https://asio4all.org/) (Michael Tippach): WASAPI를 거치지 않고 WDM-KS로 장치에 직접 출력해
+  지연을 줄인다는 아이디어를 얻었습니다. ASIO4ALL의 코드는 들어 있지 않습니다.
+
+  The idea of lowering latency by sending audio straight to the device through WDM-KS comes from ASIO4ALL.
+  trgkASIO contains no ASIO4ALL code.
