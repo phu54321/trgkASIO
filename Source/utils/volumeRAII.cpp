@@ -138,6 +138,7 @@ bool VolumeRAII::notifyChanges(const std::shared_ptr<void> &event) {
 VolumeRAII::~VolumeRAII() {
     if (_endpointVolume) {
         if (_callback) _endpointVolume->UnregisterControlChangeNotify(_callback.get());
+        if (!_restore) return;
         setMute(_oldMute);
         setVolume(_oldVolume);
     }

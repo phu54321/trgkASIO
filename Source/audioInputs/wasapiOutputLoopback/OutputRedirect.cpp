@@ -66,6 +66,8 @@ void OutputRedirect::run(IMMDevicePtr loopback, IMMDevicePtr mainDevice, std::fu
         return;
     }
     VolumeRAII main(mainDevice);
+    // The user sets it through the loopback device, and a hard reset must not undo that.
+    main.keepChanges();
     VolumeRAII source(loopback);
     bool mainMuted;
     float mainVolume;
@@ -80,7 +82,10 @@ void OutputRedirect::run(IMMDevicePtr loopback, IMMDevicePtr mainDevice, std::fu
         return;
     }
     source.notifyChanges(_volumeEvent);
-    float prevVolume = -1e9;
+    // The volume just set, as the device rounds it. The main output gets only the user's
+    // changes, so one that is muted keeps its volume.
+    float prevVolume = mainVolume;
+    source.get(nullptr, &prevVolume);
 
     while (!_stopping && !captureFailed()) {
         bool muted;

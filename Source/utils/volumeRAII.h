@@ -22,6 +22,9 @@ public:
 
     bool setVolume(float newVolume);
 
+    /** Leaves the volume and mute as they are on destruction, instead of restoring them. */
+    void keepChanges() { _restore = false; }
+
     /**
      * Sets `event` whenever the volume or mute changes, including through this object.
      * Call it at most once.
@@ -33,7 +36,7 @@ private:
     std::shared_ptr<IAudioEndpointVolumeCallback> _callback = nullptr;
     float _oldVolume = 0.0f;
     bool _oldMute = false;
-    bool _active = true;
+    bool _restore = true;
 };
 
 #endif // XANTHINE_VOLUMERAII_H
