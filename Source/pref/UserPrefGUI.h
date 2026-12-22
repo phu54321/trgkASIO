@@ -25,6 +25,7 @@
 
 #include <Windows.h>
 
+/** @return nullptr if the settings file can't be parsed, after telling the user. */
 HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent = nullptr);
 
 #endif //TRGKASIO_USERPREFGUI_H

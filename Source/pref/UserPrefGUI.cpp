@@ -20,8 +20,11 @@
 
 #include "UserPref.h"
 
+#include "../utils/AppException.h"
 #include "../utils/dpiRaii.h"
+#include "../utils/homeDirFilePath.h"
 #include "../utils/logger.h"
+#include "../utils/utf8convert.h"
 #include "../utils/w32StringGetter.h"
 
 #include "DlgOutputDevice.h"
@@ -48,7 +51,7 @@ INT_PTR CALLBACK DlgUserPrefEditWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
     switch (uMsg) {
         case WM_INITDIALOG: {
-            auto pref = loadUserPref();
+            const auto &pref = *reinterpret_cast<const UserPrefPtr *>(lParam);
             // Convert to raw pointer to be stored on GWLP_USERDATA
             auto prefPtr = new UserPrefPtr(pref);
             SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR) prefPtr);
@@ -321,7 +324,19 @@ HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent = nullptr) {
     InitCommonControlsEx(&icc);
 
     DpiRAII dpiRaii;
-    return CreateDialog(hInstance, MAKEINTRESOURCE(IDD_USERPREF_EDIT), hwndParent, DlgUserPrefEditWndProc);
+
+    UserPrefPtr pref;
+    try {
+        pref = loadUserPref();
+    } catch (AppException &e) {
+        auto message = fmt::format(L"Cannot read {}: {}.\n\nFix or delete the file, then try again.",
+                                   homeDirFilePath(TEXT("trgkASIO.json")), utf8_to_wstring(e.what()));
+        MessageBox(hwndParent, message.c_str(), TEXT("trgkASIO"), MB_OK | MB_ICONERROR);
+        return nullptr;
+    }
+
+    return CreateDialogParam(hInstance, MAKEINTRESOURCE(IDD_USERPREF_EDIT), hwndParent, DlgUserPrefEditWndProc,
+                             (LPARAM) &pref);
 }
 
 #ifdef TRGKASIO_PREFGUI_MAIN
@@ -334,6 +349,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     initMainLog();
 
     auto hDlg = createUserPrefEditDialog(hInstance, nullptr);
+    if (!hDlg) return 1;
 
     MSG msg;
     BOOL bret;

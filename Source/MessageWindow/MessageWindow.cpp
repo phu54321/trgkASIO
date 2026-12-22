@@ -401,6 +401,7 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                 return 0;
             } else if (wmId == MENU_PREFERENCE) {
                 auto hDlg = createUserPrefEditDialog(g_hInstDLL, hWnd);
+                if (!hDlg) return 0;
                 ShowWindow(hDlg, SW_SHOW);
                 p->_hDlgSet.insert(hDlg);
                 return 0;
