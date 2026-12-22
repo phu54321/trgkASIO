@@ -34,6 +34,9 @@
 | `outputBackendOverride` | `{}` | 장치별 [메인 출력 연결 방식](#main-output-connection). `"wasapi"` 또는 `"wdmks"`입니다. |
 | `channelCount` | `2` | 채널 수. 1에서 8 사이입니다. |
 
+시작할 때 메인 출력 장치를 찾지 못하면 드라이버 초기화가 중단됩니다. 함께 낼 장치가 메인 출력을 대신하지 않습니다.
+장치를 연결하거나 시작 메뉴에서 `trgkASIO Configurator`를 열어 메인 출력을 바꿔 주세요.
+
 `(default device)`는 Windows 기본 출력 장치입니다. `autoChangeOutputToLoopback`이 켜져 있으면 바꾸기 전의 기본 출력 장치를 뜻합니다.
 
 ### <a id="mute-on-start"></a>시작 시 음소거

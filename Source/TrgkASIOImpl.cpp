@@ -42,12 +42,12 @@ TrgkASIOImpl::TrgkASIOImpl(void *sysRef) {
     mainlog->set_level(pref->logLevel);
     mainlog->info("Starting trgkASIOImpl...");
 
-    auto defaultDevice = getDefaultOutputDevice();
-    auto defaultDeviceId = defaultDevice ? getDeviceId(defaultDevice) : L"";
-    // The first target found becomes the main output.
-    auto devices = resolveOutputDevices(pref->deviceIdList, defaultDeviceId);
+    // Missing targets are skipped by the resolver. Never open an extra output
+    // (possibly muted for recording) as the exclusive main output.
+    if (pref->deviceIdList.empty()) throw AppException("No main output configured.");
+    auto devices = resolveOutputDevices({pref->deviceIdList.front()}, getDeviceId(getDefaultOutputDevice()));
     if (devices.empty()) {
-        throw AppException("No target device(s) found...");
+        throw AppException("Main output not found. Connect it or choose another in trgkASIO Configurator.");
     }
     _mainDevice = devices[0];
     _channelCount = pref->channelCount;

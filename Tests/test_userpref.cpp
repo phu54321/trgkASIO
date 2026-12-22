@@ -18,6 +18,7 @@
 
 #include "catch.hpp"
 #include "../Source/pref/UserPref.h"
+#include "../Source/TrgkASIOImpl.h"
 #include "../Source/utils/homeDirFilePath.h"
 #include <filesystem>
 #include <fstream>
@@ -27,6 +28,7 @@ namespace {
     class SettingsFile {
     public:
         SettingsFile() {
+            if (!mainlog) mainlog = std::make_unique<spdlog::logger>("test");
             std::filesystem::create_directories(_home);
             setHomeDirForTest(_home.wstring());
         }
@@ -46,6 +48,14 @@ namespace {
         std::filesystem::path _home = std::filesystem::temp_directory_path() /
                                       ("trgkASIO_pref_" + std::to_string(GetCurrentProcessId()));
     };
+}
+
+TEST_CASE("A missing main output never promotes the recording output", "[userpref]") {
+    SettingsFile file;
+    file.write(R"json({"deviceId": ["missing-main-for-test", {"name":"(default device)", "muted":true}]})json");
+    REQUIRE_THROWS_WITH(TrgkASIOImpl(nullptr), Catch::Matchers::Contains("Main output not found"));
+    file.write(R"({"deviceId":[]})");
+    REQUIRE_THROWS_WITH(TrgkASIOImpl(nullptr), Catch::Matchers::Contains("No main output configured"));
 }
 
 TEST_CASE("Output backend names round trip", "[userpref]") {
