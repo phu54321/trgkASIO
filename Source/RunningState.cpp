@@ -39,6 +39,9 @@
 #include "utils/AppException.h"
 #include "utils/accurateTime.h"
 #include "utils/WASAPIUtils.h"
+#include "utils/w32StringGetter.h"
+#include "res/resource.h"
+#include <spdlog/fmt/xchar.h>
 #include <tracy/Tracy.hpp>
 
 using namespace std::chrono_literals;
@@ -75,12 +78,13 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     ZoneScoped;
 
     _pref = loadUserPrefWithChannelCount(config.channelCount);
+    // Opening the outputs may notify the user.
+    setUiLanguage(_pref->language);
     _graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, nullptr);
     updateTrayTooltip(*_graph, std::nullopt);
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
-    setUiLanguage(_pref->language);
 }
 
 void RunningState::start() {
@@ -245,15 +249,14 @@ void RunningState::threadProc(RunningState *state) {
         AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
         if (mainOutput && !mainOutput->startHostClock()) {
             state->_msgWindow.showTrayNotification(
-                    TEXT("trgkASIO: main output is off"),
-                    fmt::format(TEXT("{} can't start through {}. Details are in the log."),
+                    getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
+                    fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_CANNOT_START)),
                                 state->_mainDeviceName, mainOutput->backendName()));
         }
         if (mainOutput && mainOutput->needsReopen()) {
             state->_msgWindow.showTrayNotification(
-                    TEXT("trgkASIO: main output stopped"),
-                    fmt::format(TEXT("{} stopped playing through {}, and is being reopened. "
-                                     "Details are in the log."),
+                    getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED_TITLE),
+                    fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED)),
                                 state->_mainDeviceName, mainOutput->backendName()));
             state->requestHardReset();
         }

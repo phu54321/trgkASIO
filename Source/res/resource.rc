@@ -117,6 +117,12 @@ STRINGTABLE
     IDS_ERROR_LOOPBACK_DEVICE     "Select the device that other programs play on."
     IDS_ERROR_CHANNEL_COUNT       "The channel count must be between {} and {}."
     IDS_ERROR_READ_SETTINGS       "Cannot read {}: {}\n\nFix or delete the file, then try again."
+    IDS_NOTIFY_OFF_TITLE          "trgkASIO: main output is off"
+    IDS_NOTIFY_STOPPED_TITLE      "trgkASIO: main output stopped"
+    IDS_NOTIFY_CANNOT_OPEN        "{} can't be opened (details in the log):{}"
+    IDS_NOTIFY_NOT_CONNECTED      "{} is not connected."
+    IDS_NOTIFY_CANNOT_START       "{} can't start through {}. Details are in the log."
+    IDS_NOTIFY_STOPPED            "{} stopped playing through {}, and is being reopened. Details are in the log."
 }
 
 LANGUAGE LANG_KOREAN, SUBLANG_KOREAN
@@ -166,6 +172,12 @@ STRINGTABLE
     IDS_ERROR_LOOPBACK_DEVICE     "다른 프로그램 소리를 가져올 장치를 골라 주세요."
     IDS_ERROR_CHANNEL_COUNT       "채널 수는 {}에서 {} 사이여야 합니다."
     IDS_ERROR_READ_SETTINGS       "{} 파일을 읽을 수 없습니다: {}\n\n파일을 고치거나 지운 뒤 다시 열어 주세요."
+    IDS_NOTIFY_OFF_TITLE          "trgkASIO: 메인 출력이 꺼졌습니다"
+    IDS_NOTIFY_STOPPED_TITLE      "trgkASIO: 메인 출력이 멈췄습니다"
+    IDS_NOTIFY_CANNOT_OPEN        "{} 장치를 열 수 없습니다 (자세한 내용은 로그에 있습니다):{}"
+    IDS_NOTIFY_NOT_CONNECTED      "{} 장치가 연결되어 있지 않습니다."
+    IDS_NOTIFY_CANNOT_START       "{} 장치를 {} 방식으로 시작할 수 없습니다. 자세한 내용은 로그에 있습니다."
+    IDS_NOTIFY_STOPPED            "{} 장치의 {} 재생이 멈춰서 다시 여는 중입니다. 자세한 내용은 로그에 있습니다."
 }
 
 

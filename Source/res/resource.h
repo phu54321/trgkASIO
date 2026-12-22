@@ -77,3 +77,9 @@
 #define IDS_ERROR_LOOPBACK_DEVICE               40041
 #define IDS_ERROR_CHANNEL_COUNT                 40042
 #define IDS_ERROR_READ_SETTINGS                 40043
+#define IDS_NOTIFY_OFF_TITLE                    40044
+#define IDS_NOTIFY_STOPPED_TITLE                40045
+#define IDS_NOTIFY_CANNOT_OPEN                  40046
+#define IDS_NOTIFY_NOT_CONNECTED                40047
+#define IDS_NOTIFY_CANNOT_START                 40048
+#define IDS_NOTIFY_STOPPED                      40049

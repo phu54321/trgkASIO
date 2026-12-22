@@ -400,13 +400,21 @@ TEST_CASE("The language applies after saving", "[prefgui]") {
     REQUIRE(getWndText(window.hWnd) == L"trgkASIO \uC124\uC815");
 }
 
-TEST_CASE("Every string exists in both languages", "[prefgui]") {
-    for (auto language: {UiLanguage::Korean, UiLanguage::English}) {
-        setUiLanguage(language);
-        for (UINT id = IDS_MENU; id <= IDS_ERROR_READ_SETTINGS; id++) {
-            CAPTURE(id, (int) language);
-            REQUIRE_FALSE(getResourceString(g_hInstDLL, id).empty());
-        }
+TEST_CASE("Every string exists in both languages with the same placeholders", "[prefgui]") {
+    auto placeholders = [](const std::wstring &text) {
+        int count = 0;
+        for (auto at = text.find(L"{}"); at != std::wstring::npos; at = text.find(L"{}", at + 2)) count++;
+        return count;
+    };
+    for (UINT id = IDS_MENU; id <= IDS_NOTIFY_STOPPED; id++) {
+        CAPTURE(id);
+        setUiLanguage(UiLanguage::Korean);
+        auto korean = getResourceString(g_hInstDLL, id);
+        setUiLanguage(UiLanguage::English);
+        auto english = getResourceString(g_hInstDLL, id);
+        REQUIRE_FALSE(korean.empty());
+        REQUIRE_FALSE(english.empty());
+        REQUIRE(placeholders(korean) == placeholders(english));
     }
 }
 

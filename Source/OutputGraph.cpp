@@ -29,6 +29,11 @@
 #include "utils/SynchronizedClock.h"
 #include "utils/logger.h"
 #include "utils/utf8convert.h"
+#include "utils/w32StringGetter.h"
+#include "res/resource.h"
+#include <spdlog/fmt/xchar.h>
+
+extern HINSTANCE g_hInstDLL;
 
 OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, SynchronizedClock &clock,
                          MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous)
@@ -124,9 +129,9 @@ AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
     // is cut at 255 characters, so the first transport's reason comes first.
     mainlog->error(L"[OutputGraph] Main output is off: tried {}", tried);
     _msgWindow.showTrayNotification(
-            TEXT("trgkASIO: main output is off"),
-            fmt::format(TEXT("{} can't be opened (details in the log):{}"), getDeviceFriendlyName(device),
-                        reasons));
+            getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
+            fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_CANNOT_OPEN)),
+                        getDeviceFriendlyName(device), reasons));
     return nullptr;
 }
 
@@ -147,8 +152,9 @@ void OutputGraph::reopenMainOutput() {
         // Index 0 opens in exclusive mode; don't promote another device to it.
         mainlog->error(L"[OutputGraph] Main output device {} not found. Skipping.", mainDeviceId);
         _msgWindow.showTrayNotification(
-                TEXT("trgkASIO: main output is off"),
-                fmt::format(TEXT("{} is not connected."), getDeviceFriendlyName(_config.mainDevice)));
+                getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
+                fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_NOT_CONNECTED)),
+                            getDeviceFriendlyName(_config.mainDevice)));
         _outputs.push_back(nullptr);
         return;
     }
