@@ -2,42 +2,40 @@
 
 [한국어](README.md) | English
 
-trgkASIO is a virtual ASIO driver for Windows. It plays the sound of ASIO programs, such as rhythm games, on the earphones or speakers
-you already use with low latency, and can send the same sound to other devices for recording or streaming.
+trgkASIO is a virtual ASIO driver for Windows. It gives you low-latency audio in rhythm games and other ASIO applications
+with the headphones, speakers, or USB DAC you already use.
 
-- Use earphones, speakers and USB DACs as if they were ASIO devices
-- Play the same sound on several devices, for example to record it with OBS
-- Mix sound from other programs, such as Discord or a browser, into the ASIO sound
+- Use your existing audio devices as ASIO outputs.
+- Send the same audio to multiple devices to record or stream with OBS.
+- Hear Discord calls, browser audio, and other apps alongside your game.
 
 <img src="imgs/settings_sound.png" alt="The trgkASIO settings window" width="400">
 
-The screenshots here are in Korean, but the settings window and the tray menu are also available in English.
-They follow the Windows display language, and you can change it under `Language / 언어` on the `Advanced` tab.
+The screenshots show the Korean interface. The settings window and system tray menu are also available in English.
+By default, trgkASIO uses your Windows display language. To switch languages, go to `Language / 언어` on the `Advanced` tab.
 
 ## Installation
 
 1. Download `Setup_trgkASIO.exe` from [Releases](https://github.com/phu54321/trgkASIO/releases/).
-2. Run it to install. It needs administrator rights.
-
-It works with both 32-bit and 64-bit ASIO programs.
+2. Run the installer. You'll need administrator privileges.
 
 > [!NOTE]
-> Antivirus software has [wrongly reported](https://github.com/phu54321/trgkASIO/issues/3) the installer as malware before.
-> Releases only contain files that GitHub Actions built from the public source code.
-> If you are worried, download `trgkASIO-installer` yourself from a
-> [GitHub Actions](https://github.com/phu54321/trgkASIO/actions/workflows/build.yml?query=branch%3Amaster) build. You need to be signed in to GitHub.
+> Antivirus software has [flagged the installer as malware by mistake](https://github.com/phu54321/trgkASIO/issues/3) in the past.
+> All release files are built from the public source code using GitHub Actions.
+> If you prefer, you can sign in to GitHub and download the `trgkASIO-installer` artifact directly from a
+> [GitHub Actions build](https://github.com/phu54321/trgkASIO/actions/workflows/build.yml?query=branch%3Amaster).
 
 ## Getting started
 
-1. In the sound settings of your ASIO program, choose `trgkASIO` as the output device.
-   See [below](#game-settings) for what this looks like in some games.
-2. Check that you hear sound. At first it comes out of the Windows default output device.
-3. Adjust the buffer size on the same screen. A smaller buffer means less latency, but if it is too small the sound cuts out or doesn't play at all.
+1. Open the audio settings in your game or app and select `trgkASIO` as the output device.
+   See the [game-specific examples](#game-settings) below.
+2. Make sure you can hear audio through your default Windows output device.
+3. Adjust the buffer size on the same screen. Smaller buffers reduce latency, but a buffer that's too small can cause dropouts or silence.
 
-To listen on another device, change the Windows default output device and restart the ASIO program.
-You only need to choose the `Main output` in the settings window if you want a device other than the Windows default.
+To switch devices, change the default output device in Windows and restart your ASIO app.
+To use a different device for ASIO audio only, select it under `Main output` in the trgkASIO settings.
 
-### <a id="game-settings"></a>Settings in each game
+### <a id="game-settings"></a>Game-specific settings
 
 #### DJMAX RESPECT V
 
@@ -53,88 +51,87 @@ You only need to choose the `Main output` in the settings window if you want a d
 
 ### Opening the settings window
 
-While an ASIO program is running, choose `Preference` from the tray icon's menu. Saving reopens the output devices right away.
-Changes to the main output and the number of channels need a restart of the ASIO program.
+While your ASIO app is running, select `Preference` from the trgkASIO system tray menu.
+You can also open `trgkASIO Configurator` from the Start menu without launching an ASIO app.
 
-To change settings without running an ASIO program, start `trgkASIO Configurator` from the Start menu.
+When you save your settings, trgkASIO immediately reopens the output devices.
+If you change the main output or channel count, restart your ASIO app for those changes to take effect.
 
-## Recording with OBS while hearing other programs
+## Recording with OBS and listening to other apps
 
-While an ASIO program is using the main output, two things don't work:
+While your ASIO app is using the main output, OBS can't capture audio from that device directly because ASIO audio bypasses the Windows mixer.
+Other apps like Discord and your browser can't play audio through that device either.
 
-- OBS can't record the main output directly, because its sound doesn't go through the Windows mixer.
-- Other programs, such as Discord or a browser, can't play sound on the main output.
+Use section 1 below to record with OBS and section 2 to hear audio from other apps. You can use either feature on its own.
+Each one needs a device separate from the main output. If you use both, choose a different device for each.
 
-The two parts of the settings window marked below solve both. If you only need one of them, set up just that part.
+<img src="imgs/settings_recording.png" alt="Settings for OBS recording and audio from other apps" width="500">
 
-<img src="imgs/settings_recording.png" alt="Where to set the device to record and the sound of other programs" width="500">
+The screenshot shows `Also play the same sound on` in red (1) and `Also play sound from other programs` in green (2).
 
-Box 1 (red) is `Also play the same sound on`, and box 2 (green) is `Also play sound from other programs`.
-
-This example is for USB earphones that are the Windows default output device. `Main output` is set to `Windows default output`, so the ASIO sound plays on the USB earphones.
-The built-in speakers, which are otherwise unused, serve for OBS recording, and [VB-CABLE](https://vb-audio.com/Cable/) receives the sound of other programs.
-
-Boxes 1 and 2 need two different devices, and neither can be the main output.
+In this example, `Main output` is set to `Windows default output`, so game audio goes to the USB earphones selected as the default device in Windows.
+The built-in speakers provide a separate output for OBS to capture, and [VB-CABLE](https://vb-audio.com/Cable/) routes audio from other apps to trgkASIO.
 
 ### <a id="obs-recording"></a>1. Recording with OBS
 
-1. Click `Add` next to `Also play the same sound on`, and choose speakers you don't use.
-2. Turn on `Mute on start (output for OBS recording)`. The speakers stay silent, but OBS still records the sound.
-3. In OBS, add an `Audio Output Capture` source and choose the same speakers.
+1. Click `Add` next to `Also play the same sound on` and select a pair of speakers you aren't using.
+2. Enable `Mute on start (output for OBS recording)`. The speakers stay silent, but OBS can still capture the audio.
+3. In OBS, add an `Audio Output Capture` source and select the same speakers.
 
    <img src="imgs/obs_settings.png" alt="Speakers chosen in OBS Audio Output Capture" width="500">
 
-The recording contains the ASIO sound together with the sound of other programs mixed in by part 2.
-If you also use part 2, turn off `Desktop Audio` in OBS. Otherwise the sound of other programs may be recorded twice.
+If you also [mix in audio from other apps](#other-programs), OBS will capture it along with your ASIO audio.
+Turn off `Desktop Audio` in OBS to avoid recording those apps twice.
 
-If you have no unused speakers, add VB-CABLE's `CABLE Input` instead, and choose `CABLE Output` as the microphone (input device) in your recording program.
-Part 2 then needs a device other than `CABLE Input`.
+If you don't have spare speakers, add VB-CABLE's `CABLE Input` instead and select `CABLE Output` as the microphone input in your recording app.
+You'll then need a different device for section 2.
 
-### <a id="other-programs"></a>2. Hearing other programs
+### <a id="other-programs"></a>2. Mixing in audio from other apps
 
-1. Turn on `Also play sound from other programs`.
-2. Choose `CABLE Input` right below it. Other speakers that you don't use in part 1 also work.
-3. Turn on `Make it the Windows default output while ASIO is in use`.
-4. If other programs are too loud, lower the `Mixing volume`.
+1. Enable `Also play sound from other programs`.
+2. Select `CABLE Input` from the list below. You can also use speakers that aren't assigned to the main output or used for recording.
+3. Enable `Make it the Windows default output while ASIO is in use`.
+4. If other apps are too loud, lower `Mixing volume`.
 
-The Windows default output goes back to what it was when you close the ASIO program.
-Programs that have their own output device setting don't switch automatically, so set their output device to the default.
+When you close your ASIO app, trgkASIO restores your previous default output device in Windows.
+If an app is set to use a specific device, it won't switch automatically. Set its audio output to the system default.
 
 ## Troubleshooting
 
 | Problem | What to try |
 | --- | --- |
-| The sound cuts out or is wrong | [Reset the output](#output-reset). If it happens often, use a larger buffer. |
-| No sound at all | Use a larger buffer, or try another `Main output connection`. |
-| The sound plays briefly and stops | Please open an [issue](https://github.com/phu54321/trgkASIO/issues) with the name of your ASIO program. |
-| The recording is silent | Check that `Also play the same sound on` lists a device for recording, and that [OBS uses the same device](#obs-recording). |
-| Other programs are silent | Follow [Hearing other programs](#other-programs). |
+| Audio cuts out or sounds distorted | [Reset the output](#output-reset). If the problem persists, increase the buffer size. |
+| No audio | Increase the buffer size or try a different `Main output connection` setting. |
+| Audio plays briefly, then stops | Open an [issue](https://github.com/phu54321/trgkASIO/issues) and include the name of your ASIO app. |
+| The recording is silent | Check that your recording device is listed under `Also play the same sound on` and that [OBS is set to capture the same device](#obs-recording). |
+| Other apps are silent | Follow the steps for [mixing in audio from other apps](#other-programs). |
 
 ### <a id="output-reset"></a>Resetting the output
 
-When the sound cuts out or is wrong, a reset reopens the output devices without closing the ASIO program. The sound stops briefly and comes back.
+If audio cuts out or sounds distorted, you can reopen the output devices without restarting your ASIO app.
+Playback will pause briefly during the reset.
 
-- **Tray menu**: choose `Reset output (reopen devices)` from the tray icon's menu.
-- **Hotkey**: click the `Reset hotkey` box in the settings window, press the keys you want, and save. It is worth setting one, as you can then reset without leaving the game.
-  There is no hotkey at first.
+- **From the system tray**, select `Reset output (reopen devices)` from the trgkASIO menu.
+- **To set up a hotkey**, click the `Reset hotkey` field in the settings window, press your preferred key combination, and save.
+  No hotkey is assigned by default. Once you've set one, you can reset the output without leaving your game.
 
 ### Device compatibility
 
-- If the manufacturer of your device provides an ASIO driver, I recommend using that one.
-- Compatibility was mostly tested with USB DACs, such as Apple's USB-C to 3.5 mm adapter.
-- I expect that many built-in sound cards won't reach a low enough latency. That was the case with Realtek Audio.
+- If your device manufacturer provides an ASIO driver, I recommend using it.
+- I've tested trgkASIO primarily with USB DACs, including Apple's USB-C to 3.5 mm adapter.
+- Some built-in sound cards may still have too much latency for rhythm games. That was my experience with Realtek Audio.
 
-If a device doesn't work well, please let me know in an [issue](https://github.com/phu54321/trgkASIO/issues).
+If you run into problems with a particular device, please [open an issue](https://github.com/phu54321/trgkASIO/issues).
 
 ## Reporting bugs
 
-1. On the `Advanced` tab of the settings window, set `Log level` to `trace`.
-2. Restart the ASIO program and reproduce the problem.
-3. Click `Open log folder` on the `Advanced` tab and find `trgkASIO.log`.
-4. Open an [issue](https://github.com/phu54321/trgkASIO/issues), attach the log file, and tell me which device and ASIO program you use.
+1. In the settings window, open the `Advanced` tab and set `Log level` to `trace`.
+2. Restart your ASIO app and reproduce the problem.
+3. On the `Advanced` tab, click `Open log folder` and locate `trgkASIO.log`.
+4. Open an [issue](https://github.com/phu54321/trgkASIO/issues), attach the log file, and tell me which audio device and ASIO app you're using.
 
-I'm okay with English, so feel free to leave issues even if you don't know Korean.
-:) Nevertheless don't expect ETA: this is a hobby project.
+Feel free to open issues in English or Korean! :)
+This is a hobby project, so I can't promise a timeline for fixes.
 
 ## More settings
 
@@ -142,7 +139,7 @@ The [settings reference](docs/settings.md) covers all configuration options, mai
 
 ## Building
 
-Clone the repository with its submodules and build it with CMake. Only Visual Studio Community 2022 has been tested.
+Clone the repository with its submodules and build it with CMake. I've only tested the build with Visual Studio Community 2022.
 
 ```bat
 git clone --recursive https://github.com/phu54321/trgkASIO.git
@@ -151,7 +148,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build --target BuildAll
 ```
 
-See [build.yml](.github/workflows/build.yml) for how the installer is made.
+For instructions on building the installer, see [build.yml](.github/workflows/build.yml).
 
 ## License
 
@@ -161,7 +158,7 @@ See [build.yml](.github/workflows/build.yml) for how the installer is made.
 >
 > ASIO is a trademark and software of Steinberg Media Technologies GmbH.
 
-trgkASIO refers to code from these open source projects:
+I used code from the following open source projects as a reference:
 
 - ASIO2WASAPI: https://github.com/levmin/ASIO2WASAPI
 - FlexASIO: https://github.com/dechamps/FlexASIO/
