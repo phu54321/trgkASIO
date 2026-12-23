@@ -42,14 +42,10 @@ TrgkASIOImpl::TrgkASIOImpl(void *sysRef) {
     mainlog->set_level(pref->logLevel);
     mainlog->info("Starting trgkASIOImpl...");
 
-    // Missing targets are skipped by the resolver. Never open an extra output
-    // (possibly muted for recording) as the exclusive main output.
     if (pref->deviceIdList.empty()) throw AppException("No main output configured.");
-    auto devices = resolveOutputDevices({pref->deviceIdList.front()}, getDeviceId(getDefaultOutputDevice()));
-    if (devices.empty()) {
+    if (!_mainDevice.resolve(pref->deviceIdList)) {
         throw AppException("Main output not found. Connect it or choose another in trgkASIO Configurator.");
     }
-    _mainDevice = devices[0];
     _channelCount = pref->channelCount;
 }
 
@@ -102,7 +98,8 @@ ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     // are skipped when they are opened. Whether the main output opens at the buffer size
     // is only known when it is opened.
     int sampleRate = static_cast<int>(_sampleRate);
-    if (!FindExclusiveFormat(_mainDevice, loadPrefForMainOutput(), sampleRate))
+    auto device = _mainDevice.current();
+    if (!device || !FindExclusiveFormat(device, loadPrefForMainOutput(), sampleRate))
         return ASE_NoClock;
     return ASE_OK;
 }

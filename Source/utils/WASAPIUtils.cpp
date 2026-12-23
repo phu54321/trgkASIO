@@ -158,6 +158,17 @@ std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &
     return ret;
 }
 
+IMMDevicePtr MainOutputDevice::resolve(const std::vector<std::wstring> &targets) {
+    IMMDevicePtr device;
+    if (!targets.empty()) {
+        // The resolver skips missing devices. Never promote an extra output to main.
+        auto devices = resolveOutputDevices({targets.front()}, _defaultId);
+        if (!devices.empty()) device = devices.front();
+    }
+    std::atomic_store(&_current, device);
+    return device;
+}
+
 std::wstring getDeviceId(const IMMDevicePtr &pDevice) {
     if (!pDevice) return {};
     std::wstring id;

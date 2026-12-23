@@ -74,7 +74,7 @@ namespace {
 }
 
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
-        : _config(config), _mainDeviceName(getDeviceFriendlyName(config.mainDevice)), _host(host) {
+        : _config(config), _host(host) {
     ZoneScoped;
 
     _pref = loadUserPrefWithChannelCount(config.channelCount);
@@ -230,6 +230,9 @@ void RunningState::threadProc(RunningState *state) {
             state->_resetThread.join();
             state->_graph = std::move(state->_resetGraph);
             mainOutputBaseFrame = currentOutputFrame;
+            latencyMean.reset();
+            latencyMaxSinceLog = 0;
+            hostClockStalled = false;
         }
         if (!state->_resetThread.joinable() && state->_hardResetRequested.exchange(false)) {
             // Reopening the devices takes up to hundreds of milliseconds, and some
@@ -252,13 +255,13 @@ void RunningState::threadProc(RunningState *state) {
             state->_msgWindow.showTrayNotification(
                     getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
                     fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_CANNOT_START)),
-                                state->_mainDeviceName, mainOutput->backendName()));
+                                graph->mainDeviceName(), mainOutput->backendName()));
         }
         if (mainOutput && mainOutput->needsReopen()) {
             state->_msgWindow.showTrayNotification(
                     getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED_TITLE),
                     fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED)),
-                                state->_mainDeviceName, mainOutput->backendName()));
+                                graph->mainDeviceName(), mainOutput->backendName()));
             state->requestHardReset();
         }
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;

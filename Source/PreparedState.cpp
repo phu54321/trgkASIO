@@ -48,7 +48,7 @@ ASIOError PreparedState::getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tSt
 }
 
 PreparedState::PreparedState(
-        const IMMDevicePtr &mainDevice,
+        MainOutputDevice &mainDevice,
         int sampleRate,
         int bufferSize,
         int channelCount,

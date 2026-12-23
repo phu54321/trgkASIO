@@ -40,29 +40,26 @@ extern HINSTANCE g_hInstDLL;
 OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, SynchronizedClock &clock,
                          MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous)
         : _config(config), _pref(pref), _clock(clock), _msgWindow(msgWindow) {
-    if (previous) {
-        previous->closeOutputs();
-        reopenMainOutput();
+    // Release capture too: the old loopback input may be the new exclusive output.
+    previous.reset();
+    _mainDevice = _config.mainDevice.resolve(_pref->deviceIdList);
+    if (_mainDevice) {
+        _mainDeviceName = getDeviceFriendlyName(_mainDevice);
+        _mainOutput = openMainOutput(_mainDevice);
     } else {
-        _mainOutput = openMainOutput(config.mainDevice);
-        _outputs.push_back(_mainOutput);
+        auto target = _pref->deviceIdList.empty() ? L"" : _pref->deviceIdList.front();
+        if (target.empty() || target == kDefaultDevice) target = getResourceString(g_hInstDLL, IDS_DEFAULT_DEVICE);
+        mainlog->error(L"[OutputGraph] Main output device {} not found.", target);
+        _msgWindow.showTrayNotification(
+                getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
+                fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_NOT_CONNECTED)), target));
     }
+    _outputs.push_back(_mainOutput);
     openOtherOutputs();
-
-    // Release the old capture client before opening the new one.
-    previous = nullptr;
     openSources();
 }
 
-OutputGraph::~OutputGraph() {
-    closeOutputs();
-}
-
-void OutputGraph::closeOutputs() {
-    _redirect.reset();
-    _outputs.clear();
-    _mainOutput = nullptr;
-}
+OutputGraph::~OutputGraph() = default;
 
 void OutputGraph::renderSources(int64_t currentFrame, std::vector<std::vector<int32_t>> *buffer) {
     for (auto &source: _sources) {
@@ -151,23 +148,6 @@ AudioOutputPtr OutputGraph::openSharedOutput(const IMMDevicePtr &device, bool mu
             _clock);
 }
 
-void OutputGraph::reopenMainOutput() {
-    auto mainDeviceId = getDeviceId(_config.mainDevice);
-    auto mainDevices = resolveOutputDevices({mainDeviceId}, L"");
-    if (mainDevices.empty()) {
-        // Index 0 opens in exclusive mode; don't promote another device to it.
-        mainlog->error(L"[OutputGraph] Main output device {} not found. Skipping.", mainDeviceId);
-        _msgWindow.showTrayNotification(
-                getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
-                fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_NOT_CONNECTED)),
-                            getDeviceFriendlyName(_config.mainDevice)));
-        _outputs.push_back(nullptr);
-        return;
-    }
-    _mainOutput = openMainOutput(mainDevices[0]);
-    _outputs.push_back(_mainOutput);
-}
-
 void OutputGraph::openOtherOutputs() {
     auto defaultDeviceId = getDeviceId(getDefaultOutputDevice());
 
@@ -175,7 +155,7 @@ void OutputGraph::openOtherOutputs() {
     if (_pref->deviceIdList.size() > 1) {
         targets.assign(_pref->deviceIdList.begin() + 1, _pref->deviceIdList.end());
     }
-    auto mainDeviceId = getDeviceId(_config.mainDevice);
+    auto mainDeviceId = getDeviceId(_mainDevice);
     for (auto &device: resolveOutputDevices(targets, defaultDeviceId)) {
         auto deviceId = getDeviceId(device);
         if (deviceId == mainDeviceId) {
@@ -212,7 +192,7 @@ void OutputGraph::openSources() {
             auto pDeviceFriendlyName = getDeviceFriendlyName(pDevice);
             if (pDeviceId == _pref->loopback.inputDevice ||
                 pDeviceFriendlyName == _pref->loopback.inputDevice) {
-                if (pDeviceId == getDeviceId(_config.mainDevice)) {
+                if (pDeviceId == getDeviceId(_mainDevice)) {
                     // The main output takes the device from other programs, and redirecting
                     // would mute it.
                     mainlog->warn(L"[OutputGraph] {} is also the main output. Leaving the loopback input off.",
@@ -242,7 +222,7 @@ void OutputGraph::openSources() {
                     _sources.push_back(source);
                     if (redirect && source->canRenderBlock()) {
                         _redirect = std::make_unique<OutputRedirect>(
-                                pDevice, _config.mainDevice, [source] { return source->failed(); });
+                                pDevice, _mainDevice, [source] { return source->failed(); });
                     }
                 } catch (AppException &e) {
                     mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,

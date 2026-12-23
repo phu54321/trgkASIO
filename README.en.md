@@ -32,8 +32,8 @@ By default, trgkASIO uses your Windows display language. To switch languages, go
 2. Make sure you can hear audio through your default Windows output device.
 3. Adjust the buffer size on the same screen. Smaller buffers reduce latency, but a buffer that's too small can cause dropouts or silence.
 
-To switch devices, change the default output device in Windows and restart your ASIO app.
-To use a different device for ASIO audio only, select it under `Main output` in the trgkASIO settings.
+To switch devices while your app is running, select a device under `Main output` in the trgkASIO settings and save.
+`Windows default output` refers to the device that was the default when your ASIO app started.
 
 ### <a id="game-settings"></a>Game-specific settings
 
@@ -55,7 +55,10 @@ While your ASIO app is running, select `Preference` from the trgkASIO system tra
 You can also open `trgkASIO Configurator` from the Start menu without launching an ASIO app.
 
 When you save your settings, trgkASIO immediately reopens the output devices.
-If you change the main output or channel count, restart your ASIO app for those changes to take effect.
+Only changes to the channel count require restarting your ASIO app.
+
+To change `Main output connection`, first select the device by name under `Main output`.
+Each device keeps its own setting, so you can switch back to `Windows default output` before saving.
 
 ## Recording with OBS and listening to other apps
 

@@ -63,10 +63,8 @@ public:
 
     /**
      * Thread-safe. A reset thread closes every output, reloads the settings
-     * file and opens the outputs again. The main output reopens the same
-     * device, by ID; the other targets are resolved again from the settings,
-     * so changes to them take effect. The additional sources are created again
-     * from the settings too, and the reset hotkey and log level are applied.
+     * file and resolves all outputs and sources again. It also applies the
+     * reset hotkey and log level.
      * The channel count stays as it was.
      * Devices that can't be opened are skipped. Meanwhile the poll thread keeps
      * calling the host on its timer and drops what it pulls.
@@ -92,8 +90,6 @@ private:
     std::unique_ptr<OutputGraph> hardReset(std::unique_ptr<OutputGraph> previous);
 
     const StreamConfig _config;
-    // For notifications from the poll thread, which shouldn't query the device.
-    const std::wstring _mainDeviceName;
     // Loaded on construction and on hard reset, with the channel count from _config.
     UserPrefSnapshot _pref;
     AsioHost &_host;

@@ -37,8 +37,7 @@ struct StreamConfig {
     int bufferSize;
     // Fixed for the driver's lifetime; the host sized its buffers for it.
     int channelCount;
-    // Hard reset keeps it, by device ID. The other outputs come from the settings.
-    IMMDevicePtr mainDevice;
+    MainOutputDevice &mainDevice;
 };
 
 /**
@@ -71,6 +70,8 @@ public:
     /** Null if it failed to open. */
     const AudioOutputPtr &mainOutput() const { return _mainOutput; }
 
+    const std::wstring &mainDeviceName() const { return _mainDeviceName; }
+
     const std::vector<AudioOutputPtr> &outputs() const { return _outputs; }
 
     /** Mixes the additional sources into `buffer`. */
@@ -90,9 +91,6 @@ private:
     /** @throws AppException if the device cannot be opened in WASAPI shared mode */
     AudioOutputPtr openSharedOutput(const IMMDevicePtr &device, bool muted);
 
-    /** Looks the main device up again by ID, as it may have been removed. */
-    void reopenMainOutput();
-
     /**
      * Resolves the targets after the first in _pref and appends them to _outputs,
      * null for those that fail to open. The loopback input device is left out, as it
@@ -107,14 +105,14 @@ private:
      */
     void openSources();
 
-    void closeOutputs();
-
     const StreamConfig &_config;
     UserPrefSnapshot _pref;
     SynchronizedClock &_clock;
     MessageWindow &_msgWindow;
 
     std::vector<AudioOutputPtr> _outputs;
+    IMMDevicePtr _mainDevice;
+    std::wstring _mainDeviceName;
     // Always _outputs[0].
     AudioOutputPtr _mainOutput;
     std::vector<std::shared_ptr<AudioSource>> _sources;

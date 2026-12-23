@@ -27,6 +27,19 @@
 
 using IMMDevicePtr = std::shared_ptr<IMMDevice>;
 
+// Owned by the driver. A reset can replace the endpoint while the host queries sample rates.
+class MainOutputDevice {
+public:
+    explicit MainOutputDevice(const std::wstring &defaultId) : _defaultId(defaultId) {}
+    IMMDevicePtr resolve(const std::vector<std::wstring> &targets);
+    IMMDevicePtr current() const { return std::atomic_load(&_current); }
+
+private:
+    // Capture before loopback can redirect Windows to a virtual output.
+    const std::wstring _defaultId;
+    IMMDevicePtr _current;
+};
+
 /**
  * Iterate available output WASAPI audio endpoints.
  * @param cb callback. called with `shared_ptr<IMMDevice>`.

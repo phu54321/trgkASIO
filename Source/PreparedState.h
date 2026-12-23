@@ -49,7 +49,7 @@ class RunningState;
 class PreparedState : public AsioHost {
 public:
     PreparedState(
-            const IMMDevicePtr &mainDevice,
+            MainOutputDevice &mainDevice,
             int sampleRate,
             int bufferSize,
             int channelCount,
@@ -90,7 +90,7 @@ private:
     const int _sampleRate;
     const int _channelCount;
     ASIOCallbacks *_callbacks;
-    IMMDevicePtr _mainDevice;
+    MainOutputDevice &_mainDevice;
 
     // The half handed to the host in the latest bufferSwitch.
     int _bufferIndex = 0;

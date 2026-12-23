@@ -83,7 +83,9 @@ Saving preferences writes only the new format.
 ## When changes take effect
 
 **Reset output** reloads the settings file. Saving preferences from the tray menu triggers a reset automatically.
-Changes to the main output device or `channelCount` require restarting the ASIO application.
+The reset switches to the selected main output at the current sample rate and buffer size.
+For the main output, `(default device)` uses the Windows default captured at driver initialization, even during loopback redirection.
+Only changes to `channelCount` require restarting the ASIO application.
 
 ## Main output connection
 
