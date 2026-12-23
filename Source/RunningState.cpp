@@ -250,7 +250,7 @@ void RunningState::threadProc(RunningState *state) {
 
         // The main output's events pace the host while it runs; the poll timer
         // stands in otherwise.
-        AudioOutputPtr mainOutput = graph ? graph->mainOutput() : nullptr;
+        std::shared_ptr<AudioOutput> mainOutput = graph ? graph->mainOutput() : nullptr;
         if (mainOutput && !mainOutput->startHostClock()) {
             state->_msgWindow.showTrayNotification(
                     getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),

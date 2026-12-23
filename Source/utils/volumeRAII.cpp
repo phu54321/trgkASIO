@@ -46,7 +46,7 @@ namespace {
     };
 }
 
-VolumeRAII::VolumeRAII(IMMDevicePtr device) {
+VolumeRAII::VolumeRAII(std::shared_ptr<IMMDevice> device) {
     HRESULT hr;
 
     IAudioEndpointVolume *raw_endpointVolume;

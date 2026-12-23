@@ -34,7 +34,7 @@
 #include "spdlog/spdlog.h"
 #include "tracy/Tracy.hpp"
 
-WASAPIOutputEvent::WASAPIOutputEvent(const IMMDevicePtr &pDevice,
+WASAPIOutputEvent::WASAPIOutputEvent(const std::shared_ptr<IMMDevice> &pDevice,
                                      const UserPrefSnapshot &pref, int sampleRate,
                                      UINT32 inputBufferSize,
                                      int ringBufferSizeMultiplier,

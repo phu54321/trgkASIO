@@ -27,14 +27,14 @@
 // onMainOutputStarted from the poll thread and stops the worker off that thread.
 class OutputRedirect {
 public:
-    OutputRedirect(const IMMDevicePtr &loopback, const IMMDevicePtr &mainDevice,
+    OutputRedirect(const std::shared_ptr<IMMDevice> &loopback, const std::shared_ptr<IMMDevice> &mainDevice,
                    std::function<bool()> captureFailed);
     ~OutputRedirect();
 
     void onMainOutputStarted();
 
 private:
-    void run(IMMDevicePtr loopback, IMMDevicePtr mainDevice, std::function<bool()> captureFailed);
+    void run(std::shared_ptr<IMMDevice> loopback, std::shared_ptr<IMMDevice> mainDevice, std::function<bool()> captureFailed);
 
     std::shared_ptr<void> _volumeEvent;
     std::thread _worker;

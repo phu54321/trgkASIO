@@ -52,7 +52,7 @@ namespace prefgui {
     public:
         explicit PrefWindow(const std::string &settings);
         ~PrefWindow();
-        UserPrefPtr save();
+        std::shared_ptr<UserPref> save();
 
         HWND hWnd = nullptr;
         int savedCount = 0;

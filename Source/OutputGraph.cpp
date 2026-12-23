@@ -79,7 +79,7 @@ void OutputGraph::pushSamples(const std::vector<std::vector<int32_t>> &buffer, d
     }
 }
 
-AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
+std::shared_ptr<AudioOutput> OutputGraph::openMainOutput(const std::shared_ptr<IMMDevice> &device) {
     enum class Transport { WaveRT, WasapiExclusive, KsStreaming };
     auto transportName = [](Transport transport) {
         switch (transport) {
@@ -91,7 +91,7 @@ AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
                 return L"KS streaming";
         }
     };
-    auto open = [&](Transport transport) -> AudioOutputPtr {
+    auto open = [&](Transport transport) -> std::shared_ptr<AudioOutput> {
         auto sampleRate = _config.sampleRate;
         auto halfFrames = (size_t) _config.bufferSize;
         auto stream = transport == Transport::WasapiExclusive
@@ -137,7 +137,7 @@ AudioOutputPtr OutputGraph::openMainOutput(const IMMDevicePtr &device) {
     return nullptr;
 }
 
-AudioOutputPtr OutputGraph::openSharedOutput(const IMMDevicePtr &device, bool muted) {
+std::shared_ptr<AudioOutput> OutputGraph::openSharedOutput(const std::shared_ptr<IMMDevice> &device, bool muted) {
     return std::make_shared<WASAPIOutputEvent>(
             device,
             _pref,

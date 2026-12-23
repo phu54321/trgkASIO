@@ -68,11 +68,11 @@ public:
     OutputGraph &operator=(const OutputGraph &) = delete;
 
     /** Null if it failed to open. */
-    const AudioOutputPtr &mainOutput() const { return _mainOutput; }
+    const std::shared_ptr<AudioOutput> &mainOutput() const { return _mainOutput; }
 
     const std::wstring &mainDeviceName() const { return _mainDeviceName; }
 
-    const std::vector<AudioOutputPtr> &outputs() const { return _outputs; }
+    const std::vector<std::shared_ptr<AudioOutput>> &outputs() const { return _outputs; }
 
     /** Mixes the additional sources into `buffer`. */
     void renderSources(int64_t currentFrame, std::vector<std::vector<int32_t>> *buffer);
@@ -86,10 +86,10 @@ private:
      * one ASIO buffer.
      * @return null if it fails to open, after notifying the user
      */
-    AudioOutputPtr openMainOutput(const IMMDevicePtr &device);
+    std::shared_ptr<AudioOutput> openMainOutput(const std::shared_ptr<IMMDevice> &device);
 
     /** @throws AppException if the device cannot be opened in WASAPI shared mode */
-    AudioOutputPtr openSharedOutput(const IMMDevicePtr &device, bool muted);
+    std::shared_ptr<AudioOutput> openSharedOutput(const std::shared_ptr<IMMDevice> &device, bool muted);
 
     /**
      * Resolves the targets after the first in _pref and appends them to _outputs,
@@ -110,11 +110,11 @@ private:
     SynchronizedClock &_clock;
     MessageWindow &_msgWindow;
 
-    std::vector<AudioOutputPtr> _outputs;
-    IMMDevicePtr _mainDevice;
+    std::vector<std::shared_ptr<AudioOutput>> _outputs;
+    std::shared_ptr<IMMDevice> _mainDevice;
     std::wstring _mainDeviceName;
     // Always _outputs[0].
-    AudioOutputPtr _mainOutput;
+    std::shared_ptr<AudioOutput> _mainOutput;
     std::vector<std::shared_ptr<AudioSource>> _sources;
     std::unique_ptr<OutputRedirect> _redirect;
 };

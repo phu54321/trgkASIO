@@ -12,7 +12,7 @@
 
 class VolumeRAII {
 public:
-    VolumeRAII(IMMDevicePtr device);
+    VolumeRAII(std::shared_ptr<IMMDevice> device);
 
     ~VolumeRAII();
 

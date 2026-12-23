@@ -190,7 +190,7 @@ namespace prefgui {
     }
 
     /** Presses OK and returns the settings it saved. */
-    UserPrefPtr PrefWindow::save() {
+    std::shared_ptr<UserPref> PrefWindow::save() {
         click(hWnd, IDOK);
         REQUIRE_FALSE(IsWindow(hWnd));
         REQUIRE(savedCount == 1);

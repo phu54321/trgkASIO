@@ -68,7 +68,7 @@ std::optional<UiLanguage> uiLanguageFromName(const std::string &name) {
     return std::nullopt;
 }
 
-UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
+std::shared_ptr<UserPref> loadUserPref(LPCTSTR loadRelPath) {
     std::unique_ptr<FILE, decltype(&fclose)> fp(homeDirFOpen(loadRelPath, TEXT("r")), &fclose);
     auto ret = std::make_shared<UserPref>();
     if (!fp) {
@@ -180,7 +180,7 @@ UserPrefPtr loadUserPref(LPCTSTR loadRelPath) {
 }
 
 
-void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath) {
+void saveUserPref(const std::shared_ptr<UserPref> &pref, LPCTSTR saveRelPath) {
     json j;
 
     j["language"] = uiLanguageName(pref->language);

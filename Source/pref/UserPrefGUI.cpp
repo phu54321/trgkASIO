@@ -36,7 +36,7 @@
 namespace {
     class UserPrefDialog : public LayoutDialog {
     public:
-        UserPrefDialog(HINSTANCE hInstance, HWND hWndOwner, const UserPrefPtr &pref)
+        UserPrefDialog(HINSTANCE hInstance, HWND hWndOwner, const std::shared_ptr<UserPref> &pref)
                 : LayoutDialog(hInstance), _hWndOwner(hWndOwner), _state(hInstance, *pref),
                   _soundPage(hInstance, _state), _advancedPage(hInstance, _state) {}
 
@@ -149,7 +149,7 @@ HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent) {
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_TAB_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
 
-    UserPrefPtr pref;
+    std::shared_ptr<UserPref> pref;
     try {
         pref = loadUserPref();
     } catch (AppException &e) {

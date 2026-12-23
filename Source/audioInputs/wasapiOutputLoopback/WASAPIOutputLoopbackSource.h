@@ -38,7 +38,7 @@
 
 class WASAPIOutputLoopbackSource : public AudioSource {
 public:
-    WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice, int channelCount, int sampleRate,
+    WASAPIOutputLoopbackSource(const std::shared_ptr<IMMDevice> &pSourceDevice, int channelCount, int sampleRate,
                                int blockFrames, double gain, std::function<void()> onFailure);
 
     ~WASAPIOutputLoopbackSource() override;

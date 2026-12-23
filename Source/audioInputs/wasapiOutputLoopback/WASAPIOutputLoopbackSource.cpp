@@ -30,7 +30,7 @@
 
 #define REFTIMES_PER_SEC  10000000
 
-WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const IMMDevicePtr &pSourceDevice,
+WASAPIOutputLoopbackSource::WASAPIOutputLoopbackSource(const std::shared_ptr<IMMDevice> &pSourceDevice,
                                                        int channelCount, int sampleRate, int blockFrames,
                                                        double gain, std::function<void()> onFailure)
         : _onFailure(std::move(onFailure)), _pSourceDeviceId(getDeviceId(pSourceDevice)),

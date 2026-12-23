@@ -109,12 +109,11 @@ const T *findDeviceSetting(const std::map<std::wstring, T> &settings,
     return it == settings.end() ? nullptr : &it->second;
 }
 
-using UserPrefPtr = std::shared_ptr<UserPref>;
 using UserPrefSnapshot = std::shared_ptr<const UserPref>;
 
-UserPrefPtr loadUserPref(LPCTSTR loadRelPath = TEXT("trgkASIO.json"));
+std::shared_ptr<UserPref> loadUserPref(LPCTSTR loadRelPath = TEXT("trgkASIO.json"));
 
 /** Throws on serialization or file errors, leaving the previous settings intact. */
-void saveUserPref(const UserPrefPtr &pref, LPCTSTR saveRelPath = TEXT("trgkASIO.json"));
+void saveUserPref(const std::shared_ptr<UserPref> &pref, LPCTSTR saveRelPath = TEXT("trgkASIO.json"));
 
 #endif //TRGKASIO_USERPREF_H

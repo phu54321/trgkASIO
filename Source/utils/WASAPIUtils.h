@@ -25,19 +25,17 @@
 #include <functional>
 #include <mmdeviceapi.h>
 
-using IMMDevicePtr = std::shared_ptr<IMMDevice>;
-
 // Owned by the driver. A reset can replace the endpoint while the host queries sample rates.
 class MainOutputDevice {
 public:
     explicit MainOutputDevice(const std::wstring &defaultId) : _defaultId(defaultId) {}
-    IMMDevicePtr resolve(const std::vector<std::wstring> &targets);
-    IMMDevicePtr current() const { return std::atomic_load(&_current); }
+    std::shared_ptr<IMMDevice> resolve(const std::vector<std::wstring> &targets);
+    std::shared_ptr<IMMDevice> current() const { return std::atomic_load(&_current); }
 
 private:
     // Capture before loopback can redirect Windows to a virtual output.
     const std::wstring _defaultId;
-    IMMDevicePtr _current;
+    std::shared_ptr<IMMDevice> _current;
 };
 
 /**
@@ -46,13 +44,13 @@ private:
  *           if this returns false, loop ends.
  * @return if loop completed without without interruptions, return true.
  */
-bool iterateAudioEndPoints(const std::function<bool(IMMDevicePtr pMMDevice)> &cb);
+bool iterateAudioEndPoints(const std::function<bool(std::shared_ptr<IMMDevice> pMMDevice)> &cb);
 
 /**
  * Get default output device
  * @return nullptr if none exists.
  */
-IMMDevicePtr getDefaultOutputDevice();
+std::shared_ptr<IMMDevice> getDefaultOutputDevice();
 
 /**
  * Set default output device to
@@ -65,7 +63,7 @@ bool setDefaultOutputDeviceId(const std::wstring &deviceId);
  * Get devices in vector form
  * @return
  */
-std::vector<IMMDevicePtr> getIMMDeviceList();
+std::vector<std::shared_ptr<IMMDevice>> getIMMDeviceList();
 
 /**
  * Find the active output devices for the configured targets, in target order.
@@ -73,7 +71,7 @@ std::vector<IMMDevicePtr> getIMMDeviceList();
  * empty string), which maps to `defaultDeviceId`. Targets that match no
  * device are skipped.
  */
-std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets,
+std::vector<std::shared_ptr<IMMDevice>> resolveOutputDevices(const std::vector<std::wstring> &targets,
                                                const std::wstring &defaultDeviceId);
 
 /**
@@ -81,14 +79,14 @@ std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &
  * @param pDevice IMMDevice
  * @return _pDevice ID
  */
-std::wstring getDeviceId(const IMMDevicePtr &pDevice);
+std::wstring getDeviceId(const std::shared_ptr<IMMDevice> &pDevice);
 
 /**
  * Get friendly name of IMMDevice
  * @param pDevice IMMDevice
  * @return friendly name
  */
-std::wstring getDeviceFriendlyName(const IMMDevicePtr &pDevice);
+std::wstring getDeviceFriendlyName(const std::shared_ptr<IMMDevice> &pDevice);
 
 
 #endif //TRGKASIO_WASAPIUTILS_H

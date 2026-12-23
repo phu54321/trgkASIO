@@ -33,7 +33,7 @@ const CLSID CLSID_MMDeviceEnumerator = __uuidof(MMDeviceEnumerator);
 const IID IID_IMMDeviceEnumerator = __uuidof(IMMDeviceEnumerator);
 
 
-bool iterateAudioEndPoints(const std::function<bool(IMMDevicePtr pMMDevice)> &cb) {
+bool iterateAudioEndPoints(const std::function<bool(std::shared_ptr<IMMDevice> pMMDevice)> &cb) {
     IMMDeviceEnumerator *pEnumerator_ = nullptr;
     HRESULT hr = CoCreateInstance(
             CLSID_MMDeviceEnumerator, nullptr,
@@ -69,7 +69,7 @@ bool iterateAudioEndPoints(const std::function<bool(IMMDevicePtr pMMDevice)> &cb
 }
 
 
-IMMDevicePtr getDefaultOutputDevice() {
+std::shared_ptr<IMMDevice> getDefaultOutputDevice() {
     IMMDeviceEnumerator *pEnumerator_ = nullptr;
 
     HRESULT hr = CoCreateInstance(
@@ -101,8 +101,8 @@ bool setDefaultOutputDeviceId(const std::wstring &deviceId) {
 
 ////
 
-std::vector<IMMDevicePtr> getIMMDeviceList() {
-    std::vector<IMMDevicePtr> v;
+std::vector<std::shared_ptr<IMMDevice>> getIMMDeviceList() {
+    std::vector<std::shared_ptr<IMMDevice>> v;
     iterateAudioEndPoints([&](auto p) {
         v.push_back(p);
         return true;
@@ -110,7 +110,7 @@ std::vector<IMMDevicePtr> getIMMDeviceList() {
     return v;
 }
 
-std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &targets,
+std::vector<std::shared_ptr<IMMDevice>> resolveOutputDevices(const std::vector<std::wstring> &targets,
                                                const std::wstring &defaultDeviceId) {
     auto targetDeviceIdList = targets;
 
@@ -133,7 +133,7 @@ std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &
     }
 
     mainlog->info("Enumerating devices - Total {} device found", devices.size());
-    std::map<std::wstring, IMMDevicePtr> deviceMap;
+    std::map<std::wstring, std::shared_ptr<IMMDevice>> deviceMap;
     for (int i = 0; i < devices.size(); i++) {
         mainlog->info(L" - Device #{:02d}: {} {}", i, friendlyNameList[i], deviceIdList[i]);
         for (const auto &id: targetDeviceIdList) {
@@ -148,7 +148,7 @@ std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &
 
     // Put the devices in the order of targetDeviceIdList
     mainlog->info("Total {} device matched", deviceMap.size());
-    std::vector<IMMDevicePtr> ret;
+    std::vector<std::shared_ptr<IMMDevice>> ret;
     for (const auto &id: targetDeviceIdList) {
         auto it = deviceMap.find(id);
         if (it != deviceMap.end()) {
@@ -158,8 +158,8 @@ std::vector<IMMDevicePtr> resolveOutputDevices(const std::vector<std::wstring> &
     return ret;
 }
 
-IMMDevicePtr MainOutputDevice::resolve(const std::vector<std::wstring> &targets) {
-    IMMDevicePtr device;
+std::shared_ptr<IMMDevice> MainOutputDevice::resolve(const std::vector<std::wstring> &targets) {
+    std::shared_ptr<IMMDevice> device;
     if (!targets.empty()) {
         // The resolver skips missing devices. Never promote an extra output to main.
         auto devices = resolveOutputDevices({targets.front()}, _defaultId);
@@ -169,7 +169,7 @@ IMMDevicePtr MainOutputDevice::resolve(const std::vector<std::wstring> &targets)
     return device;
 }
 
-std::wstring getDeviceId(const IMMDevicePtr &pDevice) {
+std::wstring getDeviceId(const std::shared_ptr<IMMDevice> &pDevice) {
     if (!pDevice) return {};
     std::wstring id;
     LPWSTR pDeviceId = nullptr;
@@ -182,7 +182,7 @@ std::wstring getDeviceId(const IMMDevicePtr &pDevice) {
     return id;
 }
 
-std::wstring getDeviceFriendlyName(const IMMDevicePtr &pDevice) {
+std::wstring getDeviceFriendlyName(const std::shared_ptr<IMMDevice> &pDevice) {
     IPropertyStore *pPropertyStore_;
     HRESULT hr = pDevice->OpenPropertyStore(STGM_READ, &pPropertyStore_);
     if (FAILED(hr)) return L"";

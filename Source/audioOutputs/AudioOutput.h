@@ -102,6 +102,4 @@ protected:
   const int _sampleRate;
 };
 
-using AudioOutputPtr = std::shared_ptr<AudioOutput>;
-
 #endif // TRGKASIO_AUDIOOUTPUT_H

@@ -22,7 +22,7 @@
 #include "../../utils/raiiUtils.h"
 #include "../../utils/volumeRAII.h"
 
-OutputRedirect::OutputRedirect(const IMMDevicePtr &loopback, const IMMDevicePtr &mainDevice,
+OutputRedirect::OutputRedirect(const std::shared_ptr<IMMDevice> &loopback, const std::shared_ptr<IMMDevice> &mainDevice,
                                std::function<bool()> captureFailed)
         : _volumeEvent(make_autoclose(CreateEventW(nullptr, FALSE, FALSE, nullptr))) {
     if (!_volumeEvent) {
@@ -50,7 +50,7 @@ void OutputRedirect::onMainOutputStarted() {
     SetEvent(_volumeEvent.get());
 }
 
-void OutputRedirect::run(IMMDevicePtr loopback, IMMDevicePtr mainDevice, std::function<bool()> captureFailed) {
+void OutputRedirect::run(std::shared_ptr<IMMDevice> loopback, std::shared_ptr<IMMDevice> mainDevice, std::function<bool()> captureFailed) {
     // Keep endpoint activation and policy changes off the audio thread.
     if (WaitForSingleObject(_volumeEvent.get(), INFINITE) != WAIT_OBJECT_0 || _stopping) return;
     if (captureFailed()) return;
