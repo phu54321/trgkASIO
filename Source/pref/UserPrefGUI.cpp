@@ -36,9 +36,8 @@
 namespace {
     class UserPrefDialog : public LayoutDialog {
     public:
-        UserPrefDialog(HINSTANCE hInstance, HWND hWndOwner, const UserPrefPtr &pref,
-                       const std::wstring &mainOutputId)
-                : LayoutDialog(hInstance), _hWndOwner(hWndOwner), _state(hInstance, *pref, mainOutputId),
+        UserPrefDialog(HINSTANCE hInstance, HWND hWndOwner, const UserPrefPtr &pref)
+                : LayoutDialog(hInstance), _hWndOwner(hWndOwner), _state(hInstance, *pref),
                   _soundPage(hInstance, _state), _advancedPage(hInstance, _state) {}
 
     protected:
@@ -146,7 +145,7 @@ namespace {
     };
 }
 
-HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent, const std::wstring &mainOutputId) {
+HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent) {
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_TAB_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
 
@@ -161,7 +160,7 @@ HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent, const std::w
     }
     setUiLanguage(pref->language);
 
-    return LayoutDialog::createModeless(std::make_unique<UserPrefDialog>(hInstance, hwndParent, pref, mainOutputId),
+    return LayoutDialog::createModeless(std::make_unique<UserPrefDialog>(hInstance, hwndParent, pref),
                                         hwndParent);
 }
 

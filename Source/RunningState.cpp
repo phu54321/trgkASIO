@@ -80,7 +80,6 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     _pref = loadUserPrefWithChannelCount(config.channelCount);
     // Opening the outputs may notify the user.
     setUiLanguage(_pref->language);
-    _msgWindow.setMainOutput(getDeviceId(_config.mainDevice));
     _graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, nullptr);
     updateTrayTooltip(*_graph, std::nullopt);
 

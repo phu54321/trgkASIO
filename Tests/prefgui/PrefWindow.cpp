@@ -174,12 +174,12 @@ namespace prefgui {
         return text;
     }
 
-    PrefWindow::PrefWindow(const std::string &settings, const std::wstring &mainOutputId) {
+    PrefWindow::PrefWindow(const std::string &settings) {
         writeSettings(settings);
         _hOwner = CreateWindow(TEXT("STATIC"), nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, g_hInstDLL, nullptr);
         SetWindowLongPtr(_hOwner, GWLP_USERDATA, (LONG_PTR) this);
         SetWindowLongPtr(_hOwner, GWLP_WNDPROC, (LONG_PTR) ownerProc);
-        hWnd = createUserPrefEditDialog(g_hInstDLL, _hOwner, mainOutputId);
+        hWnd = createUserPrefEditDialog(g_hInstDLL, _hOwner);
         REQUIRE(hWnd);
         pause();
     }

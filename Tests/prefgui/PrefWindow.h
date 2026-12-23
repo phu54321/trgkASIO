@@ -50,7 +50,7 @@ namespace prefgui {
     /** The settings window, owned by a stand-in for the driver's message window. */
     class PrefWindow {
     public:
-        explicit PrefWindow(const std::string &settings, const std::wstring &mainOutputId = {});
+        explicit PrefWindow(const std::string &settings);
         ~PrefWindow();
         UserPrefPtr save();
 

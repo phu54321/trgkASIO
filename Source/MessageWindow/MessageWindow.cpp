@@ -52,8 +52,6 @@ public:
 
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 
-    void setMainOutput(const std::wstring &deviceId);
-
     void openSettings();
 
 private:
@@ -69,7 +67,6 @@ private:
     std::function<void()> _onReset;
     std::function<void()> _onResetHotkey;
     tstring _tooltip;
-    std::wstring _mainOutputId;
     // Title and message, waiting for the message window thread.
     std::queue<std::pair<tstring, tstring>> _notifications;
     // GetTickCount64() at which each title was last shown.
@@ -114,10 +111,6 @@ void MessageWindow::setResetHandler(std::function<void()> onReset) {
 
 void MessageWindow::setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed) {
     _pImpl->setResetHotkey(hotkey, std::move(onPressed));
-}
-
-void MessageWindow::setMainOutput(const std::wstring &deviceId) {
-    _pImpl->setMainOutput(deviceId);
 }
 
 void MessageWindow::openSettings() {
@@ -293,11 +286,6 @@ void MessageWindowImpl::setResetHotkey(const Hotkey &hotkey, std::function<void(
     PostMessage(_hWnd, WM_USER_SET_RESET_HOTKEY, hotkey.modifiers, hotkey.vk);
 }
 
-void MessageWindowImpl::setMainOutput(const std::wstring &deviceId) {
-    std::lock_guard lock(_mutex);
-    _mainOutputId = deviceId;
-}
-
 void MessageWindowImpl::openSettings() {
     PostMessage(_hWnd, WM_COMMAND, MENU_PREFERENCE, 0);
 }
@@ -443,12 +431,7 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                 p->_hDlgSet.insert(hDlg);
                 return 0;
             } else if (wmId == MENU_PREFERENCE) {
-                std::wstring mainOutputId;
-                {
-                    std::lock_guard lock(p->_mutex);
-                    mainOutputId = p->_mainOutputId;
-                }
-                auto hDlg = createUserPrefEditDialog(g_hInstDLL, hWnd, mainOutputId);
+                auto hDlg = createUserPrefEditDialog(g_hInstDLL, hWnd);
                 if (!hDlg) return 0;
                 ShowWindow(hDlg, SW_SHOW);
                 p->_hDlgSet.insert(hDlg);

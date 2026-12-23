@@ -69,9 +69,6 @@ public:
      */
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 
-    /** Tells settings windows opened from now on which device the driver plays to. Thread-safe. */
-    void setMainOutput(const std::wstring &deviceId);
-
     /** Opens the settings window, as the tray menu does. Thread-safe and doesn't block. */
     void openSettings();
 

@@ -24,12 +24,10 @@
 #define TRGKASIO_USERPREFGUI_H
 
 #include <Windows.h>
-#include <string>
 
 /**
- * @param mainOutputId the device the driver plays to, or empty if it isn't running here
  * @return nullptr if the settings file can't be parsed, after telling the user.
  */
-HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent = nullptr, const std::wstring &mainOutputId = {});
+HWND createUserPrefEditDialog(HINSTANCE hInstance, HWND hwndParent = nullptr);
 
 #endif //TRGKASIO_USERPREFGUI_H
