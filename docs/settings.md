@@ -87,6 +87,9 @@ Changes to the main output device or `channelCount` require restarting the ASIO 
 
 ## Main output connection
 
+Connection settings belong to individual devices. To edit one, select the device by name under **Main output**.
+You can switch back to **Windows default output** before saving. The override still applies whenever that device is the main output.
+
 The main output uses the ASIO buffer size as its device period. Device events normally determine when the driver calls the ASIO host.
 
 | Preferences | `outputBackendOverride` value | Connection methods in order |

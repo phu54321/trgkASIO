@@ -20,7 +20,6 @@
 #include "SoundPage.h"
 #include "DevicePickerDialog.h"
 #include "../utils/HotkeyBox.h"
-#include "../utils/WASAPIUtils.h"
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/fmt/xchar.h>
 #include <windowsx.h>
@@ -105,28 +104,9 @@ void SoundPage::build() {
 
 std::optional<DeviceList::Device> SoundPage::mainDevice() const {
     auto value = selectedValue(item(IDC_MAIN_OUTPUT), _mainValues);
-    if (value.empty()) return std::nullopt;
-    const auto &pref = _state.saved;
-    // The driver keeps the device it started with, while Windows' default may have
-    // changed since, by the redirect below or by the user.
-    bool savedDefault = !pref.deviceIdList.empty() &&
-                        (pref.deviceIdList[0].empty() || pref.deviceIdList[0] == kDefaultDevice);
-    if (value == kDefaultDevice && savedDefault && !_state.mainOutputId.empty()) value = _state.mainOutputId;
-    if (value != kDefaultDevice) {
-        if (auto device = _state.devices.find(value)) return *device;
-        return DeviceList::Device{value, value};
-    }
-
-    auto defaultDevice = getDefaultOutputDevice();
-    if (!defaultDevice) return std::nullopt;
-    DeviceList::Device device{getDeviceId(defaultDevice), getDeviceFriendlyName(defaultDevice)};
-    // While other programs are redirected, Windows' default is the loopback device
-    // and not the one the driver plays to.
-    if (pref.loopback.redirectDefaultOutput &&
-        (device.id == pref.loopback.inputDevice || device.name == pref.loopback.inputDevice)) {
-        return std::nullopt;
-    }
-    return device;
+    if (value.empty() || value == kDefaultDevice) return std::nullopt;
+    if (auto device = _state.devices.find(value)) return *device;
+    return DeviceList::Device{value, value};
 }
 
 void SoundPage::updateConnection() {

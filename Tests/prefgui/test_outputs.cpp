@@ -19,7 +19,6 @@
 #include "../catch.hpp"
 #include "PrefWindow.h"
 #include "utils/w32StringGetter.h"
-#include "utils/WASAPIUtils.h"
 
 using namespace prefgui;
 
@@ -102,32 +101,26 @@ TEST_CASE("Extra outputs can be muted", "[prefgui]") {
     REQUIRE(window.save()->mutedOutputs.empty());
 }
 
-TEST_CASE("Each main output keeps its own connection method", "[prefgui]") {
-    auto device = getDefaultOutputDevice();
-    if (!device) {
-        WARN("Skipped, as there is no output device");
-        return;
-    }
+TEST_CASE("Editing a device connection and returning to Windows default keeps the override", "[prefgui]") {
     PrefWindow window(kSettings);
     selectCombo(window.hWnd, IDC_CONNECTION, 1);
-    // The default device stands for the device that is the default now.
     selectCombo(window.hWnd, IDC_MAIN_OUTPUT, 0);
-    REQUIRE(comboSelection(window.hWnd, IDC_CONNECTION) == 0);
-    selectCombo(window.hWnd, IDC_CONNECTION, 2);
+    REQUIRE_FALSE(isEnabled(window.hWnd, IDC_CONNECTION));
     // The saved device isn't connected, so it is the last item.
     auto count = (int) SendMessage(findControl(window.hWnd, IDC_MAIN_OUTPUT), CB_GETCOUNT, 0, 0);
     selectCombo(window.hWnd, IDC_MAIN_OUTPUT, count - 1);
+    REQUIRE(isEnabled(window.hWnd, IDC_CONNECTION));
     REQUIRE(comboSelection(window.hWnd, IDC_CONNECTION) == 1);
-    REQUIRE(window.save()->outputBackendOverride == Backends{{L"Main device", OutputBackend::WASAPI},
-                                                             {L"Other device", OutputBackend::WASAPI},
-                                                             {getDeviceId(device), OutputBackend::WdmKs}});
+    selectCombo(window.hWnd, IDC_MAIN_OUTPUT, 0);
+    auto pref = window.save();
+    REQUIRE(pref->deviceIdList.front() == L"(default device)");
+    REQUIRE(pref->outputBackendOverride == Backends{{L"Main device", OutputBackend::WASAPI},
+                                                     {L"Other device", OutputBackend::WASAPI}});
 }
 
-TEST_CASE("The default main output's connection is that of the device being played to", "[prefgui]") {
-    PrefWindow window(R"json({"language": "en", "deviceId": ["(default device)"]})json", L"Playing device");
-    REQUIRE(isEnabled(window.hWnd, IDC_CONNECTION));
-    selectCombo(window.hWnd, IDC_CONNECTION, 2);
-    auto pref = window.save();
-    REQUIRE(pref->deviceIdList == Devices{L"(default device)"});
-    REQUIRE(pref->outputBackendOverride == Backends{{L"Playing device", OutputBackend::WdmKs}});
+TEST_CASE("Windows default has no editable connection of its own", "[prefgui]") {
+    PrefWindow window(R"json({"language": "en", "deviceId": ["(default device)"]})json");
+    REQUIRE_FALSE(isEnabled(window.hWnd, IDC_CONNECTION));
+    REQUIRE_FALSE(comboText(window.hWnd, IDC_CONNECTION).empty());
+    REQUIRE(window.save()->outputBackendOverride.empty());
 }
