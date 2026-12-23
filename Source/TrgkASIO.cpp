@@ -220,14 +220,18 @@ ASIOError TrgkASIO::outputReady() {
 // auxillary functions
 
 ASIOError TrgkASIO::getClockSources(ASIOClockSource *clocks, long *numSources) {
-    if (!numSources || *numSources == 0)
-        return ASE_OK;
+    if (!numSources || *numSources < 0 || (*numSources > 0 && !clocks))
+        return ASE_InvalidParameter;
+
+    const long capacity = *numSources;
+    *numSources = 1;
+    if (capacity == 0) return ASE_OK;
+
     clocks->index = 0;
     clocks->associatedChannel = -1;
     clocks->associatedGroup = -1;
     clocks->isCurrentSource = ASIOTrue;
     strcpy_s(clocks->name, "Internal clock");
-    *numSources = 1;
     return ASE_OK;
 }
 

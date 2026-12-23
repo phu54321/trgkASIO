@@ -119,6 +119,8 @@ add_dependencies(BuildAll trgkASIO)
 
 # Unit testing
 add_executable(test_main
+        Source/dllentry/COMBaseClasses.cpp
+        Tests/audio/test_clocks.cpp
         Tests/audio/test_preparedstate.cpp
         Tests/audio/test_loopback.cpp
         Tests/audio/test_mixlevel.cpp
