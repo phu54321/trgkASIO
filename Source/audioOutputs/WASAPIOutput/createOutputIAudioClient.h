@@ -54,7 +54,7 @@ bool FindOutputStreamFormat(
  */
 bool FindExclusiveFormat(
         const std::shared_ptr<IMMDevice> &pDevice,
-        UserPrefSnapshot pref,
+        int channelCount,
         int sampleRate,
         WAVEFORMATEXTENSIBLE *pwfxt = nullptr);
 

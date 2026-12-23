@@ -206,7 +206,7 @@ bool FindOutputStreamFormat(
 
 bool FindExclusiveFormat(
         const std::shared_ptr<IMMDevice> &pDevice,
-        UserPrefSnapshot pref,
+        int channelCount,
         int sampleRate,
         WAVEFORMATEXTENSIBLE *pwfxt) {
 
@@ -224,7 +224,7 @@ bool FindExclusiveFormat(
     }
     auto pAudioClient = make_autorelease(pAudioClient_);
 
-    for (auto &waveFormat: candidateFormats(pref->channelCount, sampleRate)) {
+    for (auto &waveFormat: candidateFormats(channelCount, sampleRate)) {
         hr = pAudioClient->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, (WAVEFORMATEX *) &waveFormat, nullptr);
         mainlog->debug(L"{} exclusive format {}-in-{} bit, {}Hz, {} channels: 0x{:08X}", deviceId,
                        waveFormat.Samples.wValidBitsPerSample, waveFormat.Format.wBitsPerSample, sampleRate,

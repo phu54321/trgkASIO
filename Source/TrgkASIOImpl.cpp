@@ -20,6 +20,7 @@
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include "TrgkASIOImpl.h"
+#include "pref/UserPref.h"
 #include "res/resource.h"
 #include "utils/json.hpp"
 #include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
@@ -79,18 +80,6 @@ ASIOError TrgkASIOImpl::getSampleRate(ASIOSampleRate *sampleRate) {
     return ASE_OK;
 }
 
-UserPrefSnapshot TrgkASIOImpl::loadPrefForMainOutput() const {
-    UserPrefPtr pref;
-    try {
-        pref = loadUserPref();
-    } catch (AppException &e) {
-        mainlog->error("Cannot load settings: {}. Using the defaults.", e.what());
-        pref = std::make_shared<UserPref>();
-    }
-    pref->channelCount = _channelCount;
-    return pref;
-}
-
 ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     ZoneScoped;
 
@@ -99,7 +88,7 @@ ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     // is only known when it is opened.
     int sampleRate = static_cast<int>(_sampleRate);
     auto device = _mainDevice.current();
-    if (!device || !FindExclusiveFormat(device, loadPrefForMainOutput(), sampleRate))
+    if (!device || !FindExclusiveFormat(device, _channelCount, sampleRate))
         return ASE_NoClock;
     return ASE_OK;
 }

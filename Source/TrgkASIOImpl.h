@@ -30,7 +30,6 @@
 #include "utils/AppException.h"
 #include "utils/raiiUtils.h"
 #include "audioOutputs/AudioOutput.h"
-#include "pref/UserPref.h"
 
 #include "asiosys.h"
 #include "asio.h"
@@ -77,9 +76,6 @@ public:
     bool openSettings();
 
 private:
-    // The settings file with the channel count fixed at driver start, or the defaults.
-    UserPrefSnapshot loadPrefForMainOutput() const;
-
     // In frames.
     long predictOutputLatency() const;
 

@@ -52,7 +52,7 @@ std::unique_ptr<HalfStream> openWdmKsStream(const std::shared_ptr<IMMDevice> &pD
 
     // The format WASAPI exclusive mode would use, which the driver supports.
     WAVEFORMATEXTENSIBLE waveFormat;
-    if (!FindExclusiveFormat(pDevice, pref, sampleRate, &waveFormat)) {
+    if (!FindExclusiveFormat(pDevice, pref->channelCount, sampleRate, &waveFormat)) {
         throw AppException("WDM-KS: no exclusive stream format");
     }
 
