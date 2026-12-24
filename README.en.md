@@ -20,10 +20,10 @@ To change the language, use the `Language` list above the tabs. Click `OK`, then
 2. Run the installer. You'll need administrator privileges.
 
 > [!NOTE]
-> Antivirus software has [flagged the installer as malware by mistake](https://github.com/phu54321/trgkASIO/issues/3) in the past.
-> All release files are built from the public source code using GitHub Actions.
-> If you prefer, you can sign in to GitHub and download the `trgkASIO-installer` artifact directly from a
-> [GitHub Actions build](https://github.com/phu54321/trgkASIO/actions/workflows/build.yml?query=branch%3Amaster).
+> If you're concerned about [antivirus warnings](https://github.com/phu54321/trgkASIO/issues/3), you can [build from source](#building)
+> or download the installer directly from [GitHub Actions](https://github.com/phu54321/trgkASIO/actions/workflows/build.yml?query=branch%3Amaster).
+> Sign in to GitHub, open a successful build, and download `trgkASIO-installer` under `Artifacts`.
+> This is the same installer published on the Releases page.
 
 ## Getting started
 

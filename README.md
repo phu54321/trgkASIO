@@ -17,10 +17,10 @@ trgkASIO는 Windows용 가상 ASIO 드라이버입니다. 리듬 게임처럼 AS
 2. 내려받은 파일을 실행해 설치합니다. 설치하려면 관리자 권한이 필요합니다.
 
 > [!NOTE]
-> 백신이 설치 파일을 악성 코드로 [오진한 적이 있습니다](https://github.com/phu54321/trgkASIO/issues/3).
-> Releases에는 공개 소스 코드를 GitHub Actions로 빌드한 파일만 올립니다.
-> 설치 파일을 직접 받아 확인하고 싶다면 GitHub에 로그인한 뒤
-> [GitHub Actions](https://github.com/phu54321/trgkASIO/actions/workflows/build.yml?query=branch%3Amaster) 빌드 결과에서 `trgkASIO-installer`를 받으세요.
+> [백신 경고](https://github.com/phu54321/trgkASIO/issues/3)가 신경 쓰인다면 [직접 빌드](#빌드)하거나
+> [GitHub Actions](https://github.com/phu54321/trgkASIO/actions/workflows/build.yml?query=branch%3Amaster)에서 설치 파일을 받으세요.
+> GitHub에 로그인한 뒤 성공한 빌드를 열고 `Artifacts`에서 `trgkASIO-installer`를 선택하면 됩니다.
+> Releases에 올라오는 설치 파일도 같은 빌드 결과물입니다.
 
 ## 시작하기
 
