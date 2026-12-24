@@ -56,6 +56,9 @@ namespace {
     // a few milliseconds; with small buffers, well within the ~25ms without
     // callbacks after which beatoraja closed its stream.
     constexpr double kHostClockLateSec = 0.008;
+    // The poll timer makes up for this much missed time at most. After the PC
+    // sleeps, it would otherwise call the host at full speed for all that time.
+    constexpr double kMaxCatchUpSec = 0.1;
 
     /**
      * Loads the settings file, keeping `channelCount` whatever the file says.
@@ -312,7 +315,7 @@ void RunningState::threadProc(RunningState *state) {
                         // Without catching up on the time already waited.
                         lastPollTime = now;
                     } else {
-                        lastPollTime += pollInterval;
+                        lastPollTime = std::max(lastPollTime + pollInterval, now - kMaxCatchUpSec);
                     }
                     shouldPoll = true;
                 }
@@ -407,7 +410,7 @@ void RunningState::threadProc(RunningState *state) {
                            currentTime, lastPollTime, pollInterval);
 
             if (currentTime >= targetTime) {
-                lastPollTime += pollInterval;
+                lastPollTime = std::max(lastPollTime + pollInterval, currentTime - kMaxCatchUpSec);
                 mainlog->trace("shouldPoll = true");
                 shouldPoll = true;
             }
