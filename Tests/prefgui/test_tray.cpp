@@ -62,6 +62,29 @@ TEST_CASE("The window opened from the tray menu lists the connected devices", "[
     REQUIRE(count == (LRESULT) getIMMDeviceList().size() + 2);
 }
 
+TEST_CASE("Opening the settings again keeps the one window", "[prefgui]") {
+    TrayPrefWindow window;
+    auto windowCount = [&] {
+        int count = 0;
+        EnumThreadWindows(GetWindowThreadProcessId(window.hWnd, nullptr), [](HWND hWnd, LPARAM lParam) -> BOOL {
+            if (getWndText(hWnd) == L"trgkASIO Preferences") ++*reinterpret_cast<int *>(lParam);
+            return TRUE;
+        }, (LPARAM) &count);
+        return count;
+    };
+
+    ShowWindow(window.hWnd, SW_MINIMIZE);
+    SendMessage(window.hMessageWindow, WM_COMMAND, MENU_PREFERENCE, 0);
+    REQUIRE(windowCount() == 1);
+    REQUIRE(!IsIconic(window.hWnd));
+
+    // It opens again once closed.
+    click(window.hWnd, IDCANCEL);
+    REQUIRE(windowCount() == 0);
+    SendMessage(window.hMessageWindow, WM_COMMAND, MENU_PREFERENCE, 0);
+    REQUIRE(windowCount() == 1);
+}
+
 TEST_CASE("The registered hotkey can be entered again instead of resetting", "[prefgui]") {
     TrayPrefWindow window;
     std::atomic<int> resetCount = 0;

@@ -69,7 +69,10 @@ public:
      */
     void setResetHotkey(const Hotkey &hotkey, std::function<void()> onPressed);
 
-    /** Opens the settings window, as the tray menu does. Thread-safe and doesn't block. */
+    /**
+     * Opens the settings window, or brings it to the front if it is open, as
+     * the tray menu does. Thread-safe and doesn't block.
+     */
     void openSettings();
 
 private:

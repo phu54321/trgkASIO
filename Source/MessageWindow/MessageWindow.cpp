@@ -64,6 +64,8 @@ private:
     std::thread _thread;
     HWND _hWnd = nullptr;
     std::set<HWND> _hDlgSet;
+    // The open settings window, if any.
+    HWND _hPrefDlg = nullptr;
     std::function<void()> _onReset;
     std::function<void()> _onResetHotkey;
     tstring _tooltip;
@@ -431,8 +433,15 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
                 p->_hDlgSet.insert(hDlg);
                 return 0;
             } else if (wmId == MENU_PREFERENCE) {
+                if (p->_hPrefDlg) {
+                    if (IsIconic(p->_hPrefDlg)) ShowWindow(p->_hPrefDlg, SW_RESTORE);
+                    // The window itself, or a dialog it has open.
+                    SetForegroundWindow(GetLastActivePopup(p->_hPrefDlg));
+                    return 0;
+                }
                 auto hDlg = createUserPrefEditDialog(g_hInstDLL, hWnd);
                 if (!hDlg) return 0;
+                p->_hPrefDlg = hDlg;
                 ShowWindow(hDlg, SW_SHOW);
                 p->_hDlgSet.insert(hDlg);
                 return 0;
@@ -448,6 +457,7 @@ LRESULT MessageWindowImpl::MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam
 
         case WM_USER_REMOVEDLG: {
             auto p = reinterpret_cast<MessageWindowImpl *>(GetWindowLongPtr(hWnd, 0));
+            if (p->_hPrefDlg == (HWND) lParam) p->_hPrefDlg = nullptr;
             auto &dlgSet = p->_hDlgSet;
             auto it = dlgSet.find((HWND) lParam);
             if (it != dlgSet.end()) {
