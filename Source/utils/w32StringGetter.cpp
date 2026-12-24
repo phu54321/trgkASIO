@@ -45,10 +45,14 @@ void setUiLanguage(UiLanguage language) {
 // its fallback for other languages isn't always English.
 std::wstring getResourceString(HINSTANCE hInstance, UINT stringID) {
     UiLanguage setting = g_uiLanguage;
-    bool korean = setting == UiLanguage::Auto ? PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_KOREAN
-                                              : setting == UiLanguage::Korean;
-    auto language = korean ? MAKELANGID(LANG_KOREAN, SUBLANG_KOREAN)
-                           : MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
+    if (setting == UiLanguage::Auto) {
+        auto primary = PRIMARYLANGID(GetUserDefaultUILanguage());
+        if (primary == LANG_KOREAN) setting = UiLanguage::Korean;
+        if (primary == LANG_JAPANESE) setting = UiLanguage::Japanese;
+    }
+    LANGID language = MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
+    if (setting == UiLanguage::Korean) language = MAKELANGID(LANG_KOREAN, SUBLANG_KOREAN);
+    if (setting == UiLanguage::Japanese) language = MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN);
 
     // Strings are stored in blocks of 16, each a length and its characters.
     auto hResource = FindResourceExW(hInstance, (LPCWSTR) RT_STRING, MAKEINTRESOURCEW(stringID / 16 + 1), language);

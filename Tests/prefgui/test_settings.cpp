@@ -163,6 +163,7 @@ TEST_CASE("The language applies after saving", "[prefgui]") {
     {
         PrefWindow window(kSettings);
         REQUIRE(getWndText(window.hWnd) == L"trgkASIO Preferences");
+        REQUIRE(getResourceString(g_hInstDLL, IDS_LANGUAGE) == L"Language");
         auto language = GetDlgItem(window.hWnd, IDC_LANGUAGE);
         REQUIRE(IsWindowVisible(language));
         RECT comboRect{}, tabRect{};
@@ -175,11 +176,20 @@ TEST_CASE("The language applies after saving", "[prefgui]") {
         REQUIRE(window.save()->language == UiLanguage::Korean);
         REQUIRE(getResourceString(g_hInstDLL, IDS_CANCEL) == L"\uCDE8\uC18C");
     }
+    {
+        PrefWindow window(readSettings());
+        REQUIRE(getWndText(window.hWnd) == L"trgkASIO \uC124\uC815");
+        REQUIRE(getResourceString(g_hInstDLL, IDS_LANGUAGE) == L"\uC5B8\uC5B4 / Language");
+        selectCombo(window.hWnd, IDC_LANGUAGE, (int) UiLanguage::Japanese);
+        REQUIRE(window.save()->language == UiLanguage::Japanese);
+    }
     PrefWindow window(readSettings());
-    REQUIRE(getWndText(window.hWnd) == L"trgkASIO \uC124\uC815");
+    REQUIRE(getWndText(window.hWnd) == L"trgkASIO \u306E\u8A2D\u5B9A");
+    REQUIRE(getResourceString(g_hInstDLL, IDS_LANGUAGE) == L"\u8A00\u8A9E / Language");
+    REQUIRE(comboText(window.hWnd, IDC_LANGUAGE) == L"\u65E5\u672C\u8A9E");
 }
 
-TEST_CASE("Every string exists in both languages with the same placeholders", "[prefgui]") {
+TEST_CASE("Every string exists in all languages with the same placeholders", "[prefgui]") {
     auto placeholders = [](const std::wstring &text) {
         std::wstring found;
         for (auto at = text.find(L'{'); at != std::wstring::npos; at = text.find(L'{', at + 1)) {
@@ -189,12 +199,15 @@ TEST_CASE("Every string exists in both languages with the same placeholders", "[
     };
     for (UINT id = IDS_MENU; id <= IDS_ERROR_SAVE_SETTINGS; id++) {
         CAPTURE(id);
-        setUiLanguage(UiLanguage::Korean);
-        auto korean = getResourceString(g_hInstDLL, id);
         setUiLanguage(UiLanguage::English);
         auto english = getResourceString(g_hInstDLL, id);
-        REQUIRE_FALSE(korean.empty());
         REQUIRE_FALSE(english.empty());
-        REQUIRE(placeholders(korean) == placeholders(english));
+        for (auto language: {UiLanguage::Korean, UiLanguage::Japanese}) {
+            setUiLanguage(language);
+            auto translated = getResourceString(g_hInstDLL, id);
+            REQUIRE_FALSE(translated.empty());
+            REQUIRE(placeholders(translated) == placeholders(english));
+        }
     }
+    setUiLanguage(UiLanguage::English);
 }

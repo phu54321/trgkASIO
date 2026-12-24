@@ -76,7 +76,7 @@ Saving preferences writes only the new format.
 | Key | Default | Description |
 | --- | --- | --- |
 | `resetHotkey` | `""` | Shortcut to reset the output. Join modifiers (`Ctrl`, `Alt`, `Shift`, `Win`) and a key name with `+`, as in `Ctrl+Alt+R`. Leave empty to disable. |
-| `language` | `"auto"` | Language for the preferences window and tray menu. Choose `"ko"` for Korean, `"en"` for English, or `"auto"` to follow the Windows display language. |
+| `language` | `"auto"` | Choose `"ko"` for Korean, `"en"` for English, or `"ja"` for Japanese. With `"auto"`, the settings window and tray menu follow the Windows display language and fall back to English. |
 | `logLevel` | `"info"` | One of `"trace"`, `"debug"`, `"info"`, `"warn"`, or `"error"`. Trace and debug logs can grow very large. |
 | `oldLogCount` | `5` | Number of previous log files to keep, from 0 to 99. |
 

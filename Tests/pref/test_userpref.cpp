@@ -29,9 +29,10 @@ TEST_CASE("Output backend names round trip", "[userpref]") {
 }
 
 TEST_CASE("Language names round trip", "[userpref]") {
-    for (auto language: {UiLanguage::Auto, UiLanguage::Korean, UiLanguage::English}) {
+    for (auto language: {UiLanguage::Auto, UiLanguage::Korean, UiLanguage::English, UiLanguage::Japanese}) {
         REQUIRE(uiLanguageFromName(uiLanguageName(language)) == language);
     }
+    REQUIRE(uiLanguageFromName("ja") == UiLanguage::Japanese);
     REQUIRE_FALSE(uiLanguageFromName("jp"));
 }
 

@@ -52,7 +52,7 @@ namespace {
             auto hLanguage = layout().combo(languageRow, IDC_LANGUAGE, fill);
             // In UiLanguage order. Each language is named in itself.
             for (const auto &name: {str(IDS_LANGUAGE_AUTO), std::wstring(L"\uD55C\uAD6D\uC5B4"),
-                                    std::wstring(L"English")}) {
+                                    std::wstring(L"English"), std::wstring(L"\u65E5\u672C\u8A9E")}) {
                 SendMessageW(hLanguage, CB_ADDSTRING, 0, (LPARAM) name.c_str());
             }
             ComboBox_SetCurSel(hLanguage, (int) _state.saved.language);

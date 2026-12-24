@@ -66,7 +66,7 @@ const char *outputBackendName(OutputBackend backend);
 
 std::optional<OutputBackend> outputBackendFromName(const std::string &name);
 
-/** "auto", "ko" or "en". */
+/** "auto", "ko", "en" or "ja". */
 const char *uiLanguageName(UiLanguage language);
 
 std::optional<UiLanguage> uiLanguageFromName(const std::string &name);

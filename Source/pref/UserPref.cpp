@@ -56,13 +56,15 @@ const char *uiLanguageName(UiLanguage language) {
             return "ko";
         case UiLanguage::English:
             return "en";
+        case UiLanguage::Japanese:
+            return "ja";
         default:
             return "auto";
     }
 }
 
 std::optional<UiLanguage> uiLanguageFromName(const std::string &name) {
-    for (auto language: {UiLanguage::Auto, UiLanguage::Korean, UiLanguage::English}) {
+    for (auto language: {UiLanguage::Auto, UiLanguage::Korean, UiLanguage::English, UiLanguage::Japanese}) {
         if (name == uiLanguageName(language)) return language;
     }
     return std::nullopt;

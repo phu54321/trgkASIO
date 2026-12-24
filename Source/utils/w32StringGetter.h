@@ -27,10 +27,11 @@ std::wstring getDlgText(HWND hDlgItem, int id, UINT getLengthMsg, UINT getTextMs
 std::wstring getWndText(HWND hWnd);
 
 enum class UiLanguage {
-    // Korean if Windows displays Korean, English otherwise.
+    // Follow the Windows display language, falling back to English.
     Auto,
     Korean,
     English,
+    Japanese,
 };
 
 /** Sets the language of getResourceString() for the whole module. */

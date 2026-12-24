@@ -11,8 +11,8 @@ with the headphones, speakers, or USB DAC you already use.
 
 <img src="imgs/settings_sound.png" alt="The trgkASIO settings window" width="400">
 
-The screenshots show the Korean interface. The settings window and system tray menu are also available in English.
-By default, trgkASIO uses your Windows display language. To switch languages, go to `Language / 언어` above the tabs.
+The screenshots show the Korean interface. The settings window and system tray menu also support English and Japanese.
+To change the language, use the `Language` list above the tabs. Click `OK`, then reopen the settings window.
 
 ## Installation
 
