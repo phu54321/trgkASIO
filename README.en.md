@@ -32,6 +32,10 @@ To change the language, use the `Language` list above the tabs. Click `OK`, then
 2. Make sure you can hear audio through your default Windows output device.
 3. Adjust the buffer size on the same screen. Smaller buffers reduce latency, but a buffer that's too small can cause dropouts or silence.
 
+During playback, hover over the trgkASIO icon in the system tray to see the sample rate, buffer sizes, and main output latency.
+
+<img src="imgs/tray_tooltip.png" alt="System tray tooltip showing the sample rate, buffer sizes, and output latency" width="368">
+
 To switch devices while your app is running, select a device under `Main output` in the trgkASIO settings and save.
 `Windows default output` refers to the device that was the default when your ASIO app started.
 
@@ -51,8 +55,10 @@ To switch devices while your app is running, select a device under `Main output`
 
 ### Opening the settings window
 
-While your ASIO app is running, select `Preferences` from the trgkASIO system tray menu.
+While your ASIO app is running, select `Preferences` from the trgkASIO system tray menu (`설정 / Settings` in the Korean screenshot).
 You can also open `trgkASIO Configurator` from the Start menu without launching an ASIO app.
+
+<img src="imgs/tray_menu.png" alt="trgkASIO tray menu with settings, log, and output reset options" width="290">
 
 When you save your settings, trgkASIO immediately reopens the output devices.
 Only changes to the channel count require restarting your ASIO app.
@@ -79,6 +85,9 @@ The built-in speakers provide a separate output for OBS to capture, and [VB-CABL
 
 1. Click `Add` next to `Additional outputs` and select a pair of speakers you aren't using.
 2. Enable `Mute on startup (for OBS recording)`. The speakers stay silent, but OBS can still capture the audio.
+
+   <img src="imgs/settings_mute.png" alt="Speaker selection with Mute on startup enabled" width="380">
+
 3. In OBS, add an `Audio Output Capture` source and select the same speakers.
 
    <img src="imgs/obs_settings.png" alt="Speakers chosen in OBS Audio Output Capture" width="500">
