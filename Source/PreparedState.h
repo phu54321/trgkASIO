@@ -70,6 +70,8 @@ public:
     /** @return false if the stream isn't running */
     bool openSettings();
 
+    bool canRequestReset() const;
+
     void requestReset();
 
     double readBuffer(std::vector<std::vector<int32_t>> &out) override;

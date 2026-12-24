@@ -86,7 +86,7 @@ STDMETHODIMP TrgkASIO::NonDelegatingQueryInterface(REFIID riid, void **ppv) {
 
 
 void TrgkASIO::getDriverName(char *name) {
-    strcpy_s(name, 32, "TrgkASIO");
+    if (name) strcpy_s(name, 32, "TrgkASIO");
 }
 
 long TrgkASIO::getDriverVersion() {
@@ -95,7 +95,7 @@ long TrgkASIO::getDriverVersion() {
 
 void TrgkASIO::getErrorMessage(char *s) {
     // TODO: maybe add useful message
-    s[0] = 0;
+    if (s) s[0] = 0;
 }
 
 ASIOError TrgkASIO::future(long selector, void *opt) {
@@ -129,7 +129,7 @@ ASIOBool TrgkASIO::init(void *sysRef) {
 ASIOError TrgkASIO::getSampleRate(ASIOSampleRate *sampleRate) {
     if (!_pImpl) return ASE_NotPresent;
     auto ret = _pImpl->getSampleRate(sampleRate);
-    mainlog->debug(L"getSampleRate: {:.1f}", *sampleRate);
+    if (ret == ASE_OK) mainlog->debug(L"getSampleRate: {:.1f}", *sampleRate);
     return ret;
 }
 
@@ -161,6 +161,7 @@ ASIOError TrgkASIO::getBufferSize(long *minSize, long *maxSize,
     // WASAPI exclusive needs an ASIO buffer of at least the device's minimum
     // period, often 3ms, which 256 frames covers at 44.1kHz and 48kHz.
     if (preferredSize) *preferredSize = 256;
+    // Advertise powers of two from 64 to 1024, but accept any size the backend supports.
     if (granularity) *granularity = -1;
     return ASE_OK;
 }
@@ -178,10 +179,7 @@ ASIOError TrgkASIO::createBuffers(
 
     ZoneScoped;
 
-    if (!_pImpl) {
-        mainlog->debug("createBuffers: ASE_NotPresent");
-        return ASE_NotPresent;
-    }
+    if (!_pImpl) return ASE_NotPresent;
     return _pImpl->createBuffers(bufferInfos, numChannels, bufferSize, callbacks);
 }
 

@@ -16,7 +16,9 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
+#include <climits>
 #include <cstring>
+#include <new>
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include "TrgkASIOImpl.h"
@@ -86,6 +88,7 @@ ASIOError TrgkASIOImpl::canSampleRate(ASIOSampleRate _sampleRate) {
     // Only the main output decides the sample rate. Other outputs that don't support it
     // are skipped when they are opened. Whether the main output opens at the buffer size
     // is only known when it is opened.
+    if (!(_sampleRate >= 1 && _sampleRate <= INT_MAX)) return ASE_NoClock;
     int sampleRate = static_cast<int>(_sampleRate);
     auto device = _mainDevice.current();
     if (!device || !FindExclusiveFormat(device, _channelCount, sampleRate))
@@ -105,6 +108,7 @@ ASIOError TrgkASIOImpl::setSampleRate(ASIOSampleRate sampleRate) {
         return err;
     }
 
+    if (_preparedState && !_preparedState->canRequestReset()) return ASE_InvalidMode;
     _sampleRate = (int) sampleRate;
 
     if (_preparedState) {
@@ -136,7 +140,7 @@ static const char *knownChannelNames[] =
 ASIOError TrgkASIOImpl::getChannelInfo(ASIOChannelInfo *info) {
     ZoneScoped;
 
-    if (info->isInput) return ASE_InvalidParameter;
+    if (!info || info->isInput) return ASE_InvalidParameter;
     if (info->channel < 0 || info->channel >= _channelCount) return ASE_InvalidParameter;
 
     info->type = sampleType;
@@ -162,23 +166,26 @@ ASIOError TrgkASIOImpl::createBuffers(
     mainlog->debug("createBuffers: numChannels {}, bufferSize {}", numChannels, bufferSize);
 
     // Check parameters
-    if (!callbacks) return ASE_InvalidParameter;
+    if (!callbacks || !callbacks->bufferSwitch) return ASE_InvalidParameter;
+    if (numChannels > 0 && !bufferInfos) return ASE_InvalidParameter;
     if (numChannels < 0 || numChannels > _channelCount) return ASE_InvalidParameter;
+    if (bufferSize <= 0) return ASE_InvalidMode;
     for (int i = 0; i < numChannels; i++) {
         ASIOBufferInfo &info = bufferInfos[i];
         if (info.isInput || info.channelNum < 0 || info.channelNum >= _channelCount)
             return ASE_InvalidMode;
     }
 
-    // dispose exiting buffers
     disposeBuffers();
-
-    // Allocate!
-    _bufferSize = bufferSize;
-    auto prepared = std::make_unique<PreparedState>(_mainDevice, _sampleRate, _bufferSize, _channelCount,
-                                                    callbacks);
-    prepared->InitASIOBufferInfo(bufferInfos, numChannels);
+    std::unique_ptr<PreparedState> prepared;
+    try {
+        prepared = std::make_unique<PreparedState>(_mainDevice, _sampleRate, bufferSize, _channelCount, callbacks);
+        prepared->InitASIOBufferInfo(bufferInfos, numChannels);
+    } catch (const std::bad_alloc &) {
+        return ASE_NoMemory;
+    }
     std::lock_guard lock(_bufferLock);
+    _bufferSize = bufferSize;
     _preparedState = std::move(prepared);
     _predictedOutputLatency = predictOutputLatency();
 

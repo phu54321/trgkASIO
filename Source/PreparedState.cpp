@@ -128,6 +128,10 @@ bool PreparedState::openSettings() {
     return true;
 }
 
+bool PreparedState::canRequestReset() const {
+    return _callbacks->asioMessage != nullptr;
+}
+
 void PreparedState::requestReset() {
     _callbacks->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
 }
