@@ -39,10 +39,11 @@ WASAPIOutputEvent::WASAPIOutputEvent(const std::shared_ptr<IMMDevice> &pDevice,
                                      UINT32 inputBufferSize,
                                      int ringBufferSizeMultiplier,
                                      bool muted,
-                                     SynchronizedClock &clock)
+                                     SynchronizedClock &clock,
+                                     std::function<void()> onFailure)
     : AudioOutput(pref->channelCount, sampleRate), _pDevice(pDevice),
       _inputBufferSize(inputBufferSize), _playedSampleCount(0),
-      _clock(clock) {
+      _clock(clock), _onFailure(std::move(onFailure)) {
 
   ZoneScoped;
   HRESULT hr;
@@ -232,6 +233,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
     mainlog->error(L"{} Play thread failed at {} (0x{:08X}). "
                    L"Stopping this output.",
                    pDriver->_pDeviceId, step, (uint32_t)hr);
+    pDriver->_onFailure();
     return (DWORD)-1;
   };
 

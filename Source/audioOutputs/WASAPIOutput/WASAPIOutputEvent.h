@@ -42,7 +42,10 @@
 
 class WASAPIOutputEvent : public AudioOutput {
 public:
-    /** @param muted mutes the device until this output closes */
+    /**
+     * @param muted mutes the device until this output closes
+     * @param onFailure called on the play thread if the output stops by itself
+     */
     WASAPIOutputEvent(
             const std::shared_ptr<IMMDevice> &pDevice,
             const UserPrefSnapshot &pref,
@@ -50,7 +53,8 @@ public:
             UINT32 inputBufferSize,
             int ringBufferSizeMultiplier,
             bool muted,
-            SynchronizedClock &clock);
+            SynchronizedClock &clock,
+            std::function<void()> onFailure);
 
     ~WASAPIOutputEvent();
 
@@ -100,6 +104,7 @@ private:
     std::thread _playThread;
 
     SynchronizedClock &_clock;
+    std::function<void()> _onFailure;
 };
 
 #endif //TRGKASIO_WASAPIOUTPUTEVENT_H

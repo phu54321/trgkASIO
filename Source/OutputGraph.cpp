@@ -138,6 +138,11 @@ std::shared_ptr<AudioOutput> OutputGraph::openMainOutput(const std::shared_ptr<I
 }
 
 std::shared_ptr<AudioOutput> OutputGraph::openSharedOutput(const std::shared_ptr<IMMDevice> &device, bool muted) {
+    auto notifyFailure = [&window = _msgWindow, name = getDeviceFriendlyName(device)] {
+        window.showTrayNotification(
+                getResourceString(g_hInstDLL, IDS_NOTIFY_EXTRA_STOPPED_TITLE),
+                fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_EXTRA_STOPPED)), name));
+    };
     return std::make_shared<WASAPIOutputEvent>(
             device,
             _pref,
@@ -145,7 +150,8 @@ std::shared_ptr<AudioOutput> OutputGraph::openSharedOutput(const std::shared_ptr
             _config.bufferSize,
             2,
             muted,
-            _clock);
+            _clock,
+            std::move(notifyFailure));
 }
 
 void OutputGraph::openOtherOutputs() {

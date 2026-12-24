@@ -108,3 +108,5 @@
 #define IDS_MUTED                               40069
 #define IDS_NOTIFY_LOOPBACK_STOPPED             40070
 #define IDS_ERROR_SAVE_SETTINGS                 40071
+#define IDS_NOTIFY_EXTRA_STOPPED_TITLE          40072
+#define IDS_NOTIFY_EXTRA_STOPPED                40073
