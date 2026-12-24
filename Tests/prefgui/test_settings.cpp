@@ -69,7 +69,7 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
     SECTION("No main output") {
         const std::string settings = R"({"language": "en", "deviceId": []})";
         PrefWindow window(settings);
-        REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) == L"Select the main output.");
+        REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) == L"Select a main output device.");
         REQUIRE(IsWindow(window.hWnd));
         REQUIRE(readSettings() == settings);
     }
@@ -91,7 +91,7 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
         SetWindowText(findControl(window.hWnd, IDC_OLD_LOG_COUNT), TEXT(""));
         pause();
         REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
-                L"The number of old logs must be between 0 and 99.");
+                L"You can keep between 0 and 99 previous log files.");
         REQUIRE(readSettings() == kSettings);
     }
     SECTION("No loopback device") {
@@ -100,13 +100,13 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
         click(window.hWnd, IDC_LOOPBACK_INPUT_TOGGLE);
         REQUIRE(isEnabled(window.hWnd, IDC_LOOPBACK_INPUT_DEVICE));
         REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
-                L"Select the device that other programs play on.");
+                L"Select a playback device for other apps.");
     }
     SECTION("Loopback volume") {
         PrefWindow window(kSettings);
         SetWindowText(findControl(window.hWnd, IDC_LOOPBACK_VOLUME), TEXT("101"));
         REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
-                L"The mixing volume must be between 0 and 100.");
+                L"Set the volume for other apps between 0% and 100%.");
         REQUIRE(readSettings() == kSettings);
     }
     SECTION("Loopback device that is the main output") {
@@ -114,7 +114,7 @@ TEST_CASE("Invalid input is reported and nothing is saved", "[prefgui]") {
                 R"({"language": "en", "deviceId": ["Main device"], "loopbackInputDevice": "Main device"})";
         PrefWindow window(settings);
         REQUIRE(messageBoxText(window.hWnd, [&] { click(window.hWnd, IDOK); }) ==
-                L"Sound from other programs can't be taken from the main output. Select a different device.");
+                L"Select a different device for other apps. This device is already the main output.");
         REQUIRE(readSettings() == settings);
         // The default device can change, so it is left to the driver.
         selectCombo(window.hWnd, IDC_MAIN_OUTPUT, 0);

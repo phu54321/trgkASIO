@@ -47,7 +47,7 @@ it refers to the default output in use before redirection.
 
 ### Mute on start
 
-The `muted` field corresponds to **Mute on start (output for OBS recording)** when you add or edit an extra output.
+The `muted` field corresponds to **Mute on startup (for OBS recording)** when you add or edit an extra output.
 It defaults to `false`. The main output ignores this field.
 
 - **Recording only** — Set `muted` to `true` to silence the speakers while OBS records them through **Audio Output Capture**.

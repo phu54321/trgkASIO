@@ -51,7 +51,7 @@ To switch devices while your app is running, select a device under `Main output`
 
 ### Opening the settings window
 
-While your ASIO app is running, select `Preference` from the trgkASIO system tray menu.
+While your ASIO app is running, select `Preferences` from the trgkASIO system tray menu.
 You can also open `trgkASIO Configurator` from the Start menu without launching an ASIO app.
 
 When you save your settings, trgkASIO immediately reopens the output devices.
@@ -70,15 +70,15 @@ Each one needs a device separate from the main output. If you use both, choose a
 
 <img src="imgs/settings_recording.png" alt="Settings for OBS recording and audio from other apps" width="500">
 
-The screenshot shows `Also play the same sound on` in red (1) and `Also play sound from other programs` in green (2).
+The screenshot shows `Additional outputs` in red (1) and `Mix in audio from other apps` in green (2).
 
 In this example, `Main output` is set to `Windows default output`, so game audio goes to the USB earphones selected as the default device in Windows.
 The built-in speakers provide a separate output for OBS to capture, and [VB-CABLE](https://vb-audio.com/Cable/) routes audio from other apps to trgkASIO.
 
 ### <a id="obs-recording"></a>1. Recording with OBS
 
-1. Click `Add` next to `Also play the same sound on` and select a pair of speakers you aren't using.
-2. Enable `Mute on start (output for OBS recording)`. The speakers stay silent, but OBS can still capture the audio.
+1. Click `Add` next to `Additional outputs` and select a pair of speakers you aren't using.
+2. Enable `Mute on startup (for OBS recording)`. The speakers stay silent, but OBS can still capture the audio.
 3. In OBS, add an `Audio Output Capture` source and select the same speakers.
 
    <img src="imgs/obs_settings.png" alt="Speakers chosen in OBS Audio Output Capture" width="500">
@@ -91,10 +91,10 @@ You'll then need a different device for section 2.
 
 ### <a id="other-programs"></a>2. Mixing in audio from other apps
 
-1. Enable `Also play sound from other programs`.
+1. Enable `Mix in audio from other apps`.
 2. Select `CABLE Input` from the list below. You can also use speakers that aren't assigned to the main output or used for recording.
-3. Enable `Make it the Windows default output while ASIO is in use`.
-4. If other apps are too loud, lower `Mixing volume`.
+3. Enable `Use this device as the Windows default output while ASIO is active`.
+4. If other apps are too loud, lower `Volume for other apps`.
 
 When you close your ASIO app, trgkASIO restores your previous default output device in Windows.
 If an app is set to use a specific device, it won't switch automatically. Set its audio output to the system default.
@@ -106,7 +106,7 @@ If an app is set to use a specific device, it won't switch automatically. Set it
 | Audio cuts out or sounds distorted | [Reset the output](#output-reset). If the problem persists, increase the buffer size. |
 | No audio | Increase the buffer size or try a different `Main output connection` setting. |
 | Audio plays briefly, then stops | Open an [issue](https://github.com/phu54321/trgkASIO/issues) and include the name of your ASIO app. |
-| The recording is silent | Check that your recording device is listed under `Also play the same sound on` and that [OBS is set to capture the same device](#obs-recording). |
+| The recording is silent | Check that your recording device is listed under `Additional outputs` and that [OBS is set to capture the same device](#obs-recording). |
 | Other apps are silent | Follow the steps for [mixing in audio from other apps](#other-programs). |
 
 ### <a id="output-reset"></a>Resetting the output
@@ -115,7 +115,7 @@ If audio cuts out or sounds distorted, you can reopen the output devices without
 Playback will pause briefly during the reset.
 
 - **From the system tray**, select `Reset output (reopen devices)` from the trgkASIO menu.
-- **To set up a hotkey**, click the `Reset hotkey` field in the settings window, press your preferred key combination, and save.
+- **To set up a hotkey**, click the `Output reset hotkey` field in the settings window, press your preferred key combination, and save.
   No hotkey is assigned by default. Once you've set one, you can reset the output without leaving your game.
 
 ### Device compatibility
