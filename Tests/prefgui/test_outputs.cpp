@@ -84,7 +84,7 @@ TEST_CASE("Extra outputs can be muted", "[prefgui]") {
             click(hPicker, IDOK);
         });
         REQUIRE(listItems(window.hWnd, IDC_EXTRA_OUTPUTS) ==
-                Devices{L"Extra 1 (not connected)", L"Extra 2 (not connected) (mute)"});
+                Devices{L"Extra 1 (not connected)", L"Extra 2 (not connected) (muted on startup)"});
         auto pref = window.save();
         REQUIRE(pref->deviceIdList == Devices{L"Main device", L"Extra 1", L"Extra 2"});
         REQUIRE(pref->mutedOutputs == Muted{L"Extra 2"});
