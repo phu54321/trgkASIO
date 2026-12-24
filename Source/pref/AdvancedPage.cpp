@@ -44,18 +44,8 @@ void AdvancedPage::build() {
     section.gap = 14;
     number.width = 48;
 
-    /// Language
-    layout().label(root, str(IDS_LANGUAGE), {});
-    auto hLanguage = layout().combo(root, IDC_LANGUAGE, close);
-    // In UiLanguage order. Each language is named in itself.
-    for (const auto &name: {str(IDS_LANGUAGE_AUTO), std::wstring(L"\uD55C\uAD6D\uC5B4"), std::wstring(L"English")}) {
-        SendMessageW(hLanguage, CB_ADDSTRING, 0, (LPARAM) name.c_str());
-    }
-    ComboBox_SetCurSel(hLanguage, (int) pref.language);
-    layout().note(root, str(IDS_LANGUAGE_NOTE), close);
-
     /// Channel count
-    layout().label(root, str(IDS_CHANNEL_COUNT), section);
+    layout().label(root, str(IDS_CHANNEL_COUNT), {});
     auto channelRow = layout().row(root, close);
     auto hChannels = layout().field(channelRow, IDC_CHANNEL_COUNT, WC_EDITW, ES_NUMBER | ES_AUTOHSCROLL, number);
     layout().label(channelRow, str(IDS_CHANNEL_COUNT_HINT), {});
@@ -90,8 +80,6 @@ void AdvancedPage::onCommand(int id, int code) {
 }
 
 std::wstring AdvancedPage::apply(UserPref *pref, HWND *hInvalid) {
-    pref->language = (UiLanguage) ComboBox_GetCurSel(item(IDC_LANGUAGE));
-
     BOOL success;
     auto channelCount = (int) GetDlgItemInt(hWnd(), IDC_CHANNEL_COUNT, &success, FALSE);
     if (!success || !isValidChannelCount(channelCount)) {

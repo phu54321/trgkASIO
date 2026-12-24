@@ -44,6 +44,20 @@ namespace {
         void build() override {
             SetWindowTextW(hWnd(), str(IDS_PREFERENCE_TITLE).c_str());
 
+            auto languageRow = layout().row(DialogLayout::kRoot, {});
+            layout().label(languageRow, str(IDS_LANGUAGE), {});
+            DialogLayout::Options fill, close;
+            fill.fill = true;
+            close.gap = 4;
+            auto hLanguage = layout().combo(languageRow, IDC_LANGUAGE, fill);
+            // In UiLanguage order. Each language is named in itself.
+            for (const auto &name: {str(IDS_LANGUAGE_AUTO), std::wstring(L"\uD55C\uAD6D\uC5B4"),
+                                    std::wstring(L"English")}) {
+                SendMessageW(hLanguage, CB_ADDSTRING, 0, (LPARAM) name.c_str());
+            }
+            ComboBox_SetCurSel(hLanguage, (int) _state.saved.language);
+            layout().note(DialogLayout::kRoot, str(IDS_LANGUAGE_NOTE), close);
+
             _hTab = layout().control(DialogLayout::kRoot, IDC_TAB, WC_TABCONTROLW, WS_TABSTOP | WS_CLIPSIBLINGS, {});
             for (auto id: {IDS_TAB_SOUND, IDS_TAB_ADVANCED}) {
                 auto text = str(id);
@@ -113,6 +127,7 @@ namespace {
 
         void save() {
             auto pref = std::make_shared<UserPref>(_state.saved);
+            pref->language = (UiLanguage) ComboBox_GetCurSel(item(IDC_LANGUAGE));
             for (int i = 0; i < (int) std::size(_pages); i++) {
                 HWND hInvalid = nullptr;
                 auto error = _pages[i]->apply(pref.get(), &hInvalid);

@@ -163,6 +163,14 @@ TEST_CASE("The language applies after saving", "[prefgui]") {
     {
         PrefWindow window(kSettings);
         REQUIRE(getWndText(window.hWnd) == L"trgkASIO Preferences");
+        auto language = GetDlgItem(window.hWnd, IDC_LANGUAGE);
+        REQUIRE(IsWindowVisible(language));
+        RECT comboRect{}, tabRect{};
+        GetWindowRect(language, &comboRect);
+        GetWindowRect(GetDlgItem(window.hWnd, IDC_TAB), &tabRect);
+        REQUIRE(comboRect.bottom <= tabRect.top);
+        showTab(window.hWnd, 1);
+        REQUIRE(IsWindowVisible(language));
         selectCombo(window.hWnd, IDC_LANGUAGE, (int) UiLanguage::Korean);
         REQUIRE(window.save()->language == UiLanguage::Korean);
         REQUIRE(getResourceString(g_hInstDLL, IDS_CANCEL) == L"\uCDE8\uC18C");

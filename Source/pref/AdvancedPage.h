@@ -22,7 +22,7 @@
 
 #include "PrefPage.h"
 
-/** Language, channel count and logging. */
+/** Channel count and logging. */
 class AdvancedPage : public PrefPage {
 public:
     using PrefPage::PrefPage;
