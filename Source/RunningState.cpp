@@ -340,6 +340,12 @@ void RunningState::threadProc(RunningState *state) {
 
             // Returns with `lock` held: false if the stream is stopping.
             auto waitOutputReady = [&] {
+                // TODO: ASIO SDK specifies that outputReady 'could' be missing
+                // depending on host implementation, but this hasn't been observed
+                // till now, for 2+ years. While this issue is purely hypothetical
+                // now, might wanna consider if such cases could be a problem, as
+                // missing outputReady can cause playback to stall entirely.
+
                 // Invariant: `lock` is held whenever this loop condition is evaluated.
                 while (!state->_isOutputReady && !state->_pollStop) {
                     lock.unlock();
