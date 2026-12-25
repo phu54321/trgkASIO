@@ -32,10 +32,14 @@
 #include "OutputGraph.h"
 #include "OutputResetter.h"
 #include "utils/AutoResetEvent.h"
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <thread>
+#include <vector>
 #include <tracy/Tracy.hpp>
+
+class PollClock;
 
 /**
  * Driver state between ASIO start() and stop().
@@ -69,6 +73,23 @@ private:
     void threadProc();
 
     /**
+     * Starts the main output, which must be open, if it hasn't been. Notifies
+     * the user if it can't start, or has stopped and is to be reopened.
+     */
+    void startMainOutput(const OutputGraph &graph);
+
+    /**
+     * Has the host fill a block, mixes it and pushes it to the outputs in
+     * `graph`, or drops it if null.
+     *
+     * With `sameBlock`, takes the block the host fills in this bufferSwitch, as
+     * soon as it signals outputReady. For a main output that paces the host,
+     * this saves a period over taking the one from the previous bufferSwitch.
+     * @return false if the stream is stopping
+     */
+    bool processBlock(OutputGraph *graph, bool sameBlock, PollClock &pollClock);
+
+    /**
      * Shows the stream format, and the main output latency once measured,
      * in the tray tooltip.
      */
@@ -88,6 +109,10 @@ private:
     // Used by the poll thread once it runs. Null while _resetter
     // replaces it, and after the stream stops.
     std::unique_ptr<OutputGraph> _graph;
+
+    // Used only by the poll thread.
+    std::vector<std::vector<int32_t>> _outputBuffer;
+    int64_t _currentOutputFrame = 0;
 };
 
 #endif //TRGKASIO_RUNNINGSTATE_H

@@ -43,7 +43,8 @@ using namespace std::chrono_literals;
 extern HINSTANCE g_hInstDLL;
 
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
-        : _config(config), _host(host), _resetter(_config, _wakeEvent, _msgWindow) {
+        : _config(config), _host(host), _resetter(_config, _wakeEvent, _msgWindow),
+          _outputBuffer(config.channelCount, std::vector<int32_t>(config.bufferSize)) {
     ZoneScoped;
 
     _graph = _resetter.openInitial();
@@ -92,33 +93,74 @@ void RunningState::signalOutputReady() {
     _hostSync.signalOutputReady();
 }
 
+void RunningState::startMainOutput(const OutputGraph &graph) {
+    auto &mainOutput = graph.mainOutput();
+    auto notify = [&](UINT titleID, UINT messageID) {
+        _msgWindow.showTrayNotification(
+                getResourceString(g_hInstDLL, titleID),
+                fmt::format(fmt::runtime(getResourceString(g_hInstDLL, messageID)),
+                            graph.mainDeviceName(), mainOutput->backendName()));
+    };
+    if (!mainOutput->startHostClock()) notify(IDS_NOTIFY_OFF_TITLE, IDS_NOTIFY_CANNOT_START);
+    if (mainOutput->needsReopen()) {
+        notify(IDS_NOTIFY_STOPPED_TITLE, IDS_NOTIFY_STOPPED);
+        _resetter.request();
+    }
+}
+
+bool RunningState::processBlock(OutputGraph *graph, bool sameBlock, PollClock &pollClock) {
+    ZoneScoped;
+    double hostTime = 0;
+    {
+        ZoneScopedN("[RunningState::processBlock] Polling ASIO data");
+        if (!sameBlock) {
+            if (!_hostSync.waitOutputReady()) return false;
+            hostTime = _host.readBuffer(_outputBuffer);
+        }
+        _hostSync.clearOutputReady();
+        pollClock.pollStarted();
+        _host.switchBuffer();
+        if (sameBlock) {
+            if (!_hostSync.waitOutputReady()) return false;
+            hostTime = _host.readBuffer(_outputBuffer);
+        }
+        hostToMixLevel(_outputBuffer);
+    }
+
+    // Add additional sources
+    if (graph) graph->renderSources(_currentOutputFrame, &_outputBuffer);
+
+    // TODO: add additional processing
+
+    mixToOutputLevel(_outputBuffer);
+
+    if (graph) {
+        ZoneScopedN("[RunningState::processBlock] Pushing outputs");
+        graph->pushSamples(_outputBuffer, hostTime);
+    }
+    _currentOutputFrame += _config.bufferSize;
+    return true;
+}
+
 void RunningState::threadProc() {
     ComInitializer comInitializer;
-
-    auto bufferSize = _config.bufferSize;
-
-    std::vector<std::vector<int32_t>> outputBuffer(_config.channelCount);
-    for (auto &buf: outputBuffer) {
-        buf.resize(_config.bufferSize);
-    }
 
     ProAudioThreadRegistration mmcss(L"[RunningState::threadProc]");
     ScopedTimerResolution timerResolution;
 
-    const double pollInterval = static_cast<double>(bufferSize) / _config.sampleRate;
+    const double pollInterval = static_cast<double>(_config.bufferSize) / _config.sampleRate;
     PollClock pollClock(accurateTime(), pollInterval);
 
     OutputLatency latency(_config.sampleRate, *mainlog);
     EventPerSecondCounter mainLoopCounter{L"[RunningState::threadProc] main loop", 10};
     EventPerSecondCounter pollInputCounter{L"[RunningState::threadProc] ASIO input polling", 10};
-    int64_t currentOutputFrame = 0;
 
     PollWait pollWait(_wakeEvent);
 
     while (true) {
         if (_resetter.applyIfDone(_graph)) {
             updateTrayTooltip(*_graph, std::nullopt);
-            latency.reset(currentOutputFrame);
+            latency.reset(_currentOutputFrame);
             pollClock.resetOutput();
         }
         // The host's blocks are dropped until the new graph arrives.
@@ -128,19 +170,7 @@ void RunningState::threadProc() {
         // The main output's events pace the host while it runs; the poll timer
         // stands in otherwise.
         std::shared_ptr<AudioOutput> mainOutput = graph ? graph->mainOutput() : nullptr;
-        if (mainOutput && !mainOutput->startHostClock()) {
-            _msgWindow.showTrayNotification(
-                    getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
-                    fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_CANNOT_START)),
-                                graph->mainDeviceName(), mainOutput->backendName()));
-        }
-        if (mainOutput && mainOutput->needsReopen()) {
-            _msgWindow.showTrayNotification(
-                    getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED_TITLE),
-                    fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED)),
-                                graph->mainDeviceName(), mainOutput->backendName()));
-            _resetter.request();
-        }
+        if (mainOutput) startMainOutput(*graph);
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
         if (!hostClock) pollClock.resetOutput();
 
@@ -157,48 +187,11 @@ void RunningState::threadProc() {
             }
         }
 
-        // Timer event
         if (_hostSync.stopRequested()) break;
-        else if (pollClock.shouldPoll()) {
-            ZoneScopedN("[RunningState::threadProc] _shouldPoll");
+        if (pollClock.shouldPoll()) {
             pollInputCounter.tick();
-
-            // A main output that paces the host takes the block the host fills
-            // in this bufferSwitch, as soon as it signals outputReady, which saves
-            // a period over taking the one from the previous bufferSwitch.
-            bool sameBlock = hostClock != nullptr;
-            double hostTime = 0;
-            {
-                ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
-                if (!sameBlock) {
-                    if (!_hostSync.waitOutputReady()) break;
-                    hostTime = _host.readBuffer(outputBuffer);
-                }
-                _hostSync.clearOutputReady();
-                pollClock.pollStarted();
-                _host.switchBuffer();
-                if (sameBlock) {
-                    if (!_hostSync.waitOutputReady()) break;
-                    hostTime = _host.readBuffer(outputBuffer);
-                }
-                hostToMixLevel(outputBuffer);
-            }
-
-            // Add additional sources
-            if (graph) graph->renderSources(currentOutputFrame, &outputBuffer);
-
-            // TODO: add additional processing
-
-            mixToOutputLevel(outputBuffer);
-
-            // Output
-            {
-                ZoneScopedN("[RunningState::threadProc] _shouldPoll - Pushing outputs");
-                if (graph) graph->pushSamples(outputBuffer, hostTime);
-            }
-            currentOutputFrame += bufferSize;
-
-            if (mainOutput) latency.logBufferLatency(*mainOutput, currentOutputFrame);
+            if (!processBlock(graph, hostClock != nullptr, pollClock)) break;
+            if (mainOutput) latency.logBufferLatency(*mainOutput, _currentOutputFrame);
         }
 
         if (!hostClock) {
