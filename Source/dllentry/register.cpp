@@ -17,7 +17,7 @@
 //
 
 #include "lib/WinReg.hpp"
-#include "TrgkASIO.h"
+#include "asio/TrgkASIO.h"
 #include "utils/homeDirFilePath.h"
 #include "utils/AppException.h"
 #include <Windows.h>

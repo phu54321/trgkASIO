@@ -17,7 +17,7 @@
 //
 
 #include "catch.hpp"
-#include "TrgkASIO.h"
+#include "asio/TrgkASIO.h"
 
 TEST_CASE("Clock source queries respect the caller's array size", "[clocks]") {
     HRESULT hr = S_OK;

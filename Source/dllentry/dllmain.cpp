@@ -17,7 +17,7 @@
 //
 
 #include "COMBaseClasses.h"
-#include "TrgkASIO.h"
+#include "asio/TrgkASIO.h"
 
 static CFactoryTemplate s_Templates[1] = {
         {L"TrgkASIO", &CLSID_TRGKASIO_DRIVER, TrgkASIO::CreateInstance}};

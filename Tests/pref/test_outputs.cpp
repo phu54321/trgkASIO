@@ -18,7 +18,7 @@
 
 #include "catch.hpp"
 #include "SettingsFile.h"
-#include "TrgkASIOImpl.h"
+#include "asio/TrgkASIOImpl.h"
 #include "pref/UserPref.h"
 
 using preftest::SettingsFile;

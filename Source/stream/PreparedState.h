@@ -31,7 +31,7 @@
 #include "asio.h"
 #include "audioOutputs/AudioOutput.h"
 #include "wasapi/WASAPIUtils.h"
-#include "TrgkASIOImpl.h"
+#include "asio/TrgkASIOImpl.h"
 #include "AsioHost.h"
 
 class RunningState;

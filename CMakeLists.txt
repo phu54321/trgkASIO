@@ -82,8 +82,8 @@ add_library(trgkASIOCore STATIC
         Source/pref/UserPref.cpp
         Source/ui/settings/UserPrefGUI.cpp
 
-        Source/TrgkASIO.cpp
-        Source/TrgkASIOImpl.cpp
+        Source/asio/TrgkASIO.cpp
+        Source/asio/TrgkASIOImpl.cpp
 
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioInputs/wasapiOutputLoopback/OutputRedirect.cpp
