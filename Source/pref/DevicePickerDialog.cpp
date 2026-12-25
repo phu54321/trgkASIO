@@ -18,8 +18,8 @@
 
 
 #include "DevicePickerDialog.h"
-#include "../res/resource.h"
-#include "../ui/LayoutDialog.h"
+#include "res/resource.h"
+#include "ui/LayoutDialog.h"
 #include <windowsx.h>
 
 namespace {

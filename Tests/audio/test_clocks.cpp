@@ -16,7 +16,7 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "../catch.hpp"
+#include "catch.hpp"
 #include "TrgkASIO.h"
 
 TEST_CASE("Clock source queries respect the caller's array size", "[clocks]") {

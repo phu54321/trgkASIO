@@ -20,7 +20,7 @@
 #define TRGKASIO_KSHALFSTREAM_H
 
 #include "KsHeaders.h"
-#include "../Direct/HalfStream.h"
+#include "audioOutputs/Direct/HalfStream.h"
 #include <string>
 
 /** A HalfStream on a kernel streaming render pin. failedStep() names the KS request that failed. */

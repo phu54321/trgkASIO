@@ -19,11 +19,11 @@
 
 
 #include "UserPref.h"
-#include "../utils/atomicSave.h"
-#include "../lib/json.hpp"
-#include "../utils/utf8convert.h"
-#include "../utils/homeDirFilePath.h"
-#include "../logging/logger.h"
+#include "utils/atomicSave.h"
+#include "lib/json.hpp"
+#include "utils/utf8convert.h"
+#include "utils/homeDirFilePath.h"
+#include "logging/logger.h"
 #include <spdlog/spdlog.h>
 #include <cstdio>
 #include <memory>

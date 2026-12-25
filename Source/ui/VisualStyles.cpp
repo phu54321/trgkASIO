@@ -18,7 +18,7 @@
 
 
 #include "VisualStyles.h"
-#include "../res/resource.h"
+#include "res/resource.h"
 
 VisualStylesRAII::VisualStylesRAII(HINSTANCE hInstance) {
     ACTCTXW info = {sizeof(info)};

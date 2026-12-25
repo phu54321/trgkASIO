@@ -25,8 +25,8 @@
 #include <optional>
 #include <string>
 
-#include "../AudioOutput.h"
-#include "../OutputRing.h"
+#include "audioOutputs/AudioOutput.h"
+#include "audioOutputs/OutputRing.h"
 
 /**
  * Exclusive output buffered as two halves of one ASIO buffer each (see

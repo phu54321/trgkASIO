@@ -16,7 +16,7 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "../catch.hpp"
+#include "catch.hpp"
 #include "stream/MixLevel.h"
 #include <cstdint>
 #include <limits>

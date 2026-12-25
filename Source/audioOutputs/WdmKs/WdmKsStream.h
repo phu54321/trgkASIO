@@ -21,8 +21,8 @@
 
 #include <memory>
 #include <mmdeviceapi.h>
-#include "../Direct/HalfStream.h"
-#include "../../pref/UserPref.h"
+#include "audioOutputs/Direct/HalfStream.h"
+#include "pref/UserPref.h"
 
 enum class KsTransport {
     // The device reads the buffer in place.

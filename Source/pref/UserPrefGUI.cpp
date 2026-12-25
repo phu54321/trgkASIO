@@ -21,14 +21,14 @@
 #include "AdvancedPage.h"
 #include "SoundPage.h"
 
-#include "../utils/AppException.h"
-#include "../utils/homeDirFilePath.h"
-#include "../logging/logger.h"
-#include "../utils/utf8convert.h"
-#include "../utils/w32StringGetter.h"
+#include "utils/AppException.h"
+#include "utils/homeDirFilePath.h"
+#include "logging/logger.h"
+#include "utils/utf8convert.h"
+#include "utils/w32StringGetter.h"
 
-#include "../res/resource.h"
-#include "../ui/MessageWindow.h"
+#include "res/resource.h"
+#include "ui/MessageWindow.h"
 
 #include <spdlog/fmt/xchar.h>
 #include <windowsx.h>

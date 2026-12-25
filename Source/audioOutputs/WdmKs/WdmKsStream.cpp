@@ -22,11 +22,11 @@
 #include "WaveRTStream.h"
 #include <Audioclient.h>
 
-#include "../WASAPIOutput/createOutputIAudioClient.h"
-#include "../../utils/AppException.h"
-#include "../../wasapi/WASAPIUtils.h"
-#include "../../logging/logger.h"
-#include "../../utils/utf8convert.h"
+#include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
+#include "utils/AppException.h"
+#include "wasapi/WASAPIUtils.h"
+#include "logging/logger.h"
+#include "utils/utf8convert.h"
 
 namespace {
     // Opening the device in WASAPI exclusive mode makes the audio engine close

@@ -28,8 +28,8 @@
 #include <optional>
 #include <Windows.h>
 #include <spdlog/spdlog.h>
-#include "../ui/Hotkey.h"
-#include "../utils/w32StringGetter.h"
+#include "ui/Hotkey.h"
+#include "utils/w32StringGetter.h"
 
 // Valid range for UserPref::channelCount. The upper bound keeps the WASAPI
 // channel mask `(1 << channelCount) - 1` well-defined and matches 7.1 layouts.

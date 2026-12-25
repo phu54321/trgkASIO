@@ -17,8 +17,8 @@
 
 
 #include "logger.h"
-#include "../utils/homeDirFilePath.h"
-#include "../pref/UserPref.h"
+#include "utils/homeDirFilePath.h"
+#include "pref/UserPref.h"
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/msvc_sink.h"
 #include "BackgroundLogSink.h"

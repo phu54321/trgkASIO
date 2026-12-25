@@ -20,8 +20,8 @@
 #ifndef TRGKASIO_PREFPAGE_H
 #define TRGKASIO_PREFPAGE_H
 
-#include "../res/resource.h"
-#include "../ui/LayoutDialog.h"
+#include "res/resource.h"
+#include "ui/LayoutDialog.h"
 #include "DeviceList.h"
 #include "UserPref.h"
 

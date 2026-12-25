@@ -19,9 +19,9 @@
 #include "DirectOutput.h"
 #include <cstring>
 
-#include "../../utils/accurateTime.h"
-#include "../../logging/logger.h"
-#include "../../utils/utf8convert.h"
+#include "utils/accurateTime.h"
+#include "logging/logger.h"
+#include "utils/utf8convert.h"
 #include "tracy/Tracy.hpp"
 
 DirectOutput::DirectOutput(std::wstring deviceId, std::unique_ptr<HalfStream> stream, int channelCount,

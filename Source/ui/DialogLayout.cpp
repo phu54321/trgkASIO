@@ -18,13 +18,13 @@
 
 
 #include "DialogLayout.h"
-#include "../utils/w32StringGetter.h"
+#include "utils/w32StringGetter.h"
 #include <algorithm>
 #include <windowsx.h>
 #include <CommCtrl.h>
 
 #define LAY_IMPLEMENTATION
-#include "../lib/layout/layout.h"
+#include "lib/layout/layout.h"
 
 // The per-DPI functions need Windows 10 1607, so they are resolved at runtime.
 template<typename Fn>

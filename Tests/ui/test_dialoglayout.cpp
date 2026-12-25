@@ -17,7 +17,7 @@
 //
 
 
-#include "../catch.hpp"
+#include "catch.hpp"
 #include "ui/DialogLayout.h"
 #include <CommCtrl.h>
 

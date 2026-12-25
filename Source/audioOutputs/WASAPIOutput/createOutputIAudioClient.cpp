@@ -18,15 +18,15 @@
 
 
 #include "createOutputIAudioClient.h"
-#include "../../utils/raiiUtils.h"
-#include "../../wasapi/WASAPIUtils.h"
+#include "utils/raiiUtils.h"
+#include "wasapi/WASAPIUtils.h"
 #include "spdlog/spdlog.h"
-#include "../../logging/logger.h"
+#include "logging/logger.h"
 #include <mmdeviceapi.h>
 #include <Audioclient.h>
 #include <vector>
 #include "tracy/Tracy.hpp"
-#include "../../pref/UserPref.h"
+#include "pref/UserPref.h"
 
 static void dumpErrorWaveFormatEx(const char *varname, const WAVEFORMATEX &pWaveFormat) {
     mainlog->debug("    : {}.wFormatTag: {}", varname, pWaveFormat.wFormatTag);

@@ -23,7 +23,7 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include "../utils/homeDirFilePath.h"
+#include "utils/homeDirFilePath.h"
 #include "Hotkey.h"
 
 class MessageWindowImpl;

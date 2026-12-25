@@ -5,8 +5,8 @@
 
 #include "volumeRAII.h"
 #include "WASAPIUtils.h"
-#include "../utils/raiiUtils.h"
-#include "../logging/logger.h"
+#include "utils/raiiUtils.h"
+#include "logging/logger.h"
 #include <atomic>
 
 namespace {

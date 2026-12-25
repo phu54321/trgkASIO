@@ -23,12 +23,12 @@
 #include <mmdeviceapi.h>
 #include <mutex>
 
-#include "../../utils/AppException.h"
-#include "../../logging/EventPerSecondCounter.h"
-#include "../../wasapi/WASAPIUtils.h"
-#include "../../logging/logger.h"
-#include "../../utils/raiiUtils.h"
-#include "../AudioOutput.h"
+#include "utils/AppException.h"
+#include "logging/EventPerSecondCounter.h"
+#include "wasapi/WASAPIUtils.h"
+#include "logging/logger.h"
+#include "utils/raiiUtils.h"
+#include "audioOutputs/AudioOutput.h"
 #include "WASAPIOutputEvent.h"
 #include "createOutputIAudioClient.h"
 #include "spdlog/spdlog.h"

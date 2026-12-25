@@ -18,7 +18,7 @@
 
 #include "ResourceLoad.h"
 #include "resource.h"
-#include "../logging/logger.h"
+#include "logging/logger.h"
 
 // Code from https://learn.microsoft.com/en-us/windows/win32/menurc/using-resources
 

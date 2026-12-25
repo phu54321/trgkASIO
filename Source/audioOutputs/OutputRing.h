@@ -25,7 +25,7 @@
 #include <optional>
 #include <vector>
 
-#include "../utils/RingBuffer.h"
+#include "utils/RingBuffer.h"
 
 /**
  * The ring buffer between the poll thread, which pushes the host's blocks,

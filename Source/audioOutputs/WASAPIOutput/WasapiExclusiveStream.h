@@ -23,8 +23,8 @@
 #include <vector>
 #include <mmdeviceapi.h>
 #include <Audioclient.h>
-#include "../Direct/HalfStream.h"
-#include "../../pref/UserPref.h"
+#include "audioOutputs/Direct/HalfStream.h"
+#include "pref/UserPref.h"
 
 /**
  * WASAPI exclusive mode, event driven, with a period of one half. WASAPI

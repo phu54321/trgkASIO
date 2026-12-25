@@ -19,9 +19,9 @@
 
 #include "LayoutDialog.h"
 #include "VisualStyles.h"
-#include "../utils/dpiRaii.h"
-#include "../utils/w32StringGetter.h"
-#include "../res/resource.h"
+#include "utils/dpiRaii.h"
+#include "utils/w32StringGetter.h"
+#include "res/resource.h"
 #include <algorithm>
 #include <uxtheme.h>
 

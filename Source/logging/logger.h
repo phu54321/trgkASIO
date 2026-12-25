@@ -3,8 +3,8 @@
 #include <spdlog/spdlog.h>
 #include <filesystem>
 #include <memory>
-#include "../utils/accurateTime.h"
-#include "../utils/AppException.h"
+#include "utils/accurateTime.h"
+#include "utils/AppException.h"
 
 extern std::unique_ptr<spdlog::logger> mainlog;
 

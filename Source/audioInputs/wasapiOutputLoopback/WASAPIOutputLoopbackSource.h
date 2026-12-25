@@ -26,10 +26,10 @@
 #include <Audioclient.h>
 #include <mutex>
 #include <functional>
-#include "../AudioSource.h"
-#include "../../wasapi/WASAPIUtils.h"
-#include "../../utils/RingBuffer.h"
-#include "../../lib/r8brain_free_src/CDSPResampler.h"
+#include "audioInputs/AudioSource.h"
+#include "wasapi/WASAPIUtils.h"
+#include "utils/RingBuffer.h"
+#include "lib/r8brain_free_src/CDSPResampler.h"
 #include <string>
 #include <atomic>
 #include <memory>

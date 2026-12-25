@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include "../../wasapi/WASAPIUtils.h"
+#include "wasapi/WASAPIUtils.h"
 #include <atomic>
 #include <functional>
 #include <thread>

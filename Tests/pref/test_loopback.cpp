@@ -16,7 +16,7 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "../catch.hpp"
+#include "catch.hpp"
 #include "SettingsFile.h"
 #include "pref/UserPref.h"
 #include "utils/AppException.h"

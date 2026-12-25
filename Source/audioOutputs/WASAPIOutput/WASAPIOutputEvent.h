@@ -33,12 +33,12 @@
 #include <functional>
 #include <thread>
 
-#include "../AudioOutput.h"
+#include "audioOutputs/AudioOutput.h"
 #include "tracy/Tracy.hpp"
-#include "../OutputRing.h"
+#include "audioOutputs/OutputRing.h"
 #include "createOutputIAudioClient.h"
-#include "../../utils/SynchronizedClock.h"
-#include "../../wasapi/volumeRAII.h"
+#include "utils/SynchronizedClock.h"
+#include "wasapi/volumeRAII.h"
 
 class WASAPIOutputEvent : public AudioOutput {
 public:

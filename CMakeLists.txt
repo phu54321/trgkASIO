@@ -140,6 +140,7 @@ add_executable(test_main
         Tests/logging/test_logger.cpp
         Tests/test_main.cpp
         )
+target_include_directories(test_main PRIVATE Tests)
 target_link_libraries(test_main PRIVATE trgkASIOCore)
 
 # Drives the real settings window, with the settings file in a temporary folder.
@@ -151,6 +152,7 @@ add_executable(test_prefgui
         Tests/prefgui/test_tray.cpp
         Source/res/resource.rc
         )
+target_include_directories(test_prefgui PRIVATE Tests)
 target_link_libraries(test_prefgui PRIVATE trgkASIOCore)
 
 # gui testing
@@ -179,6 +181,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
 
             Source/wasapi/WASAPIUtils.cpp
     )
+    target_include_directories(Configurator PRIVATE Source)
     target_link_libraries(Configurator PRIVATE spdlog::spdlog_header_only comctl32.lib uxtheme.lib imm32.lib)
     target_compile_definitions(Configurator PUBLIC
             UNICODE

@@ -16,10 +16,10 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "../lib/WinReg.hpp"
-#include "../TrgkASIO.h"
-#include "../utils/homeDirFilePath.h"
-#include "../utils/AppException.h"
+#include "lib/WinReg.hpp"
+#include "TrgkASIO.h"
+#include "utils/homeDirFilePath.h"
+#include "utils/AppException.h"
 #include <Windows.h>
 #include <tchar.h>
 #include <spdlog/fmt/fmt.h>

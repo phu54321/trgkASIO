@@ -25,7 +25,7 @@
 #define CATCH_CONFIG_RUNNER
 #define CATCH_CONFIG_EXTERNAL_INTERFACES
 
-#include "../catch.hpp"
+#include "catch.hpp"
 #include "PrefWindow.h"
 #include "utils/homeDirFilePath.h"
 #include "logging/logger.h"

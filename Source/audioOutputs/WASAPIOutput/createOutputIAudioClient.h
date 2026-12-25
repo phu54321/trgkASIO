@@ -23,7 +23,7 @@
 #include <memory>
 #include <mmdeviceapi.h>
 #include <Audioclient.h>
-#include "../../pref/UserPref.h"
+#include "pref/UserPref.h"
 
 const int BUFFER_SIZE_REQUEST_USEDEFAULT = -1;
 

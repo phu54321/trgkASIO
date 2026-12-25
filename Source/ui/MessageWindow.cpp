@@ -23,18 +23,18 @@
 #include <shellapi.h>
 #include <tuple>
 #include "MessageWindow.h"
-#include "../logging/logger.h"
-#include "../utils/AppException.h"
-#include "../res/resource.h"
+#include "logging/logger.h"
+#include "utils/AppException.h"
+#include "res/resource.h"
 #include "TrayHandler.h"
 #include <tracy/Tracy.hpp>
-#include "../version.h"
-#include "../res/ResourceLoad.h"
-#include "../pref/UserPrefGUI.h"
-#include "../utils/w32StringGetter.h"
-#include "../utils/dpiRaii.h"
+#include "version.h"
+#include "res/ResourceLoad.h"
+#include "pref/UserPrefGUI.h"
+#include "utils/w32StringGetter.h"
+#include "utils/dpiRaii.h"
 #include "HotkeyBox.h"
-#include "../utils/raiiUtils.h"
+#include "utils/raiiUtils.h"
 
 extern HINSTANCE g_hInstDLL;
 

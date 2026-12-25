@@ -23,8 +23,8 @@
 #include <Audioclient.h>
 #include "WASAPIOutputLoopbackSource.h"
 #include "CapturePacket.h"
-#include "../../logging/logger.h"
-#include "../../utils/raiiUtils.h"
+#include "logging/logger.h"
+#include "utils/raiiUtils.h"
 #include <tracy/Tracy.hpp>
 #include <algorithm>
 
