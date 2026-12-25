@@ -71,8 +71,8 @@ add_library(trgkASIOCore STATIC
         Source/ui/Hotkey.cpp
         Source/ui/HotkeyBox.cpp
         Source/ui/LayoutDialog.cpp
-        Source/ui/MessageWindow.cpp
-        Source/ui/TrayHandler.cpp
+        Source/ui/tray/MessageWindow.cpp
+        Source/ui/tray/TrayHandler.cpp
         Source/ui/VisualStyles.cpp
 
         Source/ui/settings/AdvancedPage.cpp

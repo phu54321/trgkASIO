@@ -33,7 +33,7 @@
 #include "ui/settings/UserPrefGUI.h"
 #include "utils/w32StringGetter.h"
 #include "utils/dpiRaii.h"
-#include "HotkeyBox.h"
+#include "ui/HotkeyBox.h"
 #include "utils/raiiUtils.h"
 
 extern HINSTANCE g_hInstDLL;

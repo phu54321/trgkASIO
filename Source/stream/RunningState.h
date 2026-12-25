@@ -28,7 +28,7 @@
 #include "AsioHost.h"
 #include "pref/UserPref.h"
 #include "wasapi/WASAPIUtils.h"
-#include "ui/MessageWindow.h"
+#include "ui/tray/MessageWindow.h"
 #include "OutputGraph.h"
 #include "utils/SynchronizedClock.h"
 #include <atomic>

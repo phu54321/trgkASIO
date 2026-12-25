@@ -24,7 +24,7 @@
 #include <map>
 #include <memory>
 #include "utils/homeDirFilePath.h"
-#include "Hotkey.h"
+#include "ui/Hotkey.h"
 
 class MessageWindowImpl;
 
