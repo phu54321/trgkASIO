@@ -81,6 +81,7 @@ add_library(trgkASIOCore STATIC
 
         Source/stream/MixLevel.cpp
         Source/stream/OutputGraph.cpp
+        Source/stream/PollClock.cpp
         Source/stream/PreparedState.cpp
         Source/stream/RunningState.cpp
 
@@ -135,6 +136,7 @@ add_dependencies(BuildAll trgkASIO)
 add_executable(test_main
         Source/dllentry/COMBaseClasses.cpp
         Tests/audio/test_clocks.cpp
+        Tests/audio/test_pollclock.cpp
         Tests/audio/test_preparedstate.cpp
         Tests/audio/test_loopback.cpp
         Tests/audio/test_mixlevel.cpp

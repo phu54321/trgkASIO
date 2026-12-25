@@ -22,6 +22,7 @@
 
 #include "RunningState.h"
 #include "MixLevel.h"
+#include "PollClock.h"
 #include "logging/logger.h"
 #include "utils/intervalBlock.h"
 #include "utils/ProAudioThreadRegistration.h"
@@ -48,14 +49,6 @@ extern HINSTANCE g_hInstDLL;
 namespace {
     // How often the tray tooltip shows the main output's latency.
     constexpr double kLatencyUpdateSec = 1;
-    // A main output event this late past its period hands the host's callbacks to
-    // the poll timer until the events come back. Well past the events' jitter of
-    // a few milliseconds; with small buffers, well within the ~25ms without
-    // callbacks after which beatoraja closed its stream.
-    constexpr double kHostClockLateSec = 0.008;
-    // The poll timer makes up for this much missed time at most. After the PC
-    // sleeps, it would otherwise call the host at full speed for all that time.
-    constexpr double kMaxCatchUpSec = 0.1;
 
     /**
      * Loads the settings file, keeping `channelCount` whatever the file says.
@@ -192,9 +185,8 @@ void RunningState::threadProc(RunningState *state) {
     ProAudioThreadRegistration mmcss(L"[RunningState::threadProc]");
     ScopedTimerResolution timerResolution;
 
-    double lastPollTime = accurateTime();
-    const double pollInterval = (double) state->_config.bufferSize / state->_config.sampleRate;
-    bool shouldPoll = true;
+    const double pollInterval = static_cast<double>(bufferSize) / state->_config.sampleRate;
+    PollClock pollClock(accurateTime(), pollInterval);
 
     IntervalBlock latencyUpdateBlock(kLatencyUpdateSec);
     std::optional<double> latencyMean;
@@ -215,8 +207,6 @@ void RunningState::threadProc(RunningState *state) {
 
     // Frames pushed before the main output was (re)opened. Its played count starts from 0.
     int64_t mainOutputBaseFrame = 0;
-    // The main output drives the host's callbacks, but its events stopped coming.
-    bool hostClockStalled = false;
 
     while (true) {
         if (state->_resetThread.joinable() && state->_resetDone) {
@@ -225,7 +215,7 @@ void RunningState::threadProc(RunningState *state) {
             mainOutputBaseFrame = currentOutputFrame;
             latencyMean.reset();
             latencyMaxSinceLog = 0;
-            hostClockStalled = false;
+            pollClock.resetOutput();
         }
         if (!state->_resetThread.joinable() && state->_hardResetRequested.exchange(false)) {
             // Reopening the devices takes up to hundreds of milliseconds, and some
@@ -258,7 +248,7 @@ void RunningState::threadProc(RunningState *state) {
             state->requestHardReset();
         }
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
-        if (!hostClock) hostClockStalled = false;
+        if (!hostClock) pollClock.resetOutput();
 
         if (latencyUpdateBlock.due() && mainOutput) {
             if (auto buffered = mainOutput->takeBufferedBeforeLoad()) {
@@ -281,38 +271,28 @@ void RunningState::threadProc(RunningState *state) {
         mainLoopCounter.tick();
 
         std::unique_lock lock(state->_clockStateLock);
-        if (!shouldPoll && !state->_pollStop) {
+        if (!pollClock.shouldPoll() && !state->_pollStop) {
             lock.unlock();
             if (hostClock) {
                 // Some hosts close the stream when their callbacks stop, so the
                 // timer calls the host while the events are missing.
-                double deadline = lastPollTime + pollInterval + (hostClockStalled ? 0 : kHostClockLateSec);
+                const double deadline = pollClock.outputDeadline();
                 auto waitMs = (DWORD) std::clamp(std::ceil((deadline - accurateTime()) * 1000), 0.0, 1000.0);
                 // Other outputs signal _wakeEvent too, which only wakes the loop.
                 HANDLE handles[2] = {hostClock, state->_wakeEvent.handle()};
                 if (WaitForMultipleObjects(2, handles, FALSE, waitMs) == WAIT_OBJECT_0) {
-                    if (hostClockStalled) {
+                    if (pollClock.stalled())
                         mainlog->info("[RunningState::threadProc] Main output events are back");
-                        hostClockStalled = false;
-                    }
-                    shouldPoll = mainOutput->hostClockTick();
-                    lastPollTime = accurateTime();
-                } else if (double now = accurateTime(); now >= deadline) {
-                    if (!hostClockStalled) {
-                        mainlog->warn("[RunningState::threadProc] No main output event for {:.1f}ms, "
-                                      "calling the host on the timer", (now - lastPollTime) * 1000);
-                        hostClockStalled = true;
-                        // Without catching up on the time already waited.
-                        lastPollTime = now;
-                    } else {
-                        lastPollTime = std::max(lastPollTime + pollInterval, now - kMaxCatchUpSec);
-                    }
-                    shouldPoll = true;
+                    const bool needsCallback = mainOutput->hostClockTick();
+                    pollClock.outputEvent(accurateTime(), needsCallback);
+                } else if (double silence = pollClock.checkOutputTimeout(accurateTime()); silence > 0) {
+                    mainlog->warn("[RunningState::threadProc] No main output event for {:.1f}ms, "
+                                  "calling the host on the timer", silence * 1000);
                 }
             } else {
                 // Relative due time in 100ns units; zero would mean an absolute time.
                 LARGE_INTEGER due;
-                due.QuadPart = -(LONGLONG) ((lastPollTime + pollInterval - accurateTime()) * 1e7);
+                due.QuadPart = -(LONGLONG) ((pollClock.nextPollTime() - accurateTime()) * 1e7);
                 if (due.QuadPart >= 0) {
                     // The deadline has passed.
                 } else if (pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE)) {
@@ -327,7 +307,7 @@ void RunningState::threadProc(RunningState *state) {
 
         // Timer event
         if (state->_pollStop) break;
-        else if (shouldPoll) {
+        else if (pollClock.shouldPoll()) {
             ZoneScopedN("[RunningState::threadProc] _shouldPoll");
             pollInputCounter.tick();
 
@@ -360,7 +340,7 @@ void RunningState::threadProc(RunningState *state) {
                     hostTime = state->_host.readBuffer(outputBuffer);
                 }
                 state->_isOutputReady = false;
-                shouldPoll = false;
+                pollClock.pollStarted();
                 lock.unlock();
                 state->_host.switchBuffer();
                 if (sameBlock) {
@@ -392,18 +372,12 @@ void RunningState::threadProc(RunningState *state) {
             }
         }
 
-        // Timekeeping for the poll clock
         if (!hostClock) {
-            auto currentTime = accurateTime();
-            auto targetTime = lastPollTime + pollInterval;
+            const double now = accurateTime();
             mainlog->trace("checkPollTimer: current {:.6f} last {:.6f} interval {:.6f}",
-                           currentTime, lastPollTime, pollInterval);
-
-            if (currentTime >= targetTime) {
-                lastPollTime = std::max(lastPollTime + pollInterval, currentTime - kMaxCatchUpSec);
-                mainlog->trace("shouldPoll = true");
-                shouldPoll = true;
-            }
+                           now, pollClock.lastPollTime(), pollInterval);
+            pollClock.checkTimer(now);
+            if (pollClock.shouldPoll()) mainlog->trace("shouldPoll = true");
         }
         Sleep(0);
     }
