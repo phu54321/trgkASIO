@@ -23,6 +23,7 @@
 #include "RunningState.h"
 #include "MixLevel.h"
 #include "PollClock.h"
+#include "PollWait.h"
 #include "logging/logger.h"
 #include "utils/intervalBlock.h"
 #include "utils/ProAudioThreadRegistration.h"
@@ -30,7 +31,6 @@
 #include "logging/EventPerSecondCounter.h"
 #include <spdlog/spdlog.h>
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 #include "audioOutputs/OutputRing.h"
@@ -197,13 +197,7 @@ void RunningState::threadProc() {
     EventPerSecondCounter pollInputCounter{L"[RunningState::threadProc] ASIO input polling", 10};
     int64_t currentOutputFrame = 0;
 
-    // Wakes the loop at the poll deadline itself rather than on the next 1ms tick.
-    auto pollTimer = make_autoclose(CreateWaitableTimerExW(
-            nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS));
-    if (!pollTimer) {
-        mainlog->warn("[RunningState::threadProc] High resolution timer unavailable ({}), "
-                      "waking every 1ms", GetLastError());
-    }
+    PollWait pollWait(_wakeEvent);
 
     // Frames pushed before the main output was (re)opened. Its played count starts from 0.
     int64_t mainOutputBaseFrame = 0;
@@ -274,33 +268,9 @@ void RunningState::threadProc() {
         if (!pollClock.shouldPoll() && !_pollStop) {
             lock.unlock();
             if (hostClock) {
-                // Some hosts close the stream when their callbacks stop, so the
-                // timer calls the host while the events are missing.
-                const double deadline = pollClock.outputDeadline();
-                auto waitMs = (DWORD) std::clamp(std::ceil((deadline - accurateTime()) * 1000), 0.0, 1000.0);
-                // Other outputs signal _wakeEvent too, which only wakes the loop.
-                HANDLE handles[2] = {hostClock, _wakeEvent.handle()};
-                if (WaitForMultipleObjects(2, handles, FALSE, waitMs) == WAIT_OBJECT_0) {
-                    if (pollClock.stalled())
-                        mainlog->info("[RunningState::threadProc] Main output events are back");
-                    const bool needsCallback = mainOutput->hostClockTick();
-                    pollClock.outputEvent(accurateTime(), needsCallback);
-                } else if (double silence = pollClock.checkOutputTimeout(accurateTime()); silence > 0) {
-                    mainlog->warn("[RunningState::threadProc] No main output event for {:.1f}ms, "
-                                  "calling the host on the timer", silence * 1000);
-                }
+                pollWait.waitForOutputEvent(pollClock, *mainOutput, hostClock);
             } else {
-                // Relative due time in 100ns units; zero would mean an absolute time.
-                LARGE_INTEGER due;
-                due.QuadPart = -(LONGLONG) ((pollClock.nextPollTime() - accurateTime()) * 1e7);
-                if (due.QuadPart >= 0) {
-                    // The deadline has passed.
-                } else if (pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE)) {
-                    HANDLE handles[2] = {_wakeEvent.handle(), pollTimer.get()};
-                    WaitForMultipleObjects(2, handles, FALSE, INFINITE);
-                } else {
-                    _wakeEvent.wait_for(1);
-                }
+                pollWait.waitForTimer(pollClock);
             }
             lock.lock();
         }
