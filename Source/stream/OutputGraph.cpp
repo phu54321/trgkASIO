@@ -191,51 +191,54 @@ void OutputGraph::openOtherOutputs() {
 }
 
 void OutputGraph::openSources() {
-    if (!_pref->loopback.inputDevice.empty()) {
-        auto pDevices = getIMMDeviceList();
-        for (auto &pDevice: pDevices) {
-            auto pDeviceId = getDeviceId(pDevice);
-            auto pDeviceFriendlyName = getDeviceFriendlyName(pDevice);
-            if (pDeviceId == _pref->loopback.inputDevice ||
-                pDeviceFriendlyName == _pref->loopback.inputDevice) {
-                if (pDeviceId == getDeviceId(_mainDevice)) {
-                    // The main output takes the device from other programs, and redirecting
-                    // would mute it.
-                    mainlog->warn(L"[OutputGraph] {} is also the main output. Leaving the loopback input off.",
-                                  pDeviceId);
-                    _msgWindow.showTrayNotification(
-                            getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF_TITLE),
-                            fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF)),
-                                        pDeviceFriendlyName));
-                    break;
-                }
-                try {
-                    mainlog->info(L"Initializing WASAPIOutputLoopbackSource with {}", pDeviceId);
-                    // Without the main output, redirecting would silence every other program.
-                    bool redirect = _pref->loopback.redirectDefaultOutput && _mainOutput;
-                    if (redirect != _pref->loopback.redirectDefaultOutput) {
-                        mainlog->warn("[OutputGraph] Main output is off. Leaving the Windows default output as is.");
-                    }
-                    auto notifyFailure = [&window = _msgWindow, name = pDeviceFriendlyName] {
-                        window.showTrayNotification(
-                                getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF_TITLE),
-                                fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_STOPPED)),
-                                            name));
-                    };
-                    auto source = std::make_shared<WASAPIOutputLoopbackSource>(
-                            pDevice, _pref->channelCount, _config.sampleRate,
-                            _config.bufferSize, _pref->loopback.volume / 100.0, std::move(notifyFailure));
-                    _sources.push_back(source);
-                    if (redirect && source->canRenderBlock()) {
-                        _redirect = std::make_unique<OutputRedirect>(
-                                pDevice, _mainDevice, [source] { return source->failed(); });
-                    }
-                } catch (AppException &e) {
-                    mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
-                                   utf8_to_wstring(e.what()));
-                }
-                break;
-            }
+    if (_pref->loopback.inputDevice.empty()) return;
+
+    auto pDevices = getIMMDeviceList();
+    for (auto &pDevice: pDevices) {
+        auto pDeviceId = getDeviceId(pDevice);
+        auto pDeviceFriendlyName = getDeviceFriendlyName(pDevice);
+        if (pDeviceId != _pref->loopback.inputDevice &&
+            pDeviceFriendlyName != _pref->loopback.inputDevice) {
+            continue;
         }
+
+        if (pDeviceId == getDeviceId(_mainDevice)) {
+            // The main output takes the device from other programs, and redirecting
+            // would mute it.
+            mainlog->warn(L"[OutputGraph] {} is also the main output. Leaving the loopback input off.",
+                          pDeviceId);
+            _msgWindow.showTrayNotification(
+                    getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF_TITLE),
+                    fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF)),
+                                pDeviceFriendlyName));
+            return;
+        }
+
+        try {
+            mainlog->info(L"Initializing WASAPIOutputLoopbackSource with {}", pDeviceId);
+            // Without the main output, redirecting would silence every other program.
+            bool redirect = _pref->loopback.redirectDefaultOutput && _mainOutput;
+            if (redirect != _pref->loopback.redirectDefaultOutput) {
+                mainlog->warn("[OutputGraph] Main output is off. Leaving the Windows default output as is.");
+            }
+            auto notifyFailure = [&window = _msgWindow, name = pDeviceFriendlyName] {
+                window.showTrayNotification(
+                        getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_OFF_TITLE),
+                        fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_LOOPBACK_STOPPED)),
+                                    name));
+            };
+            auto source = std::make_shared<WASAPIOutputLoopbackSource>(
+                    pDevice, _pref->channelCount, _config.sampleRate,
+                    _config.bufferSize, _pref->loopback.volume / 100.0, std::move(notifyFailure));
+            _sources.push_back(source);
+            if (redirect && source->canRenderBlock()) {
+                _redirect = std::make_unique<OutputRedirect>(
+                        pDevice, _mainDevice, [source] { return source->failed(); });
+            }
+        } catch (AppException &e) {
+            mainlog->error(L"{} Exception while initializing WASAPIOutputLoopbackSource with: {}", pDeviceId,
+                           utf8_to_wstring(e.what()));
+        }
+        return;
     }
 }
