@@ -41,23 +41,42 @@ set(SPDLOG_WCHAR_SUPPORT ON CACHE BOOL "" FORCE)
 set(SPDLOG_WCHAR_FILENAMES ON CACHE BOOL "" FORCE)
 add_subdirectory(Source/lib/spdlog EXCLUDE_FROM_ALL)
 
-
-# Driver code without the DLL entry points, shared by the DLL and the tests.
-add_library(trgkASIOCore STATIC
-        Source/lib/r8brain_free_src/r8bbase.cpp
+# The standalone configurator compiles the same sources with TRGKASIO_PREFGUI_MAIN.
+set(SETTINGS_SOURCES
+        Source/devices/AudioDevices.cpp
 
         Source/logging/BackgroundLogSink.cpp
         Source/logging/logger.cpp
 
-        Source/devices/AudioDevices.cpp
+        Source/pref/UserPref.cpp
+
+        Source/ui/DialogLayout.cpp
+        Source/ui/Hotkey.cpp
+        Source/ui/HotkeyBox.cpp
+        Source/ui/LayoutDialog.cpp
+        Source/ui/VisualStyles.cpp
+
+        Source/ui/settings/AdvancedPage.cpp
+        Source/ui/settings/DeviceList.cpp
+        Source/ui/settings/DevicePickerDialog.cpp
+        Source/ui/settings/SoundPage.cpp
+        Source/ui/settings/UserPrefGUI.cpp
+
+        Source/utils/homeDirFilePath.cpp
+        Source/utils/utf8convert.cpp
+        Source/utils/w32StringGetter.cpp
+)
+
+# Driver code without the DLL entry points, shared by the DLL and the tests.
+add_library(trgkASIOCore STATIC
+        ${SETTINGS_SOURCES}
+        Source/lib/r8brain_free_src/r8bbase.cpp
+
         Source/devices/VolumeRAII.cpp
 
         Source/utils/SynchronizedClock.cpp
         Source/utils/accurateTime.cpp
         Source/utils/hexdump.cpp
-        Source/utils/homeDirFilePath.cpp
-        Source/utils/utf8convert.cpp
-        Source/utils/w32StringGetter.cpp
 
         Source/res/ResourceLoad.cpp
 
@@ -66,35 +85,27 @@ add_library(trgkASIOCore STATIC
         Source/stream/PreparedState.cpp
         Source/stream/RunningState.cpp
 
-        Source/ui/DialogLayout.cpp
-        Source/ui/Hotkey.cpp
-        Source/ui/HotkeyBox.cpp
-        Source/ui/LayoutDialog.cpp
         Source/ui/tray/MessageWindow.cpp
         Source/ui/tray/TrayHandler.cpp
-        Source/ui/VisualStyles.cpp
-
-        Source/ui/settings/AdvancedPage.cpp
-        Source/ui/settings/DeviceList.cpp
-        Source/ui/settings/DevicePickerDialog.cpp
-        Source/ui/settings/SoundPage.cpp
-        Source/pref/UserPref.cpp
-        Source/ui/settings/UserPrefGUI.cpp
 
         Source/asio/TrgkASIO.cpp
         Source/asio/TrgkASIOImpl.cpp
 
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioInputs/wasapiOutputLoopback/OutputRedirect.cpp
+
         Source/audioOutputs/OutputRing.cpp
+
         Source/audioOutputs/Wasapi/WASAPIOutputEvent.cpp
         Source/audioOutputs/Wasapi/createOutputIAudioClient.cpp
         Source/audioOutputs/Wasapi/WasapiExclusiveStream.cpp
+
         Source/audioOutputs/WdmKs/KsFilter.cpp
         Source/audioOutputs/WdmKs/WaveRTPin.cpp
         Source/audioOutputs/WdmKs/WaveRTStream.cpp
         Source/audioOutputs/WdmKs/KsStreamingStream.cpp
         Source/audioOutputs/WdmKs/WdmKsStream.cpp
+
         Source/audioOutputs/Direct/DirectOutput.cpp)
 
 target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)
@@ -158,27 +169,7 @@ target_link_libraries(test_prefgui PRIVATE trgkASIOCore)
 if (CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_executable(Configurator WIN32
             Source/res/resource.rc
-            Source/ui/settings/AdvancedPage.cpp
-            Source/ui/settings/DeviceList.cpp
-            Source/ui/settings/DevicePickerDialog.cpp
-            Source/ui/settings/SoundPage.cpp
-            Source/pref/UserPref.cpp
-            Source/ui/settings/UserPrefGUI.cpp
-
-            Source/utils/homeDirFilePath.cpp
-            Source/utils/utf8convert.cpp
-            Source/utils/w32StringGetter.cpp
-
-            Source/ui/DialogLayout.cpp
-            Source/ui/Hotkey.cpp
-            Source/ui/HotkeyBox.cpp
-            Source/ui/LayoutDialog.cpp
-            Source/ui/VisualStyles.cpp
-
-            Source/logging/BackgroundLogSink.cpp
-            Source/logging/logger.cpp
-
-            Source/devices/AudioDevices.cpp
+            ${SETTINGS_SOURCES}
     )
     target_include_directories(Configurator PRIVATE Source)
     target_link_libraries(Configurator PRIVATE spdlog::spdlog_header_only comctl32.lib uxtheme.lib imm32.lib)
