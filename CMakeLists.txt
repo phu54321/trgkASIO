@@ -35,7 +35,7 @@ else ()
     message(FATAL_ERROR "Error: Only Debug/Release mode supported, but got ${CMAKE_BUILD_TYPE}")
 endif ()
 
-add_subdirectory(Source/tracy)
+add_subdirectory(Source/lib/tracy)
 
 set(SPDLOG_WCHAR_SUPPORT ON CACHE BOOL "" FORCE)
 set(SPDLOG_WCHAR_FILENAMES ON CACHE BOOL "" FORCE)
@@ -97,7 +97,7 @@ target_compile_definitions(trgkASIOCore PUBLIC UNICODE _UNICODE)
 target_include_directories(trgkASIOCore PUBLIC
         Source
         Source/lib/ASIOSDK/common
-        Source/tracy/public
+        Source/lib/tracy/public
         )
 target_link_libraries(trgkASIOCore PUBLIC spdlog::spdlog_header_only Avrt.lib winmm.lib comctl32.lib uxtheme.lib imm32.lib ksuser.lib)
 if (TRACY_ENABLE)

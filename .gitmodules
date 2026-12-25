@@ -1,5 +1,5 @@
 [submodule "Source/tracy"]
-	path = Source/tracy
+	path = Source/lib/tracy
 	url = https://github.com/wolfpld/tracy
 	branch = v0.15.1
 [submodule "Source/lib/spdlog"]

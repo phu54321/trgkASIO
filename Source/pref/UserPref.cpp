@@ -20,7 +20,7 @@
 
 #include "UserPref.h"
 #include "../utils/atomicSave.h"
-#include "../utils/json.hpp"
+#include "../lib/json.hpp"
 #include "../utils/utf8convert.h"
 #include "../utils/homeDirFilePath.h"
 #include "../utils/logger.h"

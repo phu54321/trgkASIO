@@ -24,7 +24,7 @@
 #include "TrgkASIOImpl.h"
 #include "pref/UserPref.h"
 #include "res/resource.h"
-#include "utils/json.hpp"
+#include "lib/json.hpp"
 #include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
 #include "utils/raiiUtils.h"
 #include "stream/RunningState.h"
