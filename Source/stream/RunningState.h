@@ -29,11 +29,11 @@
 #include "pref/UserPref.h"
 #include "devices/AudioDevices.h"
 #include "ui/tray/MessageWindow.h"
+#include "HostSync.h"
 #include "OutputGraph.h"
 #include "utils/AutoResetEvent.h"
 #include <atomic>
 #include <thread>
-#include <mutex>
 #include <tracy/Tracy.hpp>
 
 /**
@@ -76,7 +76,6 @@ public:
 
 private:
     void threadProc();
-    void signalStop();
 
     /**
      * Shows the stream format, and the main output latency once measured,
@@ -100,13 +99,8 @@ private:
     std::unique_ptr<OutputGraph> _resetGraph;
     std::atomic<bool> _resetDone = false;
 
-    // Clock-related variables
     AutoResetEvent _wakeEvent;
-    std::mutex _clockStateLock;
-    // Set by the host's outputReady for the latest bufferSwitch, and before the first.
-    bool _isOutputReady = true;
-    bool _pollStop = false;
-
+    HostSync _hostSync{_wakeEvent};
 
     std::thread _pollThread;
 

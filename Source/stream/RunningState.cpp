@@ -84,7 +84,7 @@ RunningState::~RunningState() {
     ZoneScoped;
     _msgWindow.setResetHandler(nullptr);
     _msgWindow.setResetHotkey(Hotkey{}, nullptr);
-    signalStop();
+    _hostSync.signalStop();
     if (_pollThread.joinable()) _pollThread.join();
 
     // The outputs hold _wakeEvent.
@@ -152,20 +152,7 @@ std::unique_ptr<OutputGraph> RunningState::hardReset(std::unique_ptr<OutputGraph
 
 void RunningState::signalOutputReady() {
     ZoneScoped;
-    {
-        std::unique_lock lock(_clockStateLock);
-        _isOutputReady = true;
-    }
-    _wakeEvent.signal();
-}
-
-void RunningState::signalStop() {
-    ZoneScoped;
-    {
-        std::unique_lock lock(_clockStateLock);
-        _pollStop = true;
-    }
-    _wakeEvent.signal();
+    _hostSync.signalOutputReady();
 }
 
 void RunningState::threadProc() {
@@ -236,39 +223,19 @@ void RunningState::threadProc() {
         }
         mainLoopCounter.tick();
 
-        std::unique_lock lock(_clockStateLock);
-        if (!pollClock.shouldPoll() && !_pollStop) {
-            lock.unlock();
+        if (!pollClock.shouldPoll() && !_hostSync.stopRequested()) {
             if (hostClock) {
                 pollWait.waitForOutputEvent(pollClock, *mainOutput, hostClock);
             } else {
                 pollWait.waitForTimer(pollClock);
             }
-            lock.lock();
         }
 
         // Timer event
-        if (_pollStop) break;
+        if (_hostSync.stopRequested()) break;
         else if (pollClock.shouldPoll()) {
             ZoneScopedN("[RunningState::threadProc] _shouldPoll");
             pollInputCounter.tick();
-
-            // Returns with `lock` held: false if the stream is stopping.
-            auto waitOutputReady = [&] {
-                // TODO: ASIO SDK specifies that outputReady 'could' be missing
-                // depending on host implementation, but this hasn't been observed
-                // till now, for 2+ years. While this issue is purely hypothetical
-                // now, might wanna consider if such cases could be a problem, as
-                // missing outputReady can cause playback to stall entirely.
-
-                // Invariant: `lock` is held whenever this loop condition is evaluated.
-                while (!_isOutputReady && !_pollStop) {
-                    lock.unlock();
-                    _wakeEvent.wait_for(1);
-                    lock.lock();
-                }
-                return !_pollStop;
-            };
 
             // A main output that paces the host takes the block the host fills
             // in this bufferSwitch, as soon as it signals outputReady, which saves
@@ -278,17 +245,14 @@ void RunningState::threadProc() {
             {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
                 if (!sameBlock) {
-                    if (!waitOutputReady()) break;
+                    if (!_hostSync.waitOutputReady()) break;
                     hostTime = _host.readBuffer(outputBuffer);
                 }
-                _isOutputReady = false;
+                _hostSync.clearOutputReady();
                 pollClock.pollStarted();
-                lock.unlock();
                 _host.switchBuffer();
                 if (sameBlock) {
-                    lock.lock();
-                    if (!waitOutputReady()) break;
-                    lock.unlock();
+                    if (!_hostSync.waitOutputReady()) break;
                     hostTime = _host.readBuffer(outputBuffer);
                 }
                 hostToMixLevel(outputBuffer);

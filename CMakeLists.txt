@@ -79,6 +79,7 @@ add_library(trgkASIOCore STATIC
 
         Source/res/ResourceLoad.cpp
 
+        Source/stream/HostSync.cpp
         Source/stream/MixLevel.cpp
         Source/stream/OutputGraph.cpp
         Source/stream/OutputLatency.cpp
@@ -138,6 +139,7 @@ add_dependencies(BuildAll trgkASIO)
 add_executable(test_main
         Source/dllentry/COMBaseClasses.cpp
         Tests/audio/test_clocks.cpp
+        Tests/audio/test_hostsync.cpp
         Tests/audio/test_pollclock.cpp
         Tests/audio/test_preparedstate.cpp
         Tests/audio/test_loopback.cpp
