@@ -28,7 +28,7 @@
 #include "audioOutputs/WdmKs/WdmKsStream.h"
 #include "utils/AppException.h"
 #include "utils/SynchronizedClock.h"
-#include "pref/DeviceList.h"
+#include "ui/settings/DeviceList.h"
 #include "logging/logger.h"
 #include "utils/utf8convert.h"
 #include "utils/w32StringGetter.h"

@@ -75,12 +75,12 @@ add_library(trgkASIOCore STATIC
         Source/ui/TrayHandler.cpp
         Source/ui/VisualStyles.cpp
 
-        Source/pref/AdvancedPage.cpp
-        Source/pref/DeviceList.cpp
-        Source/pref/DevicePickerDialog.cpp
-        Source/pref/SoundPage.cpp
+        Source/ui/settings/AdvancedPage.cpp
+        Source/ui/settings/DeviceList.cpp
+        Source/ui/settings/DevicePickerDialog.cpp
+        Source/ui/settings/SoundPage.cpp
         Source/pref/UserPref.cpp
-        Source/pref/UserPrefGUI.cpp
+        Source/ui/settings/UserPrefGUI.cpp
 
         Source/TrgkASIO.cpp
         Source/TrgkASIOImpl.cpp
@@ -159,12 +159,12 @@ target_link_libraries(test_prefgui PRIVATE trgkASIOCore)
 if (CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_executable(Configurator WIN32
             Source/res/resource.rc
-            Source/pref/AdvancedPage.cpp
-            Source/pref/DeviceList.cpp
-            Source/pref/DevicePickerDialog.cpp
-            Source/pref/SoundPage.cpp
+            Source/ui/settings/AdvancedPage.cpp
+            Source/ui/settings/DeviceList.cpp
+            Source/ui/settings/DevicePickerDialog.cpp
+            Source/ui/settings/SoundPage.cpp
             Source/pref/UserPref.cpp
-            Source/pref/UserPrefGUI.cpp
+            Source/ui/settings/UserPrefGUI.cpp
 
             Source/utils/homeDirFilePath.cpp
             Source/utils/utf8convert.cpp

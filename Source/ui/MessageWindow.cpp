@@ -30,7 +30,7 @@
 #include <tracy/Tracy.hpp>
 #include "version.h"
 #include "res/ResourceLoad.h"
-#include "pref/UserPrefGUI.h"
+#include "ui/settings/UserPrefGUI.h"
 #include "utils/w32StringGetter.h"
 #include "utils/dpiRaii.h"
 #include "HotkeyBox.h"

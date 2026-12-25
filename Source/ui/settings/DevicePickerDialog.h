@@ -24,7 +24,7 @@
 #include <string>
 #include <Windows.h>
 #include "DeviceList.h"
-#include "UserPref.h"
+#include "pref/UserPref.h"
 
 /**
  * Lets the user pick an extra output device.

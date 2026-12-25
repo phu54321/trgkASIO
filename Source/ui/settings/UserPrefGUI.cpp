@@ -16,7 +16,7 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "UserPref.h"
+#include "pref/UserPref.h"
 #include "UserPrefGUI.h"
 #include "AdvancedPage.h"
 #include "SoundPage.h"

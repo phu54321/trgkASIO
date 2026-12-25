@@ -23,7 +23,7 @@
 #include "res/resource.h"
 #include "ui/LayoutDialog.h"
 #include "DeviceList.h"
-#include "UserPref.h"
+#include "pref/UserPref.h"
 
 /** What the pages of the settings window share. */
 struct PrefEditState {
