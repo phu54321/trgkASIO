@@ -18,7 +18,7 @@
 
 #include "../catch.hpp"
 #include "stream/PreparedState.h"
-#include "utils/logger.h"
+#include "logging/logger.h"
 #include <algorithm>
 #include <cmath>
 

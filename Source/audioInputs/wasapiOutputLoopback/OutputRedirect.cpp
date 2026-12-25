@@ -18,7 +18,7 @@
 
 #include "OutputRedirect.h"
 #include <chrono>
-#include "../../utils/logger.h"
+#include "../../logging/logger.h"
 #include "../../utils/raiiUtils.h"
 #include "../../wasapi/volumeRAII.h"
 

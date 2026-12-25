@@ -23,7 +23,7 @@
 #include <shellapi.h>
 #include <tuple>
 #include "MessageWindow.h"
-#include "../utils/logger.h"
+#include "../logging/logger.h"
 #include "../utils/AppException.h"
 #include "../res/resource.h"
 #include "TrayHandler.h"

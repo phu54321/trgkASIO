@@ -21,7 +21,7 @@
 #include "../../utils/raiiUtils.h"
 #include "../../wasapi/WASAPIUtils.h"
 #include "spdlog/spdlog.h"
-#include "../../utils/logger.h"
+#include "../../logging/logger.h"
 #include <mmdeviceapi.h>
 #include <Audioclient.h>
 #include <vector>

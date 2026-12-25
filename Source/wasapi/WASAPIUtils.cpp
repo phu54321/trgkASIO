@@ -23,7 +23,7 @@
 #include "IPolicyConfig.h"
 #include "WASAPIUtils.h"
 #include "../utils/raiiUtils.h"
-#include "../utils/logger.h"
+#include "../logging/logger.h"
 #include <algorithm>
 #include <iterator>
 #include <map>

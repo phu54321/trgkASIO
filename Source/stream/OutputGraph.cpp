@@ -29,7 +29,7 @@
 #include "utils/AppException.h"
 #include "utils/SynchronizedClock.h"
 #include "pref/DeviceList.h"
-#include "utils/logger.h"
+#include "logging/logger.h"
 #include "utils/utf8convert.h"
 #include "utils/w32StringGetter.h"
 #include "res/resource.h"

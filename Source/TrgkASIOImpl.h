@@ -34,7 +34,7 @@
 #include "asiosys.h"
 #include "asio.h"
 #include "wasapi/WASAPIUtils.h"
-#include "utils/logger.h"
+#include "logging/logger.h"
 
 
 struct PreparedState;

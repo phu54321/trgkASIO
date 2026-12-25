@@ -24,9 +24,9 @@
 #include <mutex>
 
 #include "../../utils/AppException.h"
-#include "../../utils/EventPerSecondCounter.h"
+#include "../../logging/EventPerSecondCounter.h"
 #include "../../wasapi/WASAPIUtils.h"
-#include "../../utils/logger.h"
+#include "../../logging/logger.h"
 #include "../../utils/raiiUtils.h"
 #include "../AudioOutput.h"
 #include "WASAPIOutputEvent.h"

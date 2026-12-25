@@ -29,7 +29,7 @@
 #include "utils/raiiUtils.h"
 #include "stream/RunningState.h"
 #include "stream/PreparedState.h"
-#include "utils/logger.h"
+#include "logging/logger.h"
 #include "utils/hexdump.h"
 #include <tracy/Tracy.hpp>
 

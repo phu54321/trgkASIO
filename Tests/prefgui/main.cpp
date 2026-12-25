@@ -28,7 +28,7 @@
 #include "../catch.hpp"
 #include "PrefWindow.h"
 #include "utils/homeDirFilePath.h"
-#include "utils/logger.h"
+#include "logging/logger.h"
 #include <thread>
 #include <objbase.h>
 

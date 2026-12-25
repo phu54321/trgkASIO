@@ -20,7 +20,7 @@
 
 #include "utils/homeDirFilePath.h"
 #include "lib/json.hpp"
-#include "utils/logger.h"
+#include "logging/logger.h"
 #include <filesystem>
 #include <fstream>
 

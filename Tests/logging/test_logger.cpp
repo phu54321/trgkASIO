@@ -21,7 +21,7 @@
 #include <fstream>
 #include <map>
 #include <sstream>
-#include "utils/logger.h"
+#include "logging/logger.h"
 
 namespace {
     /** A temporary folder of files, given and compared as name to content. */

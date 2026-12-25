@@ -23,7 +23,7 @@
 #ifndef TRGKASIO_EVENTPERSECONDCOUNTER_H
 #define TRGKASIO_EVENTPERSECONDCOUNTER_H
 
-#include "accurateTime.h"
+#include "../utils/accurateTime.h"
 #include <algorithm>
 #include <functional>
 #include <utility>

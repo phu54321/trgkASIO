@@ -18,7 +18,7 @@
 
 
 #include "AdvancedPage.h"
-#include "../utils/logger.h"
+#include "../logging/logger.h"
 #include <shellapi.h>
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/fmt/xchar.h>

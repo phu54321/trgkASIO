@@ -22,10 +22,10 @@
 
 #include "RunningState.h"
 #include "MixLevel.h"
-#include "utils/logger.h"
+#include "logging/logger.h"
 #include "utils/intervalBlock.h"
 #include "utils/raiiUtils.h"
-#include "utils/EventPerSecondCounter.h"
+#include "logging/EventPerSecondCounter.h"
 #include <spdlog/spdlog.h>
 #include <algorithm>
 #include <cmath>

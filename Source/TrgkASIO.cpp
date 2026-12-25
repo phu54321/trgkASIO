@@ -19,7 +19,7 @@
 #include <Windows.h>
 #include "TrgkASIO.h"
 #include "TrgkASIOImpl.h"
-#include "utils/logger.h"
+#include "logging/logger.h"
 #include <tracy/Tracy.hpp>
 #include <spdlog/spdlog.h>
 #include <shellapi.h>

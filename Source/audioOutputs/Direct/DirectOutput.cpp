@@ -20,7 +20,7 @@
 #include <cstring>
 
 #include "../../utils/accurateTime.h"
-#include "../../utils/logger.h"
+#include "../../logging/logger.h"
 #include "../../utils/utf8convert.h"
 #include "tracy/Tracy.hpp"
 

@@ -46,8 +46,8 @@ add_subdirectory(Source/lib/spdlog EXCLUDE_FROM_ALL)
 add_library(trgkASIOCore STATIC
         Source/lib/r8brain_free_src/r8bbase.cpp
 
-        Source/utils/logger.cpp
-        Source/utils/BackgroundLogSink.cpp
+        Source/logging/logger.cpp
+        Source/logging/BackgroundLogSink.cpp
         Source/wasapi/WASAPIUtils.cpp
         Source/utils/utf8convert.cpp
         Source/utils/homeDirFilePath.cpp
@@ -131,7 +131,7 @@ add_executable(test_main
         Tests/utils/test_atomicsave.cpp
         Tests/utils/test_dialoglayout.cpp
         Tests/utils/test_hotkey.cpp
-        Tests/utils/test_logger.cpp
+        Tests/logging/test_logger.cpp
         Tests/utils/test_ringbuffer.cpp
         Tests/test_main.cpp
         )
@@ -162,8 +162,8 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/utils/LayoutDialog.cpp
             Source/utils/VisualStyles.cpp
             Source/utils/homeDirFilePath.cpp
-            Source/utils/logger.cpp
-            Source/utils/BackgroundLogSink.cpp
+            Source/logging/logger.cpp
+            Source/logging/BackgroundLogSink.cpp
             Source/utils/utf8convert.cpp
             Source/wasapi/WASAPIUtils.cpp
             Source/pref/SoundPage.cpp

@@ -23,7 +23,7 @@
 #include "createOutputIAudioClient.h"
 #include "../../utils/AppException.h"
 #include "../../wasapi/WASAPIUtils.h"
-#include "../../utils/logger.h"
+#include "../../logging/logger.h"
 #include "../../utils/raiiUtils.h"
 
 std::unique_ptr<HalfStream> WasapiExclusiveStream::open(const std::shared_ptr<IMMDevice> &pDevice,
