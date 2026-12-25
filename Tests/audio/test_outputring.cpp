@@ -57,12 +57,15 @@ TEST_CASE("OutputRing takes all or nothing", "[outputring]") {
     REQUIRE(out[0] == 1);
 }
 
-TEST_CASE("OutputRing refuses a push that would fill it", "[outputring]") {
+TEST_CASE("OutputRing can be filled but not overflowed", "[outputring]") {
     OutputRing ring(2, 48000, 4, 8);
     REQUIRE(ring.push(kBlock, 0));
+    REQUIRE(ring.push({{11, 12, 13, 14}, {15, 16, 17, 18}}, 0));
     REQUIRE_FALSE(ring.push(kBlock, 0));
+    // The refused block overwrote nothing.
     std::vector<int32_t> out;
-    REQUIRE(take32(ring, out, 4));
+    REQUIRE(take32(ring, out, 8));
+    REQUIRE(out == std::vector<int32_t>{1, 5, 2, 6, 3, 7, 4, 8, 11, 15, 12, 16, 13, 17, 14, 18});
     REQUIRE(ring.push(kBlock, 0));
 }
 

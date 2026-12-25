@@ -38,7 +38,7 @@ public:
     OutputRing(int channelCount, int sampleRate, size_t blockSize, size_t capacity);
 
     /**
-     * Appends one block of blockSize frames per channel.
+     * Appends one block of blockSize frames per channel. Every channel must have the same length.
      * @param hostTime the host's timestamp for its first frame, in accurateTime() seconds
      * @return false if the ring would overflow, in which case nothing is pushed
      */

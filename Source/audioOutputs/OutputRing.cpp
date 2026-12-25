@@ -30,7 +30,7 @@ OutputRing::OutputRing(int channelCount, int sampleRate, size_t blockSize, size_
 bool OutputRing::push(const std::vector<std::vector<int32_t>> &buffer, double hostTime) {
     auto inputSize = buffer[0].size();
     std::lock_guard guard(_mutex);
-    if (_ringBufferList[0].size() + inputSize >= _ringBufferList[0].capacity()) {
+    if (_ringBufferList[0].size() + inputSize > _ringBufferList[0].capacity()) {
         return false;
     }
     for (int ch = 0; ch < _channelCount; ch++) {
