@@ -83,7 +83,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
     _pref = loadUserPrefWithChannelCount(config.channelCount);
     // Opening the outputs may notify the user.
     setUiLanguage(_pref->language);
-    _graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, nullptr);
+    _graph = std::make_unique<OutputGraph>(_config, _pref, _wakeEvent, _msgWindow, nullptr);
     updateTrayTooltip(*_graph, std::nullopt);
 
     _msgWindow.setResetHandler([this] { requestHardReset(); });
@@ -101,7 +101,7 @@ RunningState::~RunningState() {
     signalStop();
     if (_pollThread.joinable()) _pollThread.join();
 
-    // The outputs hold _clock.
+    // The outputs hold _wakeEvent.
     _graph = nullptr;
 }
 
@@ -127,7 +127,7 @@ void RunningState::updateTrayTooltip(const OutputGraph &graph, std::optional<dou
 
 void RunningState::requestHardReset() {
     _hardResetRequested = true;
-    _clock.tick();
+    _wakeEvent.signal();
 }
 
 std::unique_ptr<OutputGraph> RunningState::hardReset(std::unique_ptr<OutputGraph> previous) {
@@ -153,7 +153,7 @@ std::unique_ptr<OutputGraph> RunningState::hardReset(std::unique_ptr<OutputGraph
     _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
     setUiLanguage(_pref->language);
 
-    auto graph = std::make_unique<OutputGraph>(_config, _pref, _clock, _msgWindow, std::move(previous));
+    auto graph = std::make_unique<OutputGraph>(_config, _pref, _wakeEvent, _msgWindow, std::move(previous));
     updateTrayTooltip(*graph, std::nullopt);
 
     const auto &opened = graph->outputs();
@@ -170,7 +170,7 @@ void RunningState::signalOutputReady() {
         std::unique_lock lock(_clockStateLock);
         _isOutputReady = true;
     }
-    _clock.tick();
+    _wakeEvent.signal();
 }
 
 void RunningState::signalStop() {
@@ -179,7 +179,7 @@ void RunningState::signalStop() {
         std::unique_lock lock(_clockStateLock);
         _pollStop = true;
     }
-    _clock.tick();
+    _wakeEvent.signal();
 }
 
 void RunningState::threadProc(RunningState *state) {
@@ -298,8 +298,8 @@ void RunningState::threadProc(RunningState *state) {
                 // timer calls the host while the events are missing.
                 double deadline = lastPollTime + pollInterval + (hostClockStalled ? 0 : kHostClockLateSec);
                 auto waitMs = (DWORD) std::clamp(std::ceil((deadline - accurateTime()) * 1000), 0.0, 1000.0);
-                // Other outputs tick _clock too, which only wakes the loop.
-                HANDLE handles[2] = {hostClock, state->_clock.event()};
+                // Other outputs signal _wakeEvent too, which only wakes the loop.
+                HANDLE handles[2] = {hostClock, state->_wakeEvent.handle()};
                 if (WaitForMultipleObjects(2, handles, FALSE, waitMs) == WAIT_OBJECT_0) {
                     if (hostClockStalled) {
                         mainlog->info("[RunningState::threadProc] Main output events are back");
@@ -326,10 +326,10 @@ void RunningState::threadProc(RunningState *state) {
                 if (due.QuadPart >= 0) {
                     // The deadline has passed.
                 } else if (pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE)) {
-                    HANDLE handles[2] = {state->_clock.event(), pollTimer.get()};
+                    HANDLE handles[2] = {state->_wakeEvent.handle(), pollTimer.get()};
                     WaitForMultipleObjects(2, handles, FALSE, INFINITE);
                 } else {
-                    state->_clock.wait_for(1);
+                    state->_wakeEvent.wait_for(1);
                 }
             }
             lock.lock();
@@ -352,7 +352,7 @@ void RunningState::threadProc(RunningState *state) {
                 // Invariant: `lock` is held whenever this loop condition is evaluated.
                 while (!state->_isOutputReady && !state->_pollStop) {
                     lock.unlock();
-                    state->_clock.wait_for(1);
+                    state->_wakeEvent.wait_for(1);
                     lock.lock();
                 }
                 return !state->_pollStop;

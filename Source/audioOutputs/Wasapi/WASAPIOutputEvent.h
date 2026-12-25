@@ -37,7 +37,7 @@
 #include "tracy/Tracy.hpp"
 #include "audioOutputs/OutputRing.h"
 #include "createOutputIAudioClient.h"
-#include "utils/SynchronizedClock.h"
+#include "utils/AutoResetEvent.h"
 #include "devices/VolumeRAII.h"
 
 class WASAPIOutputEvent : public AudioOutput {
@@ -53,7 +53,7 @@ public:
             UINT32 inputBufferSize,
             int ringBufferSizeMultiplier,
             bool muted,
-            SynchronizedClock &clock,
+            AutoResetEvent &wakeEvent,
             std::function<void()> onFailure);
 
     ~WASAPIOutputEvent();
@@ -103,7 +103,7 @@ private:
     HANDLE _stopEvent = nullptr;
     std::thread _playThread;
 
-    SynchronizedClock &_clock;
+    AutoResetEvent &_wakeEvent;
     std::function<void()> _onFailure;
 };
 

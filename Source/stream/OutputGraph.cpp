@@ -27,7 +27,7 @@
 #include "audioOutputs/Wasapi/WasapiExclusiveStream.h"
 #include "audioOutputs/WdmKs/WdmKsStream.h"
 #include "utils/AppException.h"
-#include "utils/SynchronizedClock.h"
+#include "utils/AutoResetEvent.h"
 #include "ui/settings/DeviceList.h"
 #include "logging/logger.h"
 #include "utils/utf8convert.h"
@@ -37,9 +37,9 @@
 
 extern HINSTANCE g_hInstDLL;
 
-OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, SynchronizedClock &clock,
+OutputGraph::OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, AutoResetEvent &wakeEvent,
                          MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous)
-        : _config(config), _pref(pref), _clock(clock), _msgWindow(msgWindow) {
+        : _config(config), _pref(pref), _wakeEvent(wakeEvent), _msgWindow(msgWindow) {
     // Release capture too: the old loopback input may be the new exclusive output.
     previous.reset();
     _mainDevice = _config.mainDevice.resolve(_pref->deviceIdList);
@@ -150,7 +150,7 @@ std::shared_ptr<AudioOutput> OutputGraph::openSharedOutput(const std::shared_ptr
             _config.bufferSize,
             2,
             muted,
-            _clock,
+            _wakeEvent,
             std::move(notifyFailure));
 }
 

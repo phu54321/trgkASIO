@@ -39,11 +39,11 @@ WASAPIOutputEvent::WASAPIOutputEvent(const std::shared_ptr<IMMDevice> &pDevice,
                                      UINT32 inputBufferSize,
                                      int ringBufferSizeMultiplier,
                                      bool muted,
-                                     SynchronizedClock &clock,
+                                     AutoResetEvent &wakeEvent,
                                      std::function<void()> onFailure)
     : AudioOutput(pref->channelCount, sampleRate), _pDevice(pDevice),
       _inputBufferSize(inputBufferSize), _playedSampleCount(0),
-      _clock(clock), _onFailure(std::move(onFailure)) {
+      _wakeEvent(wakeEvent), _onFailure(std::move(onFailure)) {
 
   ZoneScoped;
   HRESULT hr;
@@ -308,7 +308,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
       ZoneScopedN("WASAPIOutputEvent::playThread");
       audioOutputCounter.tick();
       hr = pDriver->LoadData(pRenderClient);
-      pDriver->_clock.tick();
+      pDriver->_wakeEvent.signal();
     } else if (waitResult == WAIT_TIMEOUT) {
       mainlog->warn(L"{} No buffer event for {}ms", pDriver->_pDeviceId,
                     stallTimeoutMs);

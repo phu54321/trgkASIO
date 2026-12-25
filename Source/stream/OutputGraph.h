@@ -29,7 +29,7 @@
 
 class AudioSource;
 class MessageWindow;
-class SynchronizedClock;
+class AutoResetEvent;
 class OutputRedirect;
 
 struct StreamConfig {
@@ -57,9 +57,9 @@ public:
      * outputs close before the new ones open, so exclusive devices are free,
      * and the old redirect restores the Windows default before we resolve extra outputs.
      *
-     * Outputs hold `clock`, so the graph must be destroyed before it.
+     * Outputs hold `wakeEvent`, so the graph must be destroyed before it.
      */
-    OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, SynchronizedClock &clock,
+    OutputGraph(const StreamConfig &config, const UserPrefSnapshot &pref, AutoResetEvent &wakeEvent,
                 MessageWindow &msgWindow, std::unique_ptr<OutputGraph> previous);
 
     ~OutputGraph();
@@ -107,7 +107,7 @@ private:
 
     const StreamConfig &_config;
     UserPrefSnapshot _pref;
-    SynchronizedClock &_clock;
+    AutoResetEvent &_wakeEvent;
     MessageWindow &_msgWindow;
 
     std::vector<std::shared_ptr<AudioOutput>> _outputs;

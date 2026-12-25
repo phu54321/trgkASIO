@@ -30,7 +30,7 @@
 #include "devices/AudioDevices.h"
 #include "ui/tray/MessageWindow.h"
 #include "OutputGraph.h"
-#include "utils/SynchronizedClock.h"
+#include "utils/AutoResetEvent.h"
 #include <atomic>
 #include <thread>
 #include <mutex>
@@ -100,7 +100,7 @@ private:
     std::atomic<bool> _resetDone = false;
 
     // Clock-related variables
-    SynchronizedClock _clock;
+    AutoResetEvent _wakeEvent;
     std::mutex _clockStateLock;
     // Set by the host's outputReady for the latest bufferSwitch, and before the first.
     bool _isOutputReady = true;

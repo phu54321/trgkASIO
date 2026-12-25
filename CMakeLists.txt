@@ -74,7 +74,6 @@ add_library(trgkASIOCore STATIC
 
         Source/devices/VolumeRAII.cpp
 
-        Source/utils/SynchronizedClock.cpp
         Source/utils/accurateTime.cpp
         Source/utils/hexdump.cpp
 
@@ -144,6 +143,7 @@ add_executable(test_main
         Tests/pref/test_loopback.cpp
         Tests/pref/test_outputs.cpp
         Tests/utils/test_atomicsave.cpp
+        Tests/utils/test_autoresetevent.cpp
         Tests/utils/test_ringbuffer.cpp
         Tests/ui/test_dialoglayout.cpp
         Tests/ui/test_hotkey.cpp
