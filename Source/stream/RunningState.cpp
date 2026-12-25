@@ -30,10 +30,7 @@
 #include "utils/raiiUtils.h"
 #include "logging/EventPerSecondCounter.h"
 #include <spdlog/spdlog.h>
-#include <algorithm>
-#include <utility>
 
-#include "utils/AppException.h"
 #include "utils/accurateTime.h"
 #include "devices/AudioDevices.h"
 #include "utils/w32StringGetter.h"
@@ -45,35 +42,14 @@ using namespace std::chrono_literals;
 
 extern HINSTANCE g_hInstDLL;
 
-namespace {
-    /**
-     * Loads the settings file, keeping `channelCount` whatever the file says.
-     * The host sized its buffers for the channel count the driver started with.
-     * @throws AppException if the file can't be parsed.
-     */
-    UserPrefSnapshot loadUserPrefWithChannelCount(int channelCount) {
-        auto pref = loadUserPref();
-        if (pref->channelCount != channelCount) {
-            mainlog->warn("[RunningState] Channel count changed to {}. "
-                          "Restart the ASIO application to apply it.", pref->channelCount);
-            pref->channelCount = channelCount;
-        }
-        return pref;
-    }
-}
-
 RunningState::RunningState(const StreamConfig &config, AsioHost &host)
-        : _config(config), _host(host) {
+        : _config(config), _host(host), _resetter(_config, _wakeEvent, _msgWindow) {
     ZoneScoped;
 
-    _pref = loadUserPrefWithChannelCount(config.channelCount);
-    // Opening the outputs may notify the user.
-    setUiLanguage(_pref->language);
-    _graph = std::make_unique<OutputGraph>(_config, _pref, _wakeEvent, _msgWindow, nullptr);
+    _graph = _resetter.openInitial();
     updateTrayTooltip(*_graph, std::nullopt);
 
-    _msgWindow.setResetHandler([this] { requestHardReset(); });
-    _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
+    _msgWindow.setResetHandler([this] { _resetter.request(); });
 }
 
 void RunningState::start() {
@@ -111,45 +87,6 @@ void RunningState::updateTrayTooltip(const OutputGraph &graph, std::optional<dou
     _msgWindow.setTrayTooltip(tooltip);
 }
 
-void RunningState::requestHardReset() {
-    _hardResetRequested = true;
-    _wakeEvent.signal();
-}
-
-std::unique_ptr<OutputGraph> RunningState::hardReset(std::unique_ptr<OutputGraph> previous) {
-    ZoneScoped;
-    mainlog->info("[RunningState::hardReset] Reopening outputs");
-    const auto &outputs = previous->outputs();
-    for (size_t i = 0; i < outputs.size(); i++) {
-        if (outputs[i]) {
-            mainlog->info("  - output #{} started: {}", i, outputs[i]->started());
-        } else {
-            mainlog->info("  - output #{} not open", i);
-        }
-    }
-
-    double startTime = accurateTime();
-
-    try {
-        _pref = loadUserPrefWithChannelCount(_config.channelCount);
-    } catch (AppException &e) {
-        mainlog->error("[RunningState::hardReset] Cannot reload settings: {}. Using the current ones.", e.what());
-    }
-    mainlog->set_level(_pref->logLevel);
-    _msgWindow.setResetHotkey(_pref->resetHotkey, [this] { requestHardReset(); });
-    setUiLanguage(_pref->language);
-
-    auto graph = std::make_unique<OutputGraph>(_config, _pref, _wakeEvent, _msgWindow, std::move(previous));
-    updateTrayTooltip(*graph, std::nullopt);
-
-    const auto &opened = graph->outputs();
-    mainlog->info("[RunningState::hardReset] Done in {:.1f}ms, {} of {} output(s) open",
-                  (accurateTime() - startTime) * 1000,
-                  std::count_if(opened.begin(), opened.end(), [](auto &o) { return o != nullptr; }),
-                  opened.size());
-    return graph;
-}
-
 void RunningState::signalOutputReady() {
     ZoneScoped;
     _hostSync.signalOutputReady();
@@ -179,24 +116,13 @@ void RunningState::threadProc() {
     PollWait pollWait(_wakeEvent);
 
     while (true) {
-        if (_resetThread.joinable() && _resetDone) {
-            _resetThread.join();
-            _graph = std::move(_resetGraph);
+        if (_resetter.applyIfDone(_graph)) {
+            updateTrayTooltip(*_graph, std::nullopt);
             latency.reset(currentOutputFrame);
             pollClock.resetOutput();
         }
-        if (!_resetThread.joinable() && _hardResetRequested.exchange(false)) {
-            // Reopening the devices takes up to hundreds of milliseconds, and some
-            // hosts close the stream when their callbacks stop for that long. The
-            // graph goes to the reset thread, and the host's blocks are dropped
-            // until it comes back.
-            _resetDone = false;
-            _resetThread = std::thread([this, previous = std::move(_graph)]() mutable {
-                ComInitializer comInitializer;
-                _resetGraph = hardReset(std::move(previous));
-                _resetDone = true;
-            });
-        }
+        // The host's blocks are dropped until the new graph arrives.
+        _resetter.startIfRequested(_graph);
         OutputGraph *graph = _graph.get();
 
         // The main output's events pace the host while it runs; the poll timer
@@ -213,7 +139,7 @@ void RunningState::threadProc() {
                     getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED_TITLE),
                     fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED)),
                                 graph->mainDeviceName(), mainOutput->backendName()));
-            requestHardReset();
+            _resetter.request();
         }
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
         if (!hostClock) pollClock.resetOutput();
@@ -285,8 +211,5 @@ void RunningState::threadProc() {
         Sleep(0);
     }
 
-    if (_resetThread.joinable()) {
-        _resetThread.join();
-        _graph = std::move(_resetGraph);
-    }
+    _resetter.waitAndApply(_graph);
 }

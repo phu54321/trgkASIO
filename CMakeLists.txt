@@ -83,6 +83,7 @@ add_library(trgkASIOCore STATIC
         Source/stream/MixLevel.cpp
         Source/stream/OutputGraph.cpp
         Source/stream/OutputLatency.cpp
+        Source/stream/OutputResetter.cpp
         Source/stream/PollClock.cpp
         Source/stream/PollWait.cpp
         Source/stream/PreparedState.cpp

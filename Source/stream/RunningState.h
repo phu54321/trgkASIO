@@ -26,13 +26,14 @@
 
 #include <Windows.h>
 #include "AsioHost.h"
-#include "pref/UserPref.h"
 #include "devices/AudioDevices.h"
 #include "ui/tray/MessageWindow.h"
 #include "HostSync.h"
 #include "OutputGraph.h"
+#include "OutputResetter.h"
 #include "utils/AutoResetEvent.h"
-#include <atomic>
+#include <memory>
+#include <optional>
 #include <thread>
 #include <tracy/Tracy.hpp>
 
@@ -40,7 +41,7 @@
  * Driver state between ASIO start() and stop().
  *
  * Owns the OutputGraph (the output devices and additional sources, opened on
- * construction and replaced on hard reset), the tray icon, and the poll thread. The poll thread
+ * construction and replaced by OutputResetter), the tray icon, and the poll thread. The poll thread
  * pulls one buffer from the host per ASIO buffer period, mixes in the
  * additional sources and pushes the result to the outputs that have started.
  *
@@ -61,17 +62,7 @@ public:
 
     void signalOutputReady();
 
-    /**
-     * Thread-safe. A reset thread closes every output, reloads the settings
-     * file and resolves all outputs and sources again. It also applies the
-     * reset hotkey and log level.
-     * The channel count stays as it was.
-     * Devices that can't be opened are skipped. Meanwhile the poll thread keeps
-     * calling the host on its timer and drops what it pulls.
-     */
-    void requestHardReset();
-
-    /** Opens the settings window. Saving in it requests a hard reset. */
+    /** Opens the settings window. Saving in it reopens the outputs. */
     void openSettings() { _msgWindow.openSettings(); }
 
 private:
@@ -83,29 +74,18 @@ private:
      */
     void updateTrayTooltip(const OutputGraph &graph, std::optional<double> latencyFrames);
 
-    /**
-     * Runs on the reset thread, which owns `previous` and the settings until it returns.
-     * @return the graph that replaces `previous`
-     */
-    std::unique_ptr<OutputGraph> hardReset(std::unique_ptr<OutputGraph> previous);
-
     const StreamConfig _config;
-    // Loaded on construction and on hard reset, with the channel count from _config.
-    UserPrefSnapshot _pref;
     AsioHost &_host;
-    std::atomic<bool> _hardResetRequested = false;
-    // Started and joined by the poll thread. Sets _resetGraph, then _resetDone.
-    std::thread _resetThread;
-    std::unique_ptr<OutputGraph> _resetGraph;
-    std::atomic<bool> _resetDone = false;
 
     AutoResetEvent _wakeEvent;
     HostSync _hostSync{_wakeEvent};
 
-    std::thread _pollThread;
-
+    // Outlives _msgWindow, whose thread may still be calling request().
+    OutputResetter _resetter;
     MessageWindow _msgWindow;
-    // Used by the poll thread once it runs. Null while the reset thread
+
+    std::thread _pollThread;
+    // Used by the poll thread once it runs. Null while _resetter
     // replaces it, and after the stream stops.
     std::unique_ptr<OutputGraph> _graph;
 };
