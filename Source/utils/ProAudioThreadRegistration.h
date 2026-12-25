@@ -20,6 +20,8 @@
 
 #include <Windows.h>
 #include <avrt.h>
+#include <mmsystem.h>
+#include <optional>
 #include <string>
 #include <spdlog/fmt/xchar.h>
 #include "logging/logger.h"
@@ -49,4 +51,33 @@ public:
 
 private:
     HANDLE _handle;
+};
+
+class ScopedTimerResolution {
+public:
+    ScopedTimerResolution() {
+        TIMECAPS caps{};
+        auto result = timeGetDevCaps(&caps, sizeof(caps));
+        if (result != TIMERR_NOERROR) {
+            mainlog->warn("timeGetDevCaps failed ({})", result);
+            return;
+        }
+        result = timeBeginPeriod(caps.wPeriodMin);
+        if (result != TIMERR_NOERROR) {
+            mainlog->warn("timeBeginPeriod({}) failed ({})", caps.wPeriodMin, result);
+            return;
+        }
+        _period = caps.wPeriodMin;
+        mainlog->debug("timeBeginPeriod({})", *_period);
+    }
+
+    ~ScopedTimerResolution() {
+        if (_period) timeEndPeriod(*_period);
+    }
+
+    ScopedTimerResolution(const ScopedTimerResolution &) = delete;
+    ScopedTimerResolution &operator=(const ScopedTimerResolution &) = delete;
+
+private:
+    std::optional<UINT> _period;
 };

@@ -31,9 +31,6 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include <timeapi.h>
-#include <mmsystem.h>
-
 
 #include "audioOutputs/OutputRing.h"
 #include "utils/AppException.h"
@@ -193,11 +190,7 @@ void RunningState::threadProc(RunningState *state) {
     }
 
     ProAudioThreadRegistration mmcss(L"[RunningState::threadProc]");
-
-    TIMECAPS tcaps;
-    timeGetDevCaps(&tcaps, sizeof(tcaps));
-    timeBeginPeriod(tcaps.wPeriodMin);
-    mainlog->debug("timeBeginPeriod({})", tcaps.wPeriodMin);
+    ScopedTimerResolution timerResolution;
 
     double lastPollTime = accurateTime();
     const double pollInterval = (double) state->_config.bufferSize / state->_config.sampleRate;
@@ -419,5 +412,4 @@ void RunningState::threadProc(RunningState *state) {
         state->_resetThread.join();
         state->_graph = std::move(state->_resetGraph);
     }
-    timeEndPeriod(tcaps.wPeriodMin);
 }
