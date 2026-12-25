@@ -22,7 +22,7 @@
 #include "WaveRTStream.h"
 #include <Audioclient.h>
 
-#include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
+#include "audioOutputs/Wasapi/createOutputIAudioClient.h"
 #include "utils/AppException.h"
 #include "devices/AudioDevices.h"
 #include "logging/logger.h"

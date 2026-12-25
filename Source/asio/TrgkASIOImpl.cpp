@@ -25,7 +25,7 @@
 #include "pref/UserPref.h"
 #include "res/resource.h"
 #include "lib/json.hpp"
-#include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
+#include "audioOutputs/Wasapi/createOutputIAudioClient.h"
 #include "utils/raiiUtils.h"
 #include "stream/RunningState.h"
 #include "stream/PreparedState.h"
