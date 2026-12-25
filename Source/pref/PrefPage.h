@@ -21,7 +21,7 @@
 #define TRGKASIO_PREFPAGE_H
 
 #include "../res/resource.h"
-#include "../utils/LayoutDialog.h"
+#include "../ui/LayoutDialog.h"
 #include "DeviceList.h"
 #include "UserPref.h"
 

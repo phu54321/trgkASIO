@@ -46,40 +46,45 @@ add_subdirectory(Source/lib/spdlog EXCLUDE_FROM_ALL)
 add_library(trgkASIOCore STATIC
         Source/lib/r8brain_free_src/r8bbase.cpp
 
-        Source/logging/logger.cpp
         Source/logging/BackgroundLogSink.cpp
+        Source/logging/logger.cpp
+
         Source/wasapi/WASAPIUtils.cpp
-        Source/utils/utf8convert.cpp
-        Source/utils/homeDirFilePath.cpp
+        Source/wasapi/volumeRAII.cpp
+
+        Source/utils/SynchronizedClock.cpp
         Source/utils/accurateTime.cpp
         Source/utils/hexdump.cpp
-        Source/utils/ResourceLoad.cpp
+        Source/utils/homeDirFilePath.cpp
+        Source/utils/utf8convert.cpp
         Source/utils/w32StringGetter.cpp
-        Source/utils/SynchronizedClock.cpp
+
+        Source/res/ResourceLoad.cpp
+
+        Source/stream/MixLevel.cpp
+        Source/stream/OutputGraph.cpp
+        Source/stream/PreparedState.cpp
+        Source/stream/RunningState.cpp
         Source/stream/clampSample.cpp
-        Source/wasapi/volumeRAII.cpp
-        Source/utils/Hotkey.cpp
-        Source/utils/HotkeyBox.cpp
-        Source/utils/DialogLayout.cpp
-        Source/utils/LayoutDialog.cpp
-        Source/utils/VisualStyles.cpp
 
-        Source/MessageWindow/MessageWindow.cpp
-        Source/MessageWindow/TrayHandler.cpp
+        Source/ui/DialogLayout.cpp
+        Source/ui/Hotkey.cpp
+        Source/ui/HotkeyBox.cpp
+        Source/ui/LayoutDialog.cpp
+        Source/ui/MessageWindow.cpp
+        Source/ui/TrayHandler.cpp
+        Source/ui/VisualStyles.cpp
 
-        Source/pref/UserPref.cpp
-        Source/pref/UserPrefGUI.cpp
-        Source/pref/SoundPage.cpp
         Source/pref/AdvancedPage.cpp
         Source/pref/DeviceList.cpp
         Source/pref/DevicePickerDialog.cpp
+        Source/pref/SoundPage.cpp
+        Source/pref/UserPref.cpp
+        Source/pref/UserPrefGUI.cpp
 
         Source/TrgkASIO.cpp
         Source/TrgkASIOImpl.cpp
-        Source/stream/PreparedState.cpp
-        Source/stream/RunningState.cpp
-        Source/stream/OutputGraph.cpp
-        Source/stream/MixLevel.cpp
+
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioInputs/wasapiOutputLoopback/OutputRedirect.cpp
         Source/audioOutputs/OutputRing.cpp
@@ -129,10 +134,10 @@ add_executable(test_main
         Tests/pref/test_loopback.cpp
         Tests/pref/test_outputs.cpp
         Tests/utils/test_atomicsave.cpp
-        Tests/utils/test_dialoglayout.cpp
-        Tests/utils/test_hotkey.cpp
-        Tests/logging/test_logger.cpp
         Tests/utils/test_ringbuffer.cpp
+        Tests/ui/test_dialoglayout.cpp
+        Tests/ui/test_hotkey.cpp
+        Tests/logging/test_logger.cpp
         Tests/test_main.cpp
         )
 target_link_libraries(test_main PRIVATE trgkASIOCore)
@@ -152,24 +157,27 @@ target_link_libraries(test_prefgui PRIVATE trgkASIOCore)
 if (CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_executable(Configurator WIN32
             Source/res/resource.rc
-            Source/pref/UserPrefGUI.cpp
-
-            Source/utils/w32StringGetter.cpp
-            Source/pref/UserPref.cpp
-            Source/utils/Hotkey.cpp
-            Source/utils/HotkeyBox.cpp
-            Source/utils/DialogLayout.cpp
-            Source/utils/LayoutDialog.cpp
-            Source/utils/VisualStyles.cpp
-            Source/utils/homeDirFilePath.cpp
-            Source/logging/logger.cpp
-            Source/logging/BackgroundLogSink.cpp
-            Source/utils/utf8convert.cpp
-            Source/wasapi/WASAPIUtils.cpp
-            Source/pref/SoundPage.cpp
             Source/pref/AdvancedPage.cpp
             Source/pref/DeviceList.cpp
             Source/pref/DevicePickerDialog.cpp
+            Source/pref/SoundPage.cpp
+            Source/pref/UserPref.cpp
+            Source/pref/UserPrefGUI.cpp
+
+            Source/utils/homeDirFilePath.cpp
+            Source/utils/utf8convert.cpp
+            Source/utils/w32StringGetter.cpp
+
+            Source/ui/DialogLayout.cpp
+            Source/ui/Hotkey.cpp
+            Source/ui/HotkeyBox.cpp
+            Source/ui/LayoutDialog.cpp
+            Source/ui/VisualStyles.cpp
+
+            Source/logging/BackgroundLogSink.cpp
+            Source/logging/logger.cpp
+
+            Source/wasapi/WASAPIUtils.cpp
     )
     target_link_libraries(Configurator PRIVATE spdlog::spdlog_header_only comctl32.lib uxtheme.lib imm32.lib)
     target_compile_definitions(Configurator PUBLIC

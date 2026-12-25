@@ -18,7 +18,7 @@
 
 
 #include "../catch.hpp"
-#include "utils/DialogLayout.h"
+#include "ui/DialogLayout.h"
 #include <CommCtrl.h>
 
 namespace {

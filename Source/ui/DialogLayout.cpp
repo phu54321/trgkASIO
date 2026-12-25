@@ -18,7 +18,7 @@
 
 
 #include "DialogLayout.h"
-#include "w32StringGetter.h"
+#include "../utils/w32StringGetter.h"
 #include <algorithm>
 #include <windowsx.h>
 #include <CommCtrl.h>

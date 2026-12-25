@@ -18,7 +18,7 @@
 
 #include "../catch.hpp"
 #include "PrefWindow.h"
-#include "MessageWindow/MessageWindow.h"
+#include "ui/MessageWindow.h"
 #include "pref/UserPrefGUI.h"
 #include "utils/homeDirFilePath.h"
 #include "utils/w32StringGetter.h"

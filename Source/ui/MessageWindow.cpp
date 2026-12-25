@@ -29,11 +29,11 @@
 #include "TrayHandler.h"
 #include <tracy/Tracy.hpp>
 #include "../version.h"
-#include "../utils/ResourceLoad.h"
+#include "../res/ResourceLoad.h"
 #include "../pref/UserPrefGUI.h"
 #include "../utils/w32StringGetter.h"
 #include "../utils/dpiRaii.h"
-#include "../utils/HotkeyBox.h"
+#include "HotkeyBox.h"
 #include "../utils/raiiUtils.h"
 
 extern HINSTANCE g_hInstDLL;

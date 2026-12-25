@@ -18,7 +18,7 @@
 
 #include "OutputGraph.h"
 #include <Audioclient.h>
-#include "MessageWindow/MessageWindow.h"
+#include "ui/MessageWindow.h"
 #include "audioInputs/AudioSource.h"
 #include "audioInputs/wasapiOutputLoopback/OutputRedirect.h"
 #include "audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.h"

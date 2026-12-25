@@ -19,7 +19,7 @@
 
 #include "SoundPage.h"
 #include "DevicePickerDialog.h"
-#include "../utils/HotkeyBox.h"
+#include "../ui/HotkeyBox.h"
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/fmt/xchar.h>
 #include <windowsx.h>

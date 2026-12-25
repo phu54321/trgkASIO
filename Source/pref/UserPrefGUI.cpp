@@ -28,7 +28,7 @@
 #include "../utils/w32StringGetter.h"
 
 #include "../res/resource.h"
-#include "../MessageWindow/MessageWindow.h"
+#include "../ui/MessageWindow.h"
 
 #include <spdlog/fmt/xchar.h>
 #include <windowsx.h>

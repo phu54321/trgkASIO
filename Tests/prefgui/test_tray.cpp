@@ -19,7 +19,7 @@
 #include "../catch.hpp"
 #include "PrefWindow.h"
 #include "utils/w32StringGetter.h"
-#include "MessageWindow/MessageWindow.h"
+#include "ui/MessageWindow.h"
 #include "wasapi/WASAPIUtils.h"
 #include <atomic>
 

@@ -17,7 +17,7 @@
 //
 
 #include "../catch.hpp"
-#include "utils/Hotkey.h"
+#include "ui/Hotkey.h"
 
 TEST_CASE("Hotkey formats to string", "[hotkey]") {
     REQUIRE(hotkeyToString(Hotkey{}) == L"");
