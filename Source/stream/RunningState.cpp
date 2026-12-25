@@ -81,7 +81,7 @@ RunningState::RunningState(const StreamConfig &config, AsioHost &host)
 }
 
 void RunningState::start() {
-    _pollThread = std::thread(RunningState::threadProc, this);
+    _pollThread = std::thread(&RunningState::threadProc, this);
 }
 
 RunningState::~RunningState() {
@@ -172,20 +172,20 @@ void RunningState::signalStop() {
     _wakeEvent.signal();
 }
 
-void RunningState::threadProc(RunningState *state) {
+void RunningState::threadProc() {
     ComInitializer comInitializer;
 
-    auto bufferSize = state->_config.bufferSize;
+    auto bufferSize = _config.bufferSize;
 
-    std::vector<std::vector<int32_t>> outputBuffer(state->_config.channelCount);
+    std::vector<std::vector<int32_t>> outputBuffer(_config.channelCount);
     for (auto &buf: outputBuffer) {
-        buf.resize(state->_config.bufferSize);
+        buf.resize(_config.bufferSize);
     }
 
     ProAudioThreadRegistration mmcss(L"[RunningState::threadProc]");
     ScopedTimerResolution timerResolution;
 
-    const double pollInterval = static_cast<double>(bufferSize) / state->_config.sampleRate;
+    const double pollInterval = static_cast<double>(bufferSize) / _config.sampleRate;
     PollClock pollClock(accurateTime(), pollInterval);
 
     IntervalBlock latencyUpdateBlock(kLatencyUpdateSec);
@@ -209,43 +209,43 @@ void RunningState::threadProc(RunningState *state) {
     int64_t mainOutputBaseFrame = 0;
 
     while (true) {
-        if (state->_resetThread.joinable() && state->_resetDone) {
-            state->_resetThread.join();
-            state->_graph = std::move(state->_resetGraph);
+        if (_resetThread.joinable() && _resetDone) {
+            _resetThread.join();
+            _graph = std::move(_resetGraph);
             mainOutputBaseFrame = currentOutputFrame;
             latencyMean.reset();
             latencyMaxSinceLog = 0;
             pollClock.resetOutput();
         }
-        if (!state->_resetThread.joinable() && state->_hardResetRequested.exchange(false)) {
+        if (!_resetThread.joinable() && _hardResetRequested.exchange(false)) {
             // Reopening the devices takes up to hundreds of milliseconds, and some
             // hosts close the stream when their callbacks stop for that long. The
             // graph goes to the reset thread, and the host's blocks are dropped
             // until it comes back.
-            state->_resetDone = false;
-            state->_resetThread = std::thread([state, previous = std::move(state->_graph)]() mutable {
+            _resetDone = false;
+            _resetThread = std::thread([this, previous = std::move(_graph)]() mutable {
                 ComInitializer comInitializer;
-                state->_resetGraph = state->hardReset(std::move(previous));
-                state->_resetDone = true;
+                _resetGraph = hardReset(std::move(previous));
+                _resetDone = true;
             });
         }
-        OutputGraph *graph = state->_graph.get();
+        OutputGraph *graph = _graph.get();
 
         // The main output's events pace the host while it runs; the poll timer
         // stands in otherwise.
         std::shared_ptr<AudioOutput> mainOutput = graph ? graph->mainOutput() : nullptr;
         if (mainOutput && !mainOutput->startHostClock()) {
-            state->_msgWindow.showTrayNotification(
+            _msgWindow.showTrayNotification(
                     getResourceString(g_hInstDLL, IDS_NOTIFY_OFF_TITLE),
                     fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_CANNOT_START)),
                                 graph->mainDeviceName(), mainOutput->backendName()));
         }
         if (mainOutput && mainOutput->needsReopen()) {
-            state->_msgWindow.showTrayNotification(
+            _msgWindow.showTrayNotification(
                     getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED_TITLE),
                     fmt::format(fmt::runtime(getResourceString(g_hInstDLL, IDS_NOTIFY_STOPPED)),
                                 graph->mainDeviceName(), mainOutput->backendName()));
-            state->requestHardReset();
+            requestHardReset();
         }
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
         if (!hostClock) pollClock.resetOutput();
@@ -254,12 +254,12 @@ void RunningState::threadProc(RunningState *state) {
             if (auto buffered = mainOutput->takeBufferedBeforeLoad()) {
                 latencyMean = buffered->latencyMean;
                 latencyMaxSinceLog = std::max(latencyMaxSinceLog, buffered->latencyMax.value_or(0));
-                if (latencyMean) state->updateTrayTooltip(*graph, latencyMean);
+                if (latencyMean) updateTrayTooltip(*graph, latencyMean);
             }
         }
 
         if (intervalLogBlock.due() && mainOutput) {
-            double msPerFrame = 1000.0 / state->_config.sampleRate;
+            double msPerFrame = 1000.0 / _config.sampleRate;
             if (latencyMean) {
                 mainlog->debug("[RunningState::threadProc] Main output latency from the host's buffer, "
                               "excluding hardware: "
@@ -270,8 +270,8 @@ void RunningState::threadProc(RunningState *state) {
         }
         mainLoopCounter.tick();
 
-        std::unique_lock lock(state->_clockStateLock);
-        if (!pollClock.shouldPoll() && !state->_pollStop) {
+        std::unique_lock lock(_clockStateLock);
+        if (!pollClock.shouldPoll() && !_pollStop) {
             lock.unlock();
             if (hostClock) {
                 // Some hosts close the stream when their callbacks stop, so the
@@ -279,7 +279,7 @@ void RunningState::threadProc(RunningState *state) {
                 const double deadline = pollClock.outputDeadline();
                 auto waitMs = (DWORD) std::clamp(std::ceil((deadline - accurateTime()) * 1000), 0.0, 1000.0);
                 // Other outputs signal _wakeEvent too, which only wakes the loop.
-                HANDLE handles[2] = {hostClock, state->_wakeEvent.handle()};
+                HANDLE handles[2] = {hostClock, _wakeEvent.handle()};
                 if (WaitForMultipleObjects(2, handles, FALSE, waitMs) == WAIT_OBJECT_0) {
                     if (pollClock.stalled())
                         mainlog->info("[RunningState::threadProc] Main output events are back");
@@ -296,17 +296,17 @@ void RunningState::threadProc(RunningState *state) {
                 if (due.QuadPart >= 0) {
                     // The deadline has passed.
                 } else if (pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE)) {
-                    HANDLE handles[2] = {state->_wakeEvent.handle(), pollTimer.get()};
+                    HANDLE handles[2] = {_wakeEvent.handle(), pollTimer.get()};
                     WaitForMultipleObjects(2, handles, FALSE, INFINITE);
                 } else {
-                    state->_wakeEvent.wait_for(1);
+                    _wakeEvent.wait_for(1);
                 }
             }
             lock.lock();
         }
 
         // Timer event
-        if (state->_pollStop) break;
+        if (_pollStop) break;
         else if (pollClock.shouldPoll()) {
             ZoneScopedN("[RunningState::threadProc] _shouldPoll");
             pollInputCounter.tick();
@@ -320,12 +320,12 @@ void RunningState::threadProc(RunningState *state) {
                 // missing outputReady can cause playback to stall entirely.
 
                 // Invariant: `lock` is held whenever this loop condition is evaluated.
-                while (!state->_isOutputReady && !state->_pollStop) {
+                while (!_isOutputReady && !_pollStop) {
                     lock.unlock();
-                    state->_wakeEvent.wait_for(1);
+                    _wakeEvent.wait_for(1);
                     lock.lock();
                 }
-                return !state->_pollStop;
+                return !_pollStop;
             };
 
             // A main output that paces the host takes the block the host fills
@@ -337,17 +337,17 @@ void RunningState::threadProc(RunningState *state) {
                 ZoneScopedN("[RunningState::threadProc] _shouldPoll - Polling ASIO data");
                 if (!sameBlock) {
                     if (!waitOutputReady()) break;
-                    hostTime = state->_host.readBuffer(outputBuffer);
+                    hostTime = _host.readBuffer(outputBuffer);
                 }
-                state->_isOutputReady = false;
+                _isOutputReady = false;
                 pollClock.pollStarted();
                 lock.unlock();
-                state->_host.switchBuffer();
+                _host.switchBuffer();
                 if (sameBlock) {
                     lock.lock();
                     if (!waitOutputReady()) break;
                     lock.unlock();
-                    hostTime = state->_host.readBuffer(outputBuffer);
+                    hostTime = _host.readBuffer(outputBuffer);
                 }
                 hostToMixLevel(outputBuffer);
             }
@@ -382,8 +382,8 @@ void RunningState::threadProc(RunningState *state) {
         Sleep(0);
     }
 
-    if (state->_resetThread.joinable()) {
-        state->_resetThread.join();
-        state->_graph = std::move(state->_resetGraph);
+    if (_resetThread.joinable()) {
+        _resetThread.join();
+        _graph = std::move(_resetGraph);
     }
 }

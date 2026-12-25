@@ -75,6 +75,7 @@ public:
     void openSettings() { _msgWindow.openSettings(); }
 
 private:
+    void threadProc();
     void signalStop();
 
     /**
@@ -113,8 +114,6 @@ private:
     // Used by the poll thread once it runs. Null while the reset thread
     // replaces it, and after the stream stops.
     std::unique_ptr<OutputGraph> _graph;
-
-    static void threadProc(RunningState *state);
 };
 
 #endif //TRGKASIO_RUNNINGSTATE_H
