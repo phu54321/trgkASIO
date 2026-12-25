@@ -17,7 +17,7 @@
 //
 
 #include "../catch.hpp"
-#include "MixLevel.h"
+#include "stream/MixLevel.h"
 #include <cstdint>
 #include <limits>
 

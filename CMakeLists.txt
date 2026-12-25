@@ -76,10 +76,10 @@ add_library(trgkASIOCore STATIC
 
         Source/TrgkASIO.cpp
         Source/TrgkASIOImpl.cpp
-        Source/PreparedState.cpp
-        Source/RunningState.cpp
-        Source/OutputGraph.cpp
-        Source/MixLevel.cpp
+        Source/stream/PreparedState.cpp
+        Source/stream/RunningState.cpp
+        Source/stream/OutputGraph.cpp
+        Source/stream/MixLevel.cpp
         Source/audioInputs/wasapiOutputLoopback/WASAPIOutputLoopbackSource.cpp
         Source/audioInputs/wasapiOutputLoopback/OutputRedirect.cpp
         Source/audioOutputs/OutputRing.cpp

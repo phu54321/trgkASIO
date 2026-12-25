@@ -27,8 +27,8 @@
 #include "utils/json.hpp"
 #include "audioOutputs/WASAPIOutput/createOutputIAudioClient.h"
 #include "utils/raiiUtils.h"
-#include "RunningState.h"
-#include "PreparedState.h"
+#include "stream/RunningState.h"
+#include "stream/PreparedState.h"
 #include "utils/logger.h"
 #include "utils/hexdump.h"
 #include <tracy/Tracy.hpp>
