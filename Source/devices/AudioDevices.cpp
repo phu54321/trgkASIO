@@ -21,7 +21,7 @@
 #include <mmdeviceapi.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include "IPolicyConfig.h"
-#include "WASAPIUtils.h"
+#include "AudioDevices.h"
 #include "utils/raiiUtils.h"
 #include "logging/logger.h"
 #include <algorithm>

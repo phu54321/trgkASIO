@@ -24,7 +24,7 @@
 #include <memory>
 #include <vector>
 #include "pref/UserPref.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "audioOutputs/AudioOutput.h"
 
 class AudioSource;

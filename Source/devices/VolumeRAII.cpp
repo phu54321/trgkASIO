@@ -3,8 +3,8 @@
 // This software is released under the MIT License.
 // https://opensource.org/licenses/MIT
 
-#include "volumeRAII.h"
-#include "WASAPIUtils.h"
+#include "VolumeRAII.h"
+#include "AudioDevices.h"
 #include "utils/raiiUtils.h"
 #include "logging/logger.h"
 #include <atomic>

@@ -23,7 +23,7 @@
 
 #include "PreparedState.h"
 #include "RunningState.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "logging/logger.h"
 #include <spdlog/spdlog.h>
 

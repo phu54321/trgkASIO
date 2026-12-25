@@ -38,7 +38,7 @@
 #include "audioOutputs/OutputRing.h"
 #include "utils/AppException.h"
 #include "utils/accurateTime.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "utils/w32StringGetter.h"
 #include "res/resource.h"
 #include <spdlog/fmt/xchar.h>

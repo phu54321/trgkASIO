@@ -38,7 +38,7 @@
 #include "audioOutputs/OutputRing.h"
 #include "createOutputIAudioClient.h"
 #include "utils/SynchronizedClock.h"
-#include "wasapi/volumeRAII.h"
+#include "devices/VolumeRAII.h"
 
 class WASAPIOutputEvent : public AudioOutput {
 public:

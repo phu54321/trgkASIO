@@ -33,7 +33,7 @@
 
 #include "asiosys.h"
 #include "asio.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "logging/logger.h"
 
 

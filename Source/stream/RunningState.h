@@ -27,7 +27,7 @@
 #include <Windows.h>
 #include "AsioHost.h"
 #include "pref/UserPref.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "ui/tray/MessageWindow.h"
 #include "OutputGraph.h"
 #include "utils/SynchronizedClock.h"

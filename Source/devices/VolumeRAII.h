@@ -3,12 +3,12 @@
 // This software is released under the MIT License.
 // https://opensource.org/licenses/MIT
 
-#ifndef XANTHINE_VOLUMERAII_H
-#define XANTHINE_VOLUMERAII_H
+#ifndef TRGKASIO_VOLUMERAII_H
+#define TRGKASIO_VOLUMERAII_H
 
 #include <endpointvolume.h>
 #include <memory>
-#include "WASAPIUtils.h"
+#include "AudioDevices.h"
 
 class VolumeRAII {
 public:
@@ -39,4 +39,4 @@ private:
     bool _restore = true;
 };
 
-#endif // XANTHINE_VOLUMERAII_H
+#endif // TRGKASIO_VOLUMERAII_H

@@ -27,7 +27,7 @@
 #include <mutex>
 #include <functional>
 #include "audioInputs/AudioSource.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "utils/RingBuffer.h"
 #include "lib/r8brain_free_src/CDSPResampler.h"
 #include <string>

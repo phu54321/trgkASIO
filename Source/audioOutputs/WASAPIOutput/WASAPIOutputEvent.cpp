@@ -25,7 +25,7 @@
 
 #include "utils/AppException.h"
 #include "logging/EventPerSecondCounter.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "logging/logger.h"
 #include "utils/raiiUtils.h"
 #include "audioOutputs/AudioOutput.h"

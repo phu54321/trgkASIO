@@ -49,8 +49,8 @@ add_library(trgkASIOCore STATIC
         Source/logging/BackgroundLogSink.cpp
         Source/logging/logger.cpp
 
-        Source/wasapi/WASAPIUtils.cpp
-        Source/wasapi/volumeRAII.cpp
+        Source/devices/AudioDevices.cpp
+        Source/devices/VolumeRAII.cpp
 
         Source/utils/SynchronizedClock.cpp
         Source/utils/accurateTime.cpp
@@ -179,7 +179,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/logging/BackgroundLogSink.cpp
             Source/logging/logger.cpp
 
-            Source/wasapi/WASAPIUtils.cpp
+            Source/devices/AudioDevices.cpp
     )
     target_include_directories(Configurator PRIVATE Source)
     target_link_libraries(Configurator PRIVATE spdlog::spdlog_header_only comctl32.lib uxtheme.lib imm32.lib)

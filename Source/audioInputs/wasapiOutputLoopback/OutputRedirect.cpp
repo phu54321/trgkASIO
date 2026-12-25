@@ -20,7 +20,7 @@
 #include <chrono>
 #include "logging/logger.h"
 #include "utils/raiiUtils.h"
-#include "wasapi/volumeRAII.h"
+#include "devices/VolumeRAII.h"
 
 OutputRedirect::OutputRedirect(const std::shared_ptr<IMMDevice> &loopback, const std::shared_ptr<IMMDevice> &mainDevice,
                                std::function<bool()> captureFailed)

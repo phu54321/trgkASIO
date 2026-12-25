@@ -16,8 +16,8 @@
 // along with trgkASIO.  If not, see <http://www.gnu.org/licenses/>.
 
 
-#ifndef TRGKASIO_WASAPIUTILS_H
-#define TRGKASIO_WASAPIUTILS_H
+#ifndef TRGKASIO_AUDIODEVICES_H
+#define TRGKASIO_AUDIODEVICES_H
 
 #include <string>
 #include <vector>
@@ -89,4 +89,4 @@ std::wstring getDeviceId(const std::shared_ptr<IMMDevice> &pDevice);
 std::wstring getDeviceFriendlyName(const std::shared_ptr<IMMDevice> &pDevice);
 
 
-#endif //TRGKASIO_WASAPIUTILS_H
+#endif //TRGKASIO_AUDIODEVICES_H

@@ -19,7 +19,7 @@
 
 #include "createOutputIAudioClient.h"
 #include "utils/raiiUtils.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "spdlog/spdlog.h"
 #include "logging/logger.h"
 #include <mmdeviceapi.h>

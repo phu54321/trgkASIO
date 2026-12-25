@@ -30,7 +30,7 @@
 #include "asiosys.h"
 #include "asio.h"
 #include "audioOutputs/AudioOutput.h"
-#include "wasapi/WASAPIUtils.h"
+#include "devices/AudioDevices.h"
 #include "asio/TrgkASIOImpl.h"
 #include "AsioHost.h"
 
