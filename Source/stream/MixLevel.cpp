@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Hyunwoo Park
+// Copyright (C) 2024, 2026 Hyunwoo Park
 //
 // This file is part of trgkASIO.
 //
@@ -17,7 +17,27 @@
 //
 
 #include "MixLevel.h"
-#include "clampSample.h"
+#include <cmath>
+
+namespace {
+
+double clampSample(double sample) {
+    const float compressionPadding = 0.0625;  // 1 / 16
+    const float compressionThresholdHigh = 1 - compressionPadding;
+    const float compressionThresholdLow = -compressionThresholdHigh;
+
+    if (sample > compressionThresholdHigh) {
+        auto overflow = sample - compressionThresholdHigh;
+        return compressionThresholdHigh + compressionPadding * std::tanh(overflow / compressionPadding);
+    } else if (sample < compressionThresholdLow) {
+        auto overflow = sample - compressionThresholdLow;
+        return compressionThresholdLow + compressionPadding * std::tanh(overflow / compressionPadding);
+    } else {
+        return sample;
+    }
+}
+
+} // namespace
 
 void hostToMixLevel(std::vector<std::vector<int32_t>> &buffer) {
     for (auto &channel: buffer) {

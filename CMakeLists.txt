@@ -65,7 +65,6 @@ add_library(trgkASIOCore STATIC
         Source/stream/OutputGraph.cpp
         Source/stream/PreparedState.cpp
         Source/stream/RunningState.cpp
-        Source/stream/clampSample.cpp
 
         Source/ui/DialogLayout.cpp
         Source/ui/Hotkey.cpp
