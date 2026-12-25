@@ -17,7 +17,7 @@
 //
 
 #include "MixLevel.h"
-#include "utils/clampSample.h"
+#include "clampSample.h"
 
 void hostToMixLevel(std::vector<std::vector<int32_t>> &buffer) {
     for (auto &channel: buffer) {

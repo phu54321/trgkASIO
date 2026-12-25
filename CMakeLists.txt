@@ -48,7 +48,7 @@ add_library(trgkASIOCore STATIC
 
         Source/utils/logger.cpp
         Source/utils/BackgroundLogSink.cpp
-        Source/utils/WASAPIUtils.cpp
+        Source/wasapi/WASAPIUtils.cpp
         Source/utils/utf8convert.cpp
         Source/utils/homeDirFilePath.cpp
         Source/utils/accurateTime.cpp
@@ -56,8 +56,8 @@ add_library(trgkASIOCore STATIC
         Source/utils/ResourceLoad.cpp
         Source/utils/w32StringGetter.cpp
         Source/utils/SynchronizedClock.cpp
-        Source/utils/clampSample.cpp
-        Source/utils/volumeRAII.cpp
+        Source/stream/clampSample.cpp
+        Source/wasapi/volumeRAII.cpp
         Source/utils/Hotkey.cpp
         Source/utils/HotkeyBox.cpp
         Source/utils/DialogLayout.cpp
@@ -165,7 +165,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             Source/utils/logger.cpp
             Source/utils/BackgroundLogSink.cpp
             Source/utils/utf8convert.cpp
-            Source/utils/WASAPIUtils.cpp
+            Source/wasapi/WASAPIUtils.cpp
             Source/pref/SoundPage.cpp
             Source/pref/AdvancedPage.cpp
             Source/pref/DeviceList.cpp

@@ -22,7 +22,7 @@
 
 #include "createOutputIAudioClient.h"
 #include "../../utils/AppException.h"
-#include "../../utils/WASAPIUtils.h"
+#include "../../wasapi/WASAPIUtils.h"
 #include "../../utils/logger.h"
 #include "../../utils/raiiUtils.h"
 

@@ -22,8 +22,8 @@
 #include <functiondiscoverykeys_devpkey.h>
 #include "IPolicyConfig.h"
 #include "WASAPIUtils.h"
-#include "raiiUtils.h"
-#include "logger.h"
+#include "../utils/raiiUtils.h"
+#include "../utils/logger.h"
 #include <algorithm>
 #include <iterator>
 #include <map>

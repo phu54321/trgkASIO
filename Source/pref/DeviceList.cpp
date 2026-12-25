@@ -19,7 +19,7 @@
 
 #include "DeviceList.h"
 #include "../res/resource.h"
-#include "../utils/WASAPIUtils.h"
+#include "../wasapi/WASAPIUtils.h"
 #include "../utils/w32StringGetter.h"
 #include <algorithm>
 #include <spdlog/fmt/fmt.h>

@@ -24,7 +24,7 @@
 
 #include "../WASAPIOutput/createOutputIAudioClient.h"
 #include "../../utils/AppException.h"
-#include "../../utils/WASAPIUtils.h"
+#include "../../wasapi/WASAPIUtils.h"
 #include "../../utils/logger.h"
 #include "../../utils/utf8convert.h"
 

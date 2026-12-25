@@ -20,7 +20,7 @@
 #include "PrefWindow.h"
 #include "utils/w32StringGetter.h"
 #include "MessageWindow/MessageWindow.h"
-#include "utils/WASAPIUtils.h"
+#include "wasapi/WASAPIUtils.h"
 #include <atomic>
 
 using namespace prefgui;
