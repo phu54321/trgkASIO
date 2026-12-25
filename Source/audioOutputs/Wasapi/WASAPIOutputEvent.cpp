@@ -17,13 +17,13 @@
 
 #include <Audioclient.h>
 #include <Windows.h>
-#include <avrt.h>
 #include <cassert>
 #include <cstdlib>
 #include <mmdeviceapi.h>
 #include <mutex>
 
 #include "utils/AppException.h"
+#include "utils/ProAudioThreadRegistration.h"
 #include "logging/EventPerSecondCounter.h"
 #include "devices/AudioDevices.h"
 #include "logging/logger.h"
@@ -259,20 +259,7 @@ DWORD WINAPI WASAPIOutputEvent::playThread(LPVOID pThis) {
     return fail(L"GetService", hr);
   auto pRenderClient = make_autorelease(pRenderClient_);
 
-  // Ask MMCSS to temporarily boost the runThread priority
-  // to reduce the possibility of glitches while we play.
-  DWORD taskIndex = 0;
-  if (AvSetMmThreadCharacteristics(TEXT("Pro Audio"), &taskIndex)) {
-    mainlog->debug(L"{} Play thread joined MMCSS Pro Audio (task index {}, "
-                  L"thread priority {})",
-                  pDriver->_pDeviceId, taskIndex,
-                  GetThreadPriority(GetCurrentThread()));
-  } else {
-    mainlog->error(L"{} AvSetMmThreadCharacteristics failed ({}), thread "
-                   L"priority {}",
-                   pDriver->_pDeviceId, GetLastError(),
-                   GetThreadPriority(GetCurrentThread()));
-  }
+  ProAudioThreadRegistration mmcss(pDriver->_pDeviceId);
 
   // Pre-load the first buffer with data
   // from the audio source before starting the stream.

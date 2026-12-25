@@ -24,13 +24,13 @@
 #include "MixLevel.h"
 #include "logging/logger.h"
 #include "utils/intervalBlock.h"
+#include "utils/ProAudioThreadRegistration.h"
 #include "utils/raiiUtils.h"
 #include "logging/EventPerSecondCounter.h"
 #include <spdlog/spdlog.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include <avrt.h>
 #include <timeapi.h>
 #include <mmsystem.h>
 
@@ -192,10 +192,7 @@ void RunningState::threadProc(RunningState *state) {
         buf.resize(state->_config.bufferSize);
     }
 
-// Ask MMCSS to temporarily boost the runThread priority
-// to reduce the possibility of glitches while we play.
-    DWORD taskIndex = 0;
-    AvSetMmThreadCharacteristics(TEXT("Pro Audio"), &taskIndex);
+    ProAudioThreadRegistration mmcss(L"[RunningState::threadProc]");
 
     TIMECAPS tcaps;
     timeGetDevCaps(&tcaps, sizeof(tcaps));
