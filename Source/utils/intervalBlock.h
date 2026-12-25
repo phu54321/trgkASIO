@@ -27,12 +27,11 @@
 
 class IntervalBlock {
 public:
-    IntervalBlock(double interval) : _interval(interval), _startTime(accurateTime()) {}
+    IntervalBlock(double interval, double start = accurateTime()) : _interval(interval), _startTime(start) {}
 
     ~IntervalBlock() = default;
 
-    bool due() {
-        double currentTime = accurateTime();
+    bool due(double currentTime = accurateTime()) {
         if (currentTime - _startTime >= _interval) {
             _startTime += _interval;
             return true;

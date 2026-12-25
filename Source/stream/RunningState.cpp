@@ -22,10 +22,10 @@
 
 #include "RunningState.h"
 #include "MixLevel.h"
+#include "OutputLatency.h"
 #include "PollClock.h"
 #include "PollWait.h"
 #include "logging/logger.h"
-#include "utils/intervalBlock.h"
 #include "utils/ProAudioThreadRegistration.h"
 #include "utils/raiiUtils.h"
 #include "logging/EventPerSecondCounter.h"
@@ -33,7 +33,6 @@
 #include <algorithm>
 #include <utility>
 
-#include "audioOutputs/OutputRing.h"
 #include "utils/AppException.h"
 #include "utils/accurateTime.h"
 #include "devices/AudioDevices.h"
@@ -47,9 +46,6 @@ using namespace std::chrono_literals;
 extern HINSTANCE g_hInstDLL;
 
 namespace {
-    // How often the tray tooltip shows the main output's latency.
-    constexpr double kLatencyUpdateSec = 1;
-
     /**
      * Loads the settings file, keeping `channelCount` whatever the file says.
      * The host sized its buffers for the channel count the driver started with.
@@ -188,27 +184,18 @@ void RunningState::threadProc() {
     const double pollInterval = static_cast<double>(bufferSize) / _config.sampleRate;
     PollClock pollClock(accurateTime(), pollInterval);
 
-    IntervalBlock latencyUpdateBlock(kLatencyUpdateSec);
-    std::optional<double> latencyMean;
-    double latencyMaxSinceLog = 0;
-
-    IntervalBlock intervalLogBlock(10);
+    OutputLatency latency(_config.sampleRate, *mainlog);
     EventPerSecondCounter mainLoopCounter{L"[RunningState::threadProc] main loop", 10};
     EventPerSecondCounter pollInputCounter{L"[RunningState::threadProc] ASIO input polling", 10};
     int64_t currentOutputFrame = 0;
 
     PollWait pollWait(_wakeEvent);
 
-    // Frames pushed before the main output was (re)opened. Its played count starts from 0.
-    int64_t mainOutputBaseFrame = 0;
-
     while (true) {
         if (_resetThread.joinable() && _resetDone) {
             _resetThread.join();
             _graph = std::move(_resetGraph);
-            mainOutputBaseFrame = currentOutputFrame;
-            latencyMean.reset();
-            latencyMaxSinceLog = 0;
+            latency.reset(currentOutputFrame);
             pollClock.resetOutput();
         }
         if (!_resetThread.joinable() && _hardResetRequested.exchange(false)) {
@@ -244,23 +231,8 @@ void RunningState::threadProc() {
         HANDLE hostClock = mainOutput ? mainOutput->hostClockEvent() : nullptr;
         if (!hostClock) pollClock.resetOutput();
 
-        if (latencyUpdateBlock.due() && mainOutput) {
-            if (auto buffered = mainOutput->takeBufferedBeforeLoad()) {
-                latencyMean = buffered->latencyMean;
-                latencyMaxSinceLog = std::max(latencyMaxSinceLog, buffered->latencyMax.value_or(0));
-                if (latencyMean) updateTrayTooltip(*graph, latencyMean);
-            }
-        }
-
-        if (intervalLogBlock.due() && mainOutput) {
-            double msPerFrame = 1000.0 / _config.sampleRate;
-            if (latencyMean) {
-                mainlog->debug("[RunningState::threadProc] Main output latency from the host's buffer, "
-                              "excluding hardware: "
-                              "mean {:.2f}ms ({:.0f} frames), max {:.2f}ms since the last report",
-                              *latencyMean * msPerFrame, *latencyMean, latencyMaxSinceLog * msPerFrame);
-            }
-            latencyMaxSinceLog = 0;
+        if (auto mean = latency.update(mainOutput.get())) {
+            updateTrayTooltip(*graph, mean);
         }
         mainLoopCounter.tick();
 
@@ -336,10 +308,7 @@ void RunningState::threadProc() {
             }
             currentOutputFrame += bufferSize;
 
-            if (mainOutput) {
-                auto ioLatency = currentOutputFrame - mainOutputBaseFrame - mainOutput->playedSampleCount();
-                mainlog->trace("[RunningState::threadProc] IO buffer latency: {} frames", ioLatency);
-            }
+            if (mainOutput) latency.logBufferLatency(*mainOutput, currentOutputFrame);
         }
 
         if (!hostClock) {
